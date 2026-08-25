@@ -45,12 +45,12 @@ outbound-campaigns/
 
 **Testar já (sessão atual, sem persistir):**
 ```bash
-claude --plugin-dir "C:/dev/Tasks/talent_pool/plugins/outbound-campaigns"
+claude --plugin-dir "C:/dev/Tasks/outbound_machine/plugins/outbound-campaigns"
 ```
 
 **Instalar para o time (via marketplace local — recomendado):**
 ```
-/plugin marketplace add C:/dev/Tasks/talent_pool/plugins
+/plugin marketplace add C:/dev/Tasks/outbound_machine/plugins
 /plugin install outbound-campaigns
 ```
 Para distribuir ao time de verdade, versione a pasta `plugins/` num repositório git e faça

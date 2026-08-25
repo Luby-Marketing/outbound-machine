@@ -10,7 +10,7 @@
 | O que é | O **motor de outbound** (`ob_*` + `li_*`) — genérico, multicanal (e-mail + LinkedIn), reutilizável | Cada **campanha** específica que roda EM CIMA do motor |
 | Exemplo | o `ob_tick`, os senders, o budget, os canais, a cadência modular | **Talent Pool US** (ofertar os 6 candidatos) — a 1ª campanha real |
 | Muda quando | evolui o motor (novo canal, hardening, features) | muda a oferta, o público, a copy, a cadência de UMA campanha |
-| Onde mora | `v2/` (arquitetura + manuais) + `v2/implementacoes/` (build) | `v2/campanhas/<nome>/` |
+| Onde mora | **este repo** — `v2/` (arquitetura + manuais) + `v2/implementacoes/` (build) | **um repo por campanha** |
 
 > **Por que separar:** a máquina começou a ser construída **por causa** da ação do Talent Pool e
 > depois foi generalizada. Sem esta fronteira, quem lê a doc do motor tropeça em detalhes que só
@@ -26,6 +26,7 @@
 **Arquitetura & planos** (`v2/`):
 | Doc | Cobre |
 |---|---|
+| **`../CREDENCIAIS.md`** 🆕 | **Todas as credenciais do motor** — nomes, onde moram (Vault × Edge Secret × coluna no banco), quem usa cada uma e as armadilhas de rotação. Nenhum valor. |
 | `implementacoes/INDEX.md` | **Ponto de entrada do motor** — estado atual, migrations, edge functions, secrets, **como nasce uma campanha nova (caminho genérico CSV→`ob_leads`)** |
 | **`../plugins/outbound-campaigns/`** 🆕 | **A ferramenta que o TIME usa para operar o motor** (plugin do Claude Code): criar campanha, adicionar leads, ver status. A skill-base `motor-outbound-base` guarda a **doc viva do motor** (contrato dos toques, receitas SQL, guia de copy/idioma, contrato de CSV). É Máquina (genérico), não campanha. |
 | `implementacoes/luby-outbound-machine-v3.md` | Spec canônico da visão V3 (ADRs, schema, roadmap) |
@@ -43,17 +44,18 @@
 
 ---
 
-## 🎯 AS CAMPANHAS (`v2/campanhas/`) — **fora deste repositório**
+## 🎯 AS CAMPANHAS — **cada uma no seu repositório**
 
-> ⚠️ **`v2/campanhas/` NÃO é versionado aqui.** Este repositório é o da **Máquina**. As campanhas
-> (config, copy, runbooks e qualquer dado de prospect) ficam só na máquina de quem opera — ver
-> `.gitignore`. Os links abaixo descrevem o que existe localmente; não abra pelo GitHub.
+> ⚠️ **Campanha não mora aqui.** Este repositório é o da **Máquina**. Cada campanha — config, copy,
+> runbook, migrations próprias e qualquer dado de prospect — tem o **seu próprio repositório**.
 
-### `campanhas/talent-pool/` — Talent Pool US (a 1ª, 🟢 AO VIVO) — *local*
-| Doc | Cobre |
-|---|---|
-| **`RUNBOOK-talent-pool-live.md`** | 🟢 **OPERAÇÃO da campanha ao vivo (canônico).** Os 3 crons, o flag `offer_status='queued'`, senders/caps + as 3 armadilhas, o trigger do `cv_url`, de onde vêm as variáveis da copy (§2.1), gotchas, troubleshooting. **Leia antes de mexer na campanha.** |
-| `_historico/` | Docs de **origem** (planning 26/jun, **antes da máquina existir** — só referência): `HANDOFF-outbound-personalizado-talent-specialists.md` (Cards 1&2) · `runbook-cards-1-2-execucao.md` · `Arquitetura Supabase — Campanha de Oferta (Talent Pool).md` (arch da oferta v1) |
+| Campanha | Repositório | Estado |
+|---|---|---|
+| **Talent Pool US (offer)** — a 1ª | [`Luby-Marketing/talent-pool`](https://github.com/Luby-Marketing/talent-pool) · local: `C:/dev/Tasks/talent_pool` | 🟢 **AO VIVO** |
+
+O que tem lá: `RUNBOOK-talent-pool-live.md` (operação canônica — os 3 crons, o flag
+`offer_status='queued'`, senders/caps, gotchas, troubleshooting) · `migrations/` (o trigger do
+`cv_url`) · `_historico/` (planning de 26/jun, antes da máquina existir) · `CREDENCIAIS.md`.
 
 ---
 
@@ -61,8 +63,8 @@
 
 - **Mexeu no MOTOR** (novo canal, feature, hardening, migration que muda o `ob_tick`/senders/budget)
   → doc/migration nas pastas da **Máquina** (`v2/` ou `implementacoes/`).
-- **Campanha NOVA** (e-mail, BR, outra oferta…) → **nova pasta `v2/campanhas/<nome>/`** com o seu
-  próprio RUNBOOK. Não misturar config de campanha na doc do motor.
+- **Campanha NOVA** (e-mail, BR, outra oferta…) → **repositório novo**, com o seu próprio RUNBOOK
+  e `CREDENCIAIS.md`. Não misturar config de campanha na doc do motor.
 - **Regra prática:** se o texto cita "os 6 candidatos", `offer_status`, a cadência de 3 toques ou os
   senders da Talent → é **campanha**. Se vale pra QUALQUER campanha → é **Máquina**.
 

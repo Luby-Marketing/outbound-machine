@@ -4,9 +4,10 @@ Motor de **cold outreach multicanal** (e-mail via Resend + LinkedIn via Unipile)
 inteiramente dentro de um projeto **Supabase**: schema Postgres + RPCs plpgsql + `pg_cron` +
 Edge Functions (Deno). Não há UI.
 
-> **Este repositório versiona SÓ A MÁQUINA.** As campanhas que rodam em cima dela
-> (`v2/campanhas/`) — config, copy, runbooks e qualquer dado de prospect — ficam **fora**, na
-> máquina de quem opera. Ver a fronteira em [`CLAUDE.md`](CLAUDE.md) e [`v2/README.md`](v2/README.md).
+> **Este repositório versiona SÓ A MÁQUINA.** Cada campanha que roda em cima dela — config, copy,
+> runbook e qualquer dado de prospect — mora no **seu próprio repositório**. A primeira é
+> [`Luby-Marketing/talent-pool`](https://github.com/Luby-Marketing/talent-pool). Ver a fronteira em
+> [`CLAUDE.md`](CLAUDE.md) e [`v2/README.md`](v2/README.md).
 
 > ⚠️ **O banco é a fonte da verdade, não este repositório.** Os `.sql` e `index.ts` aqui são
 > **snapshots do que foi aplicado** — não um pipeline de deploy. O schema vivo pode ter divergido:
@@ -22,6 +23,7 @@ Edge Functions (Deno). Não há UI.
 | O SQL exato de cada fase (criar → carregar → lançar campanha) | [`.../references/sql-receitas.md`](plugins/outbound-campaigns/skills/motor-outbound-base/references/sql-receitas.md) |
 | Ingestão de leads em lote (o único caminho sancionado) | [`.../references/ingestao-leads-endpoint.md`](plugins/outbound-campaigns/skills/motor-outbound-base/references/ingestao-leads-endpoint.md) |
 | Alertas de saúde do motor / webhook de recebimento | [`v2/implementacoes/fase2/ALERTAS-MOTOR-RUNBOOK.md`](v2/implementacoes/fase2/ALERTAS-MOTOR-RUNBOOK.md) |
+| **Todas as credenciais necessárias** — nomes e onde moram | [`CREDENCIAIS.md`](CREDENCIAIS.md) |
 | Convenções para agentes de IA trabalhando no repo | [`CLAUDE.md`](CLAUDE.md) |
 
 ## Estrutura

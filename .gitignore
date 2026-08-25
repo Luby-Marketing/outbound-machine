@@ -4,7 +4,8 @@
 # Ver a fronteira Máquina × Campanhas em CLAUDE.md e v2/README.md.
 # ─────────────────────────────────────────────────────────────
 
-# Campanhas (config, copy, runbooks e dados de campanha específica)
+# Campanhas — cada uma tem o SEU repositório (a 1ª: Luby-Marketing/talent-pool).
+# A pasta abaixo não existe mais aqui; a regra fica como guarda, caso alguém a recrie.
 v2/campanhas/
 
 # Listas de leads / dados pessoais de prospects — NUNCA versionar

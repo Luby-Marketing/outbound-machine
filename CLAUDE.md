@@ -28,11 +28,11 @@ Not a git repository. Working language of all docs, skills, and user interaction
 | | 🏭 **A MÁQUINA** (the engine) | 🎯 **AS CAMPANHAS** |
 |---|---|---|
 | What | generic, reusable `ob_*` / `li_*` engine | one specific campaign running on top of it |
-| Lives in | `v2/` + `v2/implementacoes/` + `plugins/outbound-campaigns/` | `v2/campanhas/<nome>/` |
+| Lives in | this repo (`v2/` + `v2/implementacoes/` + `plugins/outbound-campaigns/`) | **its own repo**, one per campaign |
 
 Practical test: if the text mentions "os 6 candidatos", `offer_status`, or the Talent Pool's 3-touch cadence →
 it is **campanha**. If it holds for any campaign → **máquina**. A new campaign gets a new
-`v2/campanhas/<nome>/` folder with its own RUNBOOK; never mix campaign config into engine docs.
+**separate repo** with its own RUNBOOK; never mix campaign config into engine docs.
 (`v2/README.md` is the doc map.)
 
 ## Where to start reading
@@ -45,7 +45,8 @@ it is **campanha**. If it holds for any campaign → **máquina**. A new campaig
 | The exact SQL for each phase of creating/loading/launching a campaign | `.../motor-outbound-base/references/sql-receitas.md` |
 | Copy variables per channel/mode, **language**, landing pages | `.../motor-outbound-base/references/copy-guia.md` |
 | Bulk lead ingestion (the only sanctioned path) | `.../motor-outbound-base/references/ingestao-leads-endpoint.md` |
-| **The live Talent Pool campaign — read before touching it** | `v2/campanhas/talent-pool/RUNBOOK-talent-pool-live.md` — **local only, not in this repo** (see `.gitignore`) |
+| **Every credential the engine needs — names and where they live** | `CREDENCIAIS.md` |
+| **The live Talent Pool campaign — read before touching it** | **separate repo:** `Luby-Marketing/talent-pool` → `RUNBOOK-talent-pool-live.md` (locally: `C:/dev/Tasks/talent_pool`) |
 | Engine health alerts / inbound webhook operations | `v2/implementacoes/fase2/ALERTAS-MOTOR-RUNBOOK.md`, `fase2/webhook-recebimento-RUNBOOK.md` |
 
 ⚠️ `v2/implementacoes/00{1..6}_*.sql`, `index.ts`, and `unipile-push-patch.ts` at the root of `implementacoes/`
@@ -128,10 +129,10 @@ The team-facing surface. `/campanha-nova`, `/campanha-leads`, `/campanha-status`
 triggers) map to skills that load the shared base skill `motor-outbound-base` **first**, then execute.
 
 ```bash
-claude --plugin-dir "C:/dev/Tasks/talent_pool/plugins/outbound-campaigns"
+claude --plugin-dir "C:/dev/Tasks/outbound_machine/plugins/outbound-campaigns"
 ```
 
-Or install from the local marketplace: `/plugin marketplace add C:/dev/Tasks/talent_pool/plugins` then
+Or install from the local marketplace: `/plugin marketplace add C:/dev/Tasks/outbound_machine/plugins` then
 `/plugin install outbound-campaigns`.
 
 When editing the plugin, keep the sharing pattern intact: **common knowledge belongs in
