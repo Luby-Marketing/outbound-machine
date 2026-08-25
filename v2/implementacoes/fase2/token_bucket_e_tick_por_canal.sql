@@ -1,0 +1,93 @@
+-- ROBUSTEZ PARA ENVIO EM MASSA — token bucket + tick por canal (24/07/2026)
+--
+-- ═══ A CAUSA COMUM DOS TRÊS PROBLEMAS ════════════════════════════════════════
+-- O motor media capacidade em "POR EXECUÇÃO" em vez de "POR UNIDADE DE TEMPO":
+--   · `li_senders.burst_per_tick` = 3 por vez que o cron acorda
+--   · `min_interval_min` é por tempo, mas o tick rodava no MESMO período (10 min),
+--     então o sender rendia ~metade (se ficava pronto 1s após o tick, esperava o ciclo)
+--   · `NOW()` transacional fazia o 2º e-mail do mesmo sender colidir SEMPRE
+-- Consequência: uma decisão de NEGÓCIO (ritmo, que protege a conta) dependia de um
+-- detalhe de INFRA (a linha do cron) — e mudar a frequência mudava o ritmo em silêncio.
+--
+-- ═══ PARTE 1 — TOKEN BUCKET (email_senders) ══════════════════════════════════
+-- Colunas: send_tokens · send_tokens_max · send_refill_per_hour · send_tokens_refilled_at
+-- O saldo recarrega pelo RELÓGIO; cada envio consome 1. O tick pode rodar de 1 em 1 min
+-- ou de 30 em 30 que o ritmo médio não muda — frequência vira ajuste de LATÊNCIA.
+--
+-- `ob_email_reserve()` v2 faz refill + consumo + contador diário num ÚNICO UPDATE
+-- condicional (atômico). Devolve: ok | cap | interval | inactive | not_found.
+--   'cap'      = volume do DIA esgotado        -> ob_tick adia para o próximo dia útil
+--   'interval' = sem saldo agora               -> ob_tick adia MINUTOS
+-- `ob_email_next_token_at()` diz o instante exato em que o saldo volta a 1 — o ob_tick
+-- usa isso para adiar o MÍNIMO necessário, em vez de estimar.
+--
+-- Backfill preservou o ritmo de hoje: refill = 60/min_interval_min (10min -> 6/h),
+-- max = 1 (sem rajada). Subir max_tokens permite drenar fila mais rápido mantendo a
+-- média — mas rajada piora deliverability, então o default é conservador.
+--
+-- PROVAS (todas em transação revertida, ZERO envio real — confirmado no Resend):
+--   · saldo 3, mesmo tick          -> ok, ok, ok, interval   (antes: ok, false, false)
+--   · ocioso 30min a 6/h           -> 3 envios (recarga pelo relógio)
+--   · ocioso 3h com teto 1         -> 1 envio (balde não transborda)
+--   · cap do dia estourado c/ saldo -> 'cap' (não 'interval') => adia 1 dia, correto
+--   · no ob_tick, saldo 2 + 5 na fila -> dispatched 2, deferred_interval 3
+--   · adiados escalonados          -> +10, +20, +30, +40 min, nenhum p/ o dia seguinte
+--
+-- ═══ PARTE 2 — TICK POR CANAL (p_channels) ═══════════════════════════════════
+-- ob_tick(p_dry_run, p_batch_size, p_skip_window, p_channels text[] DEFAULT NULL)
+--
+-- Dois crons independentes, MESMA função, sem duplicar lógica:
+--     SELECT ob_tick(false, 200, false, ARRAY['email'])      -- pode ser frequente
+--     SELECT ob_tick(false, 100, false, ARRAY['linkedin'])   -- ritmo do warm-up
+--
+-- Steps de CONTROLE ('wait','condition','end') entram em QUALQUER tick, sempre: se
+-- ficassem fora de ambos os filtros, o enrollment congelaria. SKIP LOCKED evita que
+-- dois crons simultâneos briguem pela mesma linha.
+--
+-- O filtro fica DENTRO da subquery do ROW_NUMBER de propósito: filtrar depois faria o
+-- round-robin do fair queuing contar enrollments que nem seriam processados.
+--
+-- PROVA de isolamento (dry-run, mesma fila):
+--   ARRAY['email'] -> processed 8 · ARRAY['linkedin'] -> processed 100 · NULL -> 100
+--
+-- A versão de 3 argumentos foi removida (DROP) para não haver ambiguidade de overload;
+-- chamadas com 3 args (inclusive o cron ob_tp_tick) resolvem para a nova via DEFAULT NULL.
+-- Verificado: ob_tick(true,100,false) responde com "channels": "all".
+--
+-- ═══ O QUE AINDA NÃO FOI FEITO (e por quê) ═══════════════════════════════════
+-- 1. CRONS SEPARADOS não foram criados. O canal e-mail está desligado; criar agora seria
+--    configuração órfã. Quando for ao vivo:
+--      SELECT cron.schedule('ob_tick_email',    '*/2 * * * 1-5', $$SELECT public.ob_tick(false, 200, false, ARRAY['email'])$$);
+--      SELECT cron.schedule('ob_tick_linkedin', '5,15,25,35,45,55 * * * 1-5', $$SELECT public.ob_tick(false, 100, false, ARRAY['linkedin'])$$);
+--    e então REMOVER o ob_tp_tick (que hoje faz os dois).
+-- 2. TOKEN BUCKET DO LINKEDIN não foi feito: `burst_per_tick` continua por execução. Não é
+--    urgente porque o cron separado já isola o LinkedIn da frequência do e-mail. Vira
+--    necessário se algum dia quisermos mudar a frequência do cron de LinkedIn.
+-- 3. POLLER IMAP (email-reply-check) continua varrendo tudo numa invocação (24 caixas/23s,
+--    orçamento 115s). Não escala para 40-70 caixas. Duas saídas: fan-out por invocação, ou
+--    abandonar IMAP e receber por WEBHOOK (o domínio no Resend tem "Receiving: disabled").
+--
+-- ⚠️ NADA DISSO RESOLVE SPAM. A máquina entrega 2.000/dia ao Resend com folga; se a
+-- reputação continuar como está, são 2.000 e-mails indo para a pasta de spam. Capacidade
+-- técnica e capacidade de alcançar inbox são problemas SEPARADOS.
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- As migrations aplicadas, na ordem:
+--   1) email_senders_token_bucket        -- colunas + backfill preservando o ritmo atual
+--   2) ob_email_reserve_token_bucket     -- ob_email_reserve v2 + ob_email_next_token_at
+--   3) ob_tick_defer_by_token_clock      -- tick adia pelo relógio do token
+--   4) ob_tick_por_canal_v2              -- p_channels + DROP da versão de 3 args
+-- (o texto completo de cada uma está no histórico de migrations do Supabase)
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- Verificação pós-aplicação:
+--   SELECT p.oid::regprocedure FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+--    WHERE n.nspname='public' AND p.proname='ob_tick';
+--   -> esperado: UMA linha, ob_tick(boolean,integer,boolean,text[])
+--
+--   SELECT display_name, send_tokens, send_tokens_max, send_refill_per_hour
+--     FROM email_senders WHERE status='active' LIMIT 5;
+--   -> esperado: refill 6/h (= 1 a cada 10 min), max 1
+--
+--   SELECT public.ob_tick(true, 100, false, ARRAY['email']);
+--   -> esperado: "channels": ["email"], errors 0

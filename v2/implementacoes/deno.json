@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "imports": {
+    "jsr:@supabase/supabase-js@2":  "jsr:@supabase/supabase-js@^2.39.0",
+    "npm:resend@3":                  "npm:resend@^3.2.0",
+    "npm:liquidjs@10":               "npm:liquidjs@^10.13.0",
+    "npm:imapflow@1":                "npm:imapflow@^1.0.162",
+    "npm:svix@1":                    "npm:svix@^1.21.0"
+  }
+}

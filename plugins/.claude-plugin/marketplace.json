@@ -1,0 +1,13 @@
+{
+  "name": "luby-outbound",
+  "owner": {
+    "name": "Luby"
+  },
+  "plugins": [
+    {
+      "name": "outbound-campaigns",
+      "source": "./outbound-campaigns",
+      "description": "Criar, alimentar e acompanhar campanhas da Outbound Machine (ob_*)."
+    }
+  ]
+}

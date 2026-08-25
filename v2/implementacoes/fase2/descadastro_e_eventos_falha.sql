@@ -1,0 +1,82 @@
+-- DESCADASTRO (List-Unsubscribe One-Click) + EVENTOS DE FALHA  (24/07/2026)
+--
+-- ═══ 1. POR QUE O DESCADASTRO É ITEM DE ESTRUTURA, NÃO DE MARKETING ══════════
+-- `List-Unsubscribe` + `List-Unsubscribe-Post` é dos sinais mais pesados que Gmail/Yahoo
+-- usam para classificar remetente em volume. Sem ele, o único caminho do destinatário
+-- irritado é o botão "marcar como spam" — exatamente o sinal que destrói reputação.
+-- O header TROCA reclamação de spam por descadastro limpo.
+--
+-- PEÇAS:
+--   · edge `email-unsubscribe` (pública, sem JWT — o provedor chama sem credencial)
+--   · `email-push` v15 emite o header com token assinado
+--   · RPC `ob_unsubscribe_by_enrollment` faz o trabalho
+--
+-- SEGURANÇA DO TOKEN: base64url(enrollment_id) + "." + HMAC-SHA256(enrollment_id) truncado,
+-- com comparação de tempo constante. Testado: UUID real + HMAC forjado → 400; token vazio,
+-- malformado e método não suportado → 400/405.
+-- ⚠️ SÓ HTTPS, sem `mailto:` de propósito: um mailto que ninguém processa é PIOR que header
+-- nenhum — o destinatário pede saída, nada acontece, e ele marca como spam.
+--
+-- ═══ 🐛 BUG ENCONTRADO NO PRÓPRIO TESTE (vale a lição) ═══════════════════════
+-- A 1ª versão chamava `ob_stop_on_complaint`. Ela existe para PARAR UM ENROLLMENT em
+-- andamento e IGNORA quem já está 'completed'/'replied' (RETURN FALSE, sem agir).
+-- Resultado: a página respondia "Pronto, você foi removido" e NADA era suprimido
+-- (`unsubscribed=false`, supressão 0). Em produção: alguém pede saída, vê confirmação,
+-- continua na base e recebe de novo na campanha seguinte — que é como se fabrica uma
+-- reclamação de spam (e, em várias jurisdições, descumprimento legal).
+--
+-- 🔬 SÓ APARECEU PORQUE O TESTE CONFERIU O EFEITO NO BANCO, não o status HTTP. O endpoint
+-- devolvia 200 e a RPC executava "com sucesso" — só que retornando false. Regra que fica:
+-- **checar o RESULTADO da RPC, não a ausência de erro.**
+--
+-- 2º defeito achado na sequência: `ob_suppression.reason` tem CHECK que só aceita
+-- ('unsubscribe','bounce','complaint','manual','concorrente'). Gravar
+-- 'list_unsubscribe_one_click' estourava a constraint e a supressão falhava.
+-- DECISÃO: manter a taxonomia enxuta (o motor agrupa por ela) e guardar o detalhe no
+-- `ob_activities.payload` (jsonb livre). Afrouxar a CHECK para caber uma string mais
+-- descritiva seria degradar o schema por conveniência.
+--
+-- REGRA FINAL: o descadastro vale para o ENDEREÇO, não para o enrollment.
+--   1. suprime o e-mail SEMPRE (bloqueia em todas as campanhas, presentes e futuras)
+--   2. marca o lead SEMPRE
+--   3. para TODOS os enrollments em andamento do lead — sair de um e-mail é sair de tudo
+-- Idempotente (clicar 2x é inofensivo — validado).
+--
+-- ═══ 2. EVENTOS DE FALHA QUE O WEBHOOK NÃO ESCUTAVA ═════════════════════════
+-- O `resend-webhook` escutava delivered/opened/clicked/bounced/complained. Faltavam:
+--   · `email.failed`          → o Resend DESISTIU do envio
+--   · `email.delivery_delayed`→ atraso transitório
+-- Sem `email.failed`, o outbox ficava 'sent' para sempre e o `ob_tick`, vendo 'sent',
+-- AVANÇAVA o enrollment para o próximo passo: o toque nunca chegou, mas a sequência
+-- seguia como se tivesse chegado. Com 2 e-mails/dia passa despercebido; com 2.000/dia
+-- vira um buraco invisível na operação.
+-- `failed` não passa pelo RANK de propósito ('sent' tem rank maior e bloquearia a descida).
+-- `delivery_delayed` NÃO muda status (o Resend ainda vai tentar) — só registra atividade.
+-- ⚠️ Não basta o código: a ASSINATURA do webhook no Resend também foi atualizada, senão
+-- o provedor simplesmente não envia os eventos novos.
+--
+-- ═══ 3. TESTE DE CARGA (o que nunca tinha sido feito) ═══════════════════════
+-- 2.000 enrollments de e-mail vencidos ao mesmo tempo, em transação revertida:
+--     processados: 2.000 · adiados: 1.996 · erros: 0 · **1,217 segundos**
+-- O tick roda a cada 10 min (600 s) ⇒ folga de ~500×. Batches de 100/500/1000 também
+-- rodaram sem erro. **Processamento nunca foi o gargalo** — era a lógica de reserva.
+-- Segurança do teste: saldo do sender = 0 ⇒ todos caem no ramo de adiamento ⇒ ZERO
+-- net.http_post ⇒ nenhum e-mail enviado, mesmo com 2.000 na fila.
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Migrations aplicadas:
+--   1) ob_unsubscribe_by_enrollment                    -- a RPC do descadastro
+--   2) ob_unsubscribe_respeita_taxonomia_supressao     -- correção da CHECK de reason
+-- Edges: email-unsubscribe (v2) · email-push (v15) · resend-webhook (v10)
+-- Resend: assinatura do webhook + email.failed, email.delivery_delayed
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- Verificação pós-aplicação (o EFEITO, não o HTTP):
+--   SELECT l.unsubscribed,
+--          (SELECT count(*) FROM ob_suppression s WHERE s.type='email' AND s.value=lower(l.email))
+--     FROM ob_leads l WHERE l.id = (SELECT lead_id FROM ob_enrollments WHERE id='<enrollment>');
+--   -> esperado depois de um clique: true, 1
+--
+-- ⚠️ Ao testar descadastro em produção, LIMPAR depois: endereço suprimido faz envios futuros
+-- falharem em silêncio (o ob_tick consulta ob_is_suppressed antes de enviar) e é difícil
+-- descobrir a causa. Foi feito: base voltou a 0 supressões.

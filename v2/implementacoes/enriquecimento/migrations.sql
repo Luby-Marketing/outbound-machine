@@ -1,0 +1,67 @@
+-- ============================================================================
+-- ob-enrich-leads — camada SQL (aplicada no nearsmart em 23/07/2026)
+-- ============================================================================
+-- Ordem de aplicação (4 migrations):
+--   1. ob_norm_helpers            — normalizadores canônicos de identidade
+--   2. ob_jsonb_text_join_helper  — achata array JSON -> TEXT (colunas apollo_*)
+--   3. ob_enrich_candidates       — LEITOR puro (classifica antes de gastar crédito)
+--   4. ob_enrich_apply            — ESCRITOR único (mapeamento + FK + COALESCE)
+--
+-- DESENHO (por que assim):
+--   A edge function `ob-enrich-leads` faz SÓ I/O com o Apollo. Toda escrita é daqui.
+--   - determinismo: o mapeamento é código SQL, não decisão do modelo a cada rodada;
+--   - atomicidade: cada lead é uma chamada = uma transação ⇒ nunca sobra `targets` órfão
+--     se a edge morrer no meio (a plataforma mata em ~150s);
+--   - testabilidade: dá para exercitar o mapeamento inteiro por SQL, sem gastar crédito.
+--   É o mesmo padrão do `cto-apollo-pull` (edge coleta, RPC grava).
+--
+-- REGRA DE OURO: em registro que JÁ EXISTE, só se preenche campo VAZIO (COALESCE).
+--   `people`/`targets` são compartilhados com todo o outbound — sobrescrever dado bom de
+--   outro fluxo é o risco mais caro desta função. Exceções deliberadas:
+--     • apollo_raw / apollo_enriched — sempre atualizam (é o retrato mais novo);
+--     • company_id — NUNCA muda (não movemos uma pessoa de empresa).
+--
+-- ARMADILHAS DO SCHEMA (verificadas no banco, divergem da spec original):
+--   • `people` NÃO tem coluna `title` — o CARGO mora em **`people.role`**.
+--   • `people.company_id` é NOT NULL ⇒ o `targets` tem que existir ANTES do `people`.
+--   • `people.name` e `targets.name` são NOT NULL sem default.
+--   • `targets.domain` existe e é a chave de find-or-create (a spec §7 não citava).
+--   • `people.do_not_contact` existe: ao ligar um lead a uma pessoa em DNC, o lead HERDA
+--     o DNC — senão a campanha seguiria contatando quem pediu para não ser contatado.
+--
+-- O texto integral das 4 migrations está versionado no histórico do Supabase
+-- (supabase_migrations.schema_migrations). Consulta rápida do que está no ar:
+--   SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+--    WHERE n.nspname='public' AND p.proname IN
+--          ('ob_norm_domain','ob_norm_linkedin','ob_norm_email','ob_jsonb_text_join',
+--           'ob_enrich_candidates','ob_enrich_apply');
+--
+-- SEGURANÇA: as duas RPCs são SECURITY DEFINER com search_path fixo e EXECUTE revogado de
+-- PUBLIC/anon/authenticated (só service_role). Os normalizadores são IMMUTABLE e inócuos.
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- VALIDAÇÃO EXECUTADA (23/07/2026) — reproduzir assim se precisar
+-- ---------------------------------------------------------------------------
+-- 1) Equivalência do normalizador com a regex inline que já existia no ob_load_campaign:
+--    SELECT count(*) FROM public.ob_leads WHERE linkedin_url IS NOT NULL
+--      AND regexp_replace(lower(btrim(linkedin_url)),'^https?://(www\.)?|/+$|\?.*$','','g')
+--          IS DISTINCT FROM public.ob_norm_linkedin(linkedin_url);   -- deu 0
+--
+-- 2) Classificação (ob_enrich_candidates) com 5 leads sintéticos:
+--    reuse por e-mail com caixa/espaço diferentes ✓ · domínio normalizado de
+--    "https://www.zulurobotics.io/sobre" -> "zulurobotics.io" ✓ · e-mail de provedor
+--    gratuito NÃO virou domínio de empresa ✓ · skip sem_identificador ✓ ·
+--    skip sem_match_anterior ✓
+--
+-- 3) Mapeamento (ob_enrich_apply) com payload sintético do Apollo:
+--    cargo -> people.role ✓ · departments[] achatado -> department ✓ · empresa criada com
+--    domain/industry/headcount/keywords/founded_year ✓
+--
+-- 4) NÃO-SOBRESCRITA: 2ª rodada com valores diferentes ("DEVERIA SER IGNORADO") —
+--    role/seniority/city/industry/headcount MANTIDOS, só apollo_raw atualizou,
+--    0 duplicatas de people/targets ✓
+--
+-- 5) E2E com a API REAL (edge v1): 401 sem header ✓ · dry-run projetou sem chamar o Apollo ✓ ·
+--    run real = 2 créditos (1 pessoa + 1 empresa), 1,18s, 0 erros, `restantes: 0` ✓
+--    Todos os artefatos de teste removidos; base de volta ao baseline exato.

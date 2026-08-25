@@ -1,0 +1,43 @@
+# ─────────────────────────────────────────────────────────────
+# Este repositório versiona SÓ A MÁQUINA (o motor ob_* / li_*).
+# As CAMPANHAS que rodam em cima do motor ficam de fora.
+# Ver a fronteira Máquina × Campanhas em CLAUDE.md e v2/README.md.
+# ─────────────────────────────────────────────────────────────
+
+# Campanhas (config, copy, runbooks e dados de campanha específica)
+v2/campanhas/
+
+# Listas de leads / dados pessoais de prospects — NUNCA versionar
+*.csv
+!plugins/outbound-campaigns/skills/motor-outbound-base/assets/modelo-leads.csv
+*.xlsx
+*.xls
+
+# Segredos e config local
+.env
+.env.*
+*.key
+*.pem
+.claude/settings.local.json
+
+# Ferramentas de terceiros instaladas localmente (skills vendorizadas)
+.agents/
+skills-lock.json
+
+# Artefatos de build / empacotamento
+*.zip
+*.tar.gz
+node_modules/
+dist/
+build/
+
+# Lixo de SO / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.idea/
+.vscode/
+
+# Migration acoplada à campanha Talent Pool (trigger em offer_candidates)
+v2/implementacoes/fase2/offer_candidates_cv_url_propagate_trigger.sql

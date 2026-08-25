@@ -1,0 +1,51 @@
+# Luby Outbound Machine — a Máquina
+
+Motor de **cold outreach multicanal** (e-mail via Resend + LinkedIn via Unipile) que vive
+inteiramente dentro de um projeto **Supabase**: schema Postgres + RPCs plpgsql + `pg_cron` +
+Edge Functions (Deno). Não há UI.
+
+> **Este repositório versiona SÓ A MÁQUINA.** As campanhas que rodam em cima dela
+> (`v2/campanhas/`) — config, copy, runbooks e qualquer dado de prospect — ficam **fora**, na
+> máquina de quem opera. Ver a fronteira em [`CLAUDE.md`](CLAUDE.md) e [`v2/README.md`](v2/README.md).
+
+> ⚠️ **O banco é a fonte da verdade, não este repositório.** Os `.sql` e `index.ts` aqui são
+> **snapshots do que foi aplicado** — não um pipeline de deploy. O schema vivo pode ter divergido:
+> confira contra o banco antes de confiar num arquivo.
+
+## Por onde começar
+
+| Preciso de | Leia |
+|---|---|
+| Estado do motor, migrations, edge functions, crons, secrets | [`v2/implementacoes/INDEX.md`](v2/implementacoes/INDEX.md) — **o ponto de entrada** |
+| Mapa da documentação / onde um doc novo mora | [`v2/README.md`](v2/README.md) |
+| Contrato do motor: grafo de objetos, colunas, tipos de toque, armadilhas | [`plugins/outbound-campaigns/skills/motor-outbound-base/references/contrato-motor.md`](plugins/outbound-campaigns/skills/motor-outbound-base/references/contrato-motor.md) |
+| O SQL exato de cada fase (criar → carregar → lançar campanha) | [`.../references/sql-receitas.md`](plugins/outbound-campaigns/skills/motor-outbound-base/references/sql-receitas.md) |
+| Ingestão de leads em lote (o único caminho sancionado) | [`.../references/ingestao-leads-endpoint.md`](plugins/outbound-campaigns/skills/motor-outbound-base/references/ingestao-leads-endpoint.md) |
+| Alertas de saúde do motor / webhook de recebimento | [`v2/implementacoes/fase2/ALERTAS-MOTOR-RUNBOOK.md`](v2/implementacoes/fase2/ALERTAS-MOTOR-RUNBOOK.md) |
+| Convenções para agentes de IA trabalhando no repo | [`CLAUDE.md`](CLAUDE.md) |
+
+## Estrutura
+
+```
+v2/                          arquitetura, manuais e planos do motor
+v2/implementacoes/           o que foi de fato aplicado (migrations .sql + edge functions .ts), por fase
+  ├── fase1/ fase2/ fase2d/  e-mail, LinkedIn, copy por IA
+  ├── enriquecimento/        ob-enrich-leads (Apollo)
+  └── 00{1..6}_*.sql         ⚠️ rascunho ORIGINAL, SUPERADO — não leia como atual
+plugins/outbound-campaigns/  plugin do Claude Code que o time de marketing usa para operar o motor
+```
+
+## Regras que não se negocia
+
+- **Nada de segredo em arquivo.** Tudo vive no Supabase Vault (`OB_PUSH_SECRET`, `LI_PUSH_SECRET`,
+  `imappw-<email>`). Edge functions rodam `verify_jwt=false` e falham fechado no header.
+- **Nada de CSV de leads no repo.** Dados de prospect são pessoais e ficam fora — o `.gitignore`
+  bloqueia `*.csv` (exceto o modelo do plugin) e `*.xlsx`.
+- **Sempre dry-run antes de mutar produção** (`ob_tick(true, …)`, `ob_load_campaign(…, true)`).
+- **Campanha nasce `paused`.** `draft` **não** impede envio — o tick só pula `paused/archived/completed`.
+
+Parada de emergência de qualquer campanha:
+
+```sql
+UPDATE ob_campaigns SET status='paused' WHERE id='<CAMPAIGN_ID>';
+```
