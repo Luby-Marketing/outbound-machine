@@ -100,10 +100,14 @@ decidir:
 > "Atenção: a caixa X ainda não está conectada para ler respostas. Se alguém responder por ela, a sequência não
 > para sozinha. Quer seguir assim mesmo ou usar outra caixa?"
 
-Como resolver (em ordem de preferência): (a) **migrar o domínio para o webhook** — Receiving no Resend + MX prio 9
-+ inserir a linha em `ob_inbound_domains` (escala e resolve TODAS as caixas do domínio de uma vez; ver
-`v2/implementacoes/fase2/webhook-recebimento-RUNBOOK.md`); ou (b) o caminho do poller — senha de app no Zoho no
-Vault como `imappw-<email>` + `SELECT public.ob_sync_reply_mailboxes(false);`.
+Como resolver (em ordem de preferência): **(a) migrar o domínio para o webhook** — habilitar Receiving no Resend
+para o domínio, apontar o MX de recebimento com prioridade 9, e inserir a linha do domínio em
+`ob_inbound_domains` com `webhook_enabled=true`. Resolve TODAS as caixas do domínio de uma vez, e é o caminho
+que escala. Mas mexe em **DNS**: não é coisa de fazer no meio da criação da campanha — combine com quem cuida do
+domínio e siga com outra caixa enquanto isso. **(b) O caminho do poller** — senha de app no Vault como
+`imappw-<email>` + `SELECT public.ob_sync_reply_mailboxes(false);` — ⚠️ **hoje NÃO resolve sozinho**: o cron do
+poller (`email-reply-check`) está desligado, então a caixa aparece configurada mas ninguém lê as respostas.
+Só conte com (b) se alguém religar o cron.
 
 ### Fase 3 — Cadência (ofereça um PRESET pronto)
 **Não peça para o usuário "montar steps".** Ofereça um menu de cadências prontas (ver os presets em
