@@ -39,5 +39,3 @@ desktop.ini
 .idea/
 .vscode/
 
-# Migration acoplada à campanha Talent Pool (trigger em offer_candidates)
-v2/implementacoes/fase2/offer_candidates_cv_url_propagate_trigger.sql
