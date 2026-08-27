@@ -45,7 +45,14 @@ Autoria **plana** = todos `parent_step_id NULL`, `sort_order` 0,1,2…; o motor 
 No fluxo CSV, marcamos `variables._src=<lote>` só para SELECIONAR o lote no load — não é vínculo de campanha.
 
 **email_senders** — `display_name`,`from_email`,`reply_to_email`,`resend_domain`(NOT NULL) ·
-`daily_limit`(80) · `min_interval_min`(10) · `status`(default `paused`; só envia se `active`) · `owner`.
+`daily_limit` · `status`(default `paused`; só envia se `active`) · `owner`.
+⚠️ **`daily_limit` é o ÚNICO botão de ritmo** (desde 27/08). Ao gravá-lo, o gatilho `trg_email_senders_pace`
+deriva `send_refill_per_hour` = `daily_limit / horas_da_janela`, mais `send_tokens_max` e `min_interval_min`.
+**Não edite esses três à mão** — o `ob_email_pace_recalc(false)` sobrescreve. A janela vem da **campanha**
+(`ob_campaigns.start_hour/end_hour`); a caixa usa a mais larga entre as campanhas dela (9h se não tiver
+nenhuma), e mudar o horário da campanha reajusta as caixas dela. Capacidade real:
+`select * from ob_email_capacity;` (`limite_e_ficcao=true` ⇒ alguém driblou o gatilho).
+`min_interval_min` é **legado**: o `ob_tick` não lê mais (só o token bucket manda).
 
 **li_senders** — `unipile_account_id`(PK) · `display_name` · `market`(us/br → janela+idioma) ·
 `daily_invite_cap`(20) · `daily_message_cap`(40) · `weekly_invite_cap`(100) · `active`(true) ·
