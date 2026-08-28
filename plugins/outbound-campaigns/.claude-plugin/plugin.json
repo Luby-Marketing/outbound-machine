@@ -1,10 +1,10 @@
 {
   "name": "outbound-campaigns",
-  "version": "0.2.0",
-  "description": "Gerência de campanhas da Outbound Machine da Luby (motor ob_*, Supabase nearsmart) — criar campanha do zero, adicionar leads a uma campanha existente, e ver o andamento/report de status. E-mail, LinkedIn ou multicanal. Feito para o time de marketing/growth usar sem tocar em SQL. Created by Karime Kumagai (Luby Growth).",
+  "version": "0.3.0",
+  "description": "Gerência de campanhas da Outbound Machine da Luby (motor ob_*, Supabase nearsmart) — criar campanha do zero, adicionar leads a uma campanha existente, e ver o andamento/report de status. Também mantém a lista de empresas que não devem ser prospectadas (bloquear, liberar e consultar), conferida automaticamente quando entram leads. E-mail, LinkedIn ou multicanal. Feito para o time de marketing/growth usar sem tocar em SQL. Created by Karime Kumagai (Luby Growth).",
   "author": {
     "name": "Karime Arrigo Kumagai",
     "url": "https://luby.com.br"
   },
-  "keywords": ["outbound", "cold-outreach", "linkedin", "email", "campanhas", "prospeccao", "ob_*", "nearsmart"]
+  "keywords": ["outbound", "cold-outreach", "linkedin", "email", "campanhas", "prospeccao", "ob_*", "nearsmart", "bloqueio", "block_company"]
 }

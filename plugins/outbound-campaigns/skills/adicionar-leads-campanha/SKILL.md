@@ -60,6 +60,41 @@ quantas válidas, quantas rejeitadas (linha + motivo, do `rejected_sample`), qua
 **já existiam na base** (`inserted_new`/`matched_existing`), e quantas **matriculariam** vs **já matriculadas**
 (`enroll_preview_new`/`enroll_preview_skip`). Todo o dedup (contra a base e por pessoa) é feito no servidor.
 
+### 4a. Conferência contra a lista de bloqueio
+**Ordem:** 4 (`process`) → **4a (aqui)** → 5 (enriquecer) → 6 (`confirm`). ⛔ **A decisão de bloqueio tem que
+vir ANTES do `confirm`.** Nesta skill a campanha pode estar **no ar**: decisão aplicada depois do `confirm`
+chega **depois do primeiro e-mail** — e aí não há o que desfazer na caixa de entrada de ninguém.
+
+**Rode sempre, em silêncio**, logo depois do `process`: `ob_block_check_job(<job_id>)` (bastidor).
+
+- **Zero achados → não fale nada.** Siga direto para o 5. Não anuncie que conferiu.
+- **Com achados → carregue `bloqueio-empresas.md` e reproduza o BLOCO CANÔNICO de lá (§5).**
+  ⛔ Não redija a tabela nem as opções do seu jeito — a regra mora no reference. O bloco traz a frase de
+  abertura, a tabela **Empresa · Motivo · Pessoas · Como identifiquei**, as 3 opções e o atalho
+  *"quer aplicar 'tirar só desta campanha' em todas, ou decidir uma a uma?"*.
+
+O que **não** pode mudar na apresentação: **tirar só desta campanha** é a **sugerida**; **ignorar e mandar
+mesmo assim** existe como opção e **nunca vem sugerida**; casamento por nome aparece como *"nome parecido (pode
+ser homônimo)"*; motivo vazio aparece como *não informado* — e você **diz** que isso enfraquece a decisão.
+
+> ### ⛔ São DUAS confirmações separadas — nenhuma engole a outra
+> | passo | o "sim" é sobre |
+> |---|---|
+> | **3** | o **estado da campanha** — "ela já está enviando, as pessoas novas recebem em minutos" |
+> | **4a** | **quem entra** — o destino de cada empresa bloqueada |
+>
+> O "sim" do passo 3 **não** vale como decisão de bloqueio, e a decisão do 4a **não** vale como autorização de
+> envio. ⛔ **Nunca junte as duas numa pergunta só** ("confirma tudo?") — isso faz o usuário aprovar envio e
+> destino de bloqueados no mesmo "sim". As duas acontecem **antes do `confirm`**.
+
+**Nunca aplique uma decisão que o usuário não escolheu.** Com a resposta dele, uma chamada de
+`ob_block_apply_decision(job, block_id, decisao)` **por empresa**. No relato:
+
+> "As pessoas dessas empresas ficaram guardadas no banco, mas fora desta campanha."
+
+⚠️ **Se a campanha está no ar, diga o que está em jogo:** sem essa decisão, as pessoas dessas empresas
+começariam a receber **em minutos**. É o cenário de dano imediato — cliente ativo recebendo cold e-mail.
+
 ### 5. (Opcional) Enriquecer
 Mesma pergunta simples da criação: *"quer que eu busque cargo/empresa dessas pessoas pra personalizar melhor?"*
 Se sim, siga `enriquecimento-people.md`: **simular** (`dry_run`, custo zero) → **dizer o custo em créditos e

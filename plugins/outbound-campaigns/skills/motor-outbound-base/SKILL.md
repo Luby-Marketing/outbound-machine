@@ -33,6 +33,9 @@ com um default como ponto de partida. Vale para as TRÊS skills.
 - `enriquecimento-people.md` — enriquecimento OPCIONAL em `people`/`targets` via Apollo. **Automatizado**
   (edge `ob-enrich-leads`): simular → mostrar o custo em créditos → confirmar → rodar. **Gasta dinheiro:
   nunca rode o real sem o "sim" do usuário.**
+- **`bloqueio-empresas.md`** — a lista de empresas que não devem ser prospectadas (`block_company`): os 6
+  motivos, os dois níveis de casamento, e as receitas das RPCs de bloqueio. **Leia sempre que entrar lead**
+  (criar campanha / adicionar leads) e na skill `/bloqueio`.
 
 ## Gotchas do motor que TODA skill precisa respeitar (o "porquê" dos guardrails)
 1. **`paused` é a trava.** O motor (tick global) só NÃO envia se a campanha estiver `paused/archived/completed`.
@@ -49,6 +52,10 @@ com um default como ponto de partida. Vale para as TRÊS skills.
    Regra: em campanha US → `language:'en-US'`; BR → `language:'pt-BR'`, em TODO toque de mensagem.
 5. **No report, a verdade de envio do LinkedIn é `connection_sent_at`**, não o contador `dispatched` (que conta
    lookup, não envio).
+6. **A lista de bloqueio não é aplicada pelo motor no envio.** Ela é conferida em **dois momentos**: na
+   **entrada de leads** (criar campanha / adicionar leads) e ao **bloquear uma empresa** (varredura de quem já
+   está matriculado). Quem já estava dentro antes de a empresa ser bloqueada **continua recebendo** até alguém
+   rodar a varredura. O gerador offline `scripts/csv_to_ob_leads.py` **não confere nada disso**.
 
 ## O que este plugin NÃO faz
 Não mexe na campanha **Talent Pool** ao vivo (tem RUNBOOK próprio). Não faz e-mail marketing em massa

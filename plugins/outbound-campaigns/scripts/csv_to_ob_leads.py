@@ -13,9 +13,23 @@ Uso:
 O script NÃO toca no banco. Ele imprime um RELATÓRIO de validação e escreve o SQL para você
 revisar e rodar via execute_sql. Colunas mapeadas viram colunas do ob_leads; as demais viram
 chaves de variables (disponíveis na copy como {chave}).
+
+⚠️  ATENÇÃO: este gerador NÃO confere a lista de bloqueio (block_company).
+    O caminho normal (endpoint ob-ingest-leads) cruza a lista automaticamente.
+    Se você usar este SQL, confira o lote manualmente antes de matricular.
 """
 import argparse, csv, json, re, sys
 from pathlib import Path
+
+# Aviso obrigatório: aparece no --help, no relatório impresso e no topo do .sql gerado.
+# É a ÚNICA proteção neste caminho — o script é offline por definição e não consulta
+# block_company. Não existe flag para suprimi-lo, e não deve existir: um check pela metade
+# (sem banco) daria falsa segurança, que é pior que nenhum check.
+AVISO_BLOQUEIO = (
+    "⚠️  ATENÇÃO: este gerador NÃO confere a lista de bloqueio (block_company).\n"
+    "    O caminho normal (endpoint ob-ingest-leads) cruza a lista automaticamente.\n"
+    "    Se você usar este SQL, confira o lote manualmente antes de matricular."
+)
 
 # Windows: o console default (cp1252) quebra ao imprimir acentos/box-chars. Força UTF-8.
 try:
@@ -75,7 +89,11 @@ def sql_jsonb(d: dict) -> str:
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(
+        description="Valida um CSV de leads e gera o SQL de inserção em public.ob_leads. Não toca no banco.",
+        epilog=AVISO_BLOQUEIO,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     ap.add_argument("csv_path")
     ap.add_argument("--channels", choices=["email", "linkedin", "both"], required=True)
     ap.add_argument("--batch-label", required=True)
@@ -145,7 +163,10 @@ def main():
 
     # SQL
     lines = [f"-- Gerado por csv_to_ob_leads.py — lote '{args.batch_label}', canais={args.channels}",
-             f"-- {len(valid)} leads válidos. people_id fica NULL (caminho genérico).", ""]
+             f"-- {len(valid)} leads válidos. people_id fica NULL (caminho genérico).",
+             "--",
+             *[f"-- {ln}" for ln in AVISO_BLOQUEIO.split("\n")],
+             ""]
     cols = "(first_name, last_name, email, linkedin_url, company, title, variables)"
     for start in range(0, len(valid), args.batch_size):
         chunk = valid[start:start + args.batch_size]
@@ -180,6 +201,8 @@ def main():
     print(f"\nSQL escrito em: {out_path}")
     print("Revise o relatório e rode o SQL via execute_sql. Depois: ob_load_campaign(camp, "
           f"array(select id from ob_leads where variables->>'_src'='{args.batch_label}'), true) primeiro (dry).")
+    print()
+    print(AVISO_BLOQUEIO)
 
 
 if __name__ == "__main__":
