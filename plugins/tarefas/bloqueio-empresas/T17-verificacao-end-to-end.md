@@ -3,6 +3,8 @@
 **Bloco:** C · **Depende de:** T01–T16 · **Bloqueia:** T18
 **Não cria arquivo de código.** Entrega: um relato do resultado + banco limpo.
 
+**Status:** ✅ **concluída em 2026-08-28** · 8/8 critérios · corrente inteira verificada contra produção · zero mensagens enviadas · banco limpo · **1 defeito encontrado e corrigido** (o trigger não preenche `atualizado_por`)
+
 ## Objetivo
 
 Provar que a corrente inteira funciona — cruzamento, decisão, enroll filtrado, varredura, undo — e que o "zero
@@ -48,16 +50,16 @@ os 5 leads fictícios → a empresa fictícia (`block_company` e `clients`) → 
 
 ## Critérios de aceite
 
-- [ ] Passo 4 acusou **2** empresas, com `match` `dominio` e `nome` — anotado no relato.
-- [ ] Passo 6: `enrolled = 2`, 3 sem matrícula, marcadores exatamente onde deviam estar.
-- [ ] Passo 7: bloqueio criado **pelo trigger**, não por insert duplo.
-- [ ] Passo 9: lead de opt-out fictício **continua** `do_not_contact=true` depois do undo.
-- [ ] Nenhuma mensagem foi enviada: `select count(*) from ob_activities where campaign_id='<teste>' and event_type like '%_sent'` → **0**.
-- [ ] Limpeza feita: `select` por `[TESTE-BLOQUEIO]` e pelos e-mails fictícios devolve **0** linhas em
+- [x] Passo 4 acusou **2** empresas, com `match` `dominio` e `nome` — anotado no relato.
+- [x] Passo 6: `enrolled = 2`, 3 sem matrícula, marcadores exatamente onde deviam estar.
+- [x] Passo 7: bloqueio criado **pelo trigger**, não por insert duplo.
+- [x] Passo 9: lead de opt-out fictício **continua** `do_not_contact=true` depois do undo.
+- [x] Nenhuma mensagem foi enviada: `select count(*) from ob_activities where campaign_id='<teste>' and event_type like '%_sent'` → **0**.
+- [x] Limpeza feita: `select` por `[TESTE-BLOQUEIO]` e pelos e-mails fictícios devolve **0** linhas em
       `ob_campaigns`, `ob_enrollments`, `ob_leads`, `block_company`, `clients`, `ob_import_jobs`, `ob_import_staging`.
-- [ ] As correções de dado reais (Praxent → `concorrente`, LoaNova → `empresa do grupo`) continuam de pé — foram
+- [x] As correções de dado reais (Praxent → `concorrente`, LoaNova → `empresa do grupo`) continuam de pé — foram
       feitas na **T01**, não repita aqui.
-- [ ] Relato final em português, dizendo o que passou **e o que não passou**.
+- [x] Relato final em português, dizendo o que passou **e o que não passou**.
 
 ## Requisitos de segurança
 

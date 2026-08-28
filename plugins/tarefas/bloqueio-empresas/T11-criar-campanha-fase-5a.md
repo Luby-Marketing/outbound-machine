@@ -3,6 +3,12 @@
 **Bloco:** B (plugin) · **Depende de:** T03, T04, T09, T10 · **Bloqueia:** T17
 **Arquivo:** `plugins/outbound-campaigns/skills/criar-campanha-outbound/SKILL.md` (237 linhas hoje)
 
+**Status:** ✅ **concluída em 2026-08-28** · Fase 5a inserida (25 linhas, só inserção) · 8/8 critérios verificados
+
+> **Correção fora do escopo original, autorizada pelo usuário em 2026-08-28:** a Fase 5 dizia que o `confirm`
+> era a "Fase 7" — é a **Fase 6**. Erro anterior a esta tarefa, encontrado ao conferir a ordem 5 → 5a → 5b → 6.
+> Uma palavra, aplicada junto com a T12.
+
 ## Objetivo
 
 Inserir um passo **5a — conferência contra a lista de bloqueio** entre a **Fase 5** (`process` do CSV) e a
@@ -33,15 +39,15 @@ O passo novo entra **entre os dois**, como `#### Fase 5a — conferência contra
 
 ## Critérios de aceite
 
-- [ ] O passo 5a existe entre a Fase 5 e a 5b, no formato de heading do arquivo.
-- [ ] O texto manda **carregar o reference** `bloqueio-empresas.md` e **reproduzir o bloco canônico**, em vez de
+- [x] O passo 5a existe entre a Fase 5 e a 5b, no formato de heading do arquivo.
+- [x] O texto manda **carregar o reference** `bloqueio-empresas.md` e **reproduzir o bloco canônico**, em vez de
       redigir a tabela de novo (nenhuma duplicação da regra dentro da skill).
-- [ ] "Silêncio quando não há achado" está explícito.
-- [ ] A sugerida é **tirar só desta campanha** e "ignorar" **não** aparece como sugestão.
-- [ ] A ordem 5 → 5a → 5b → 6 (`confirm`) está clara e a decisão de bloqueio vem **antes** do `confirm`.
-- [ ] A Fase 5b (enriquecimento) continua intacta, incluindo o "⛔ PERGUNTA OBRIGATÓRIA" e o gate de custo do Apollo.
-- [ ] `git diff` mostra **só** a inserção do 5a (nenhuma outra fase alterada).
-- [ ] Frontmatter inalterado.
+- [x] "Silêncio quando não há achado" está explícito.
+- [x] A sugerida é **tirar só desta campanha** e "ignorar" **não** aparece como sugestão.
+- [x] A ordem 5 → 5a → 5b → 6 (`confirm`) está clara e a decisão de bloqueio vem **antes** do `confirm`.
+- [x] A Fase 5b (enriquecimento) continua intacta, incluindo o "⛔ PERGUNTA OBRIGATÓRIA" e o gate de custo do Apollo.
+- [x] `git diff` mostra **só** a inserção do 5a (nenhuma outra fase alterada).
+- [x] Frontmatter inalterado.
 
 ## Requisitos de segurança
 

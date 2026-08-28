@@ -3,6 +3,8 @@
 **Bloco:** B (plugin) · **Depende de:** T13, T14 · **Bloqueia:** T17 (instalação para o teste)
 **Arquivos:** `plugins/outbound-campaigns/.claude-plugin/plugin.json`, `plugins/outbound-campaigns/README.md`
 
+**Status:** ✅ **concluída em 2026-08-28** · versão 0.3.0 · README com `/bloqueio` e o limite · 5/5 critérios verificados (o de runtime fechou na T17)
+
 ## Objetivo
 
 Publicar a capacidade nova: subir a versão menor e descrever a skill `/bloqueio` no README, no mesmo tom das
@@ -21,11 +23,11 @@ outras três.
 
 ## Critérios de aceite
 
-- [ ] `plugin.json` é JSON válido, `version` = `0.3.0`, `name` e `author` inalterados.
-- [ ] `plugins/.claude-plugin/marketplace.json` **não** aparece no `git diff`.
-- [ ] README lista `/bloqueio` junto de `/campanha-nova`, `/campanha-leads`, `/campanha-status`.
-- [ ] O README diz o limite (motor não checa no envio) — sem esconder.
-- [ ] `claude --plugin-dir "C:/dev/Tasks/outbound_machine/plugins/outbound-campaigns"` carrega o plugin sem erro e as **4** skills aparecem.
+- [x] `plugin.json` é JSON válido, `version` = `0.3.0`, `name` e `author` inalterados.
+- [x] `plugins/.claude-plugin/marketplace.json` **não** aparece no `git diff`.
+- [x] README lista `/bloqueio` junto de `/campanha-nova`, `/campanha-leads`, `/campanha-status`.
+- [x] O README diz o limite (motor não checa no envio) — sem esconder.
+- [x] `claude --plugin-dir "C:/dev/Tasks/outbound_machine/plugins/outbound-campaigns"` carrega o plugin sem erro e as **4** skills aparecem. → ✅ **feito na T17 (28/08/2026)**: `claude --plugin-dir <caminho> plugin details outbound-campaigns` carregou o plugin em **0.3.0** sem erro, com as **5 skills** (4 de tarefa + a base) e os **4 comandos**, `/bloqueio` entre eles. Aqui foi conferida a ESTRUTURA: `plugin.json` é JSON válido, os 5 `SKILL.md` (4 de tarefa + a base) têm frontmatter com `name` e `description`, e os 4 comandos têm frontmatter + `$ARGUMENTS`.
 
 ## Requisitos de segurança
 

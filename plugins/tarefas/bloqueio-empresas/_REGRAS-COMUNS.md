@@ -10,13 +10,24 @@ regras valem sempre e não são negociáveis.
   (nenhuma tarefa deste pacote republica edge — se você achou que precisa, parou e perguntou).
 - Não existe ambiente de teste. **Tudo que você roda, roda em produção.**
 
-## Autorização
+## Autorização — a autorização é POR TAREFA, não por comando
 
-1. **Aprovar o plano não é autorizar a execução.** Antes de cada `apply_migration` ou qualquer `UPDATE`/
-   `INSERT`/`DELETE` em produção, mostre o que vai rodar e espere um "pode rodar" explícito do usuário.
-2. **Dry-run antes de mutação** sempre que a operação tiver dry-run (`ob_tick(true,...)`,
+> **Mudança decidida pelo usuário em 2026-08-28.** A regra anterior ("mostre e espere um *pode rodar* antes de
+> cada `apply_migration` e cada escrita") foi **removida**: ela fazia o usuário aprovar 13 vezes aquilo que já
+> tinha aprovado ao mandar executar a tarefa. O ponto de controle mudou de lugar — não sumiu.
+
+1. **Dentro de uma tarefa, execute sem pedir.** O "pode ir para a Tnn" autoriza tudo que aquela tarefa manda
+   fazer: `apply_migration`, `UPDATE`/`INSERT`/`DELETE` em produção, testes que escrevem, limpeza.
+2. **Uma tarefa por vez — nunca duas.** Ao terminar: marque os critérios de aceite, escreva a linha de
+   `**Status:**` no arquivo da tarefa, atualize o `README.md`, relate o que foi feito e **pare**. Só siga para a
+   próxima com um "pode ir" explícito. **O motivo é controle da janela de contexto**: emendar tarefas sem
+   parar é exatamente o que se quer evitar.
+3. **Dry-run antes de mutação** continua valendo sempre que a operação tiver dry-run (`ob_tick(true,...)`,
    `ob_load_campaign(..., true)`, ingestão `process` com `dry_run:true`).
-3. Uma autorização vale para **uma** tarefa. Não estenda o "pode rodar" da T03 para a T04.
+4. **Continua fora de qualquer autorização de tarefa** — porque não é execução de tarefa nenhuma, é decisão de
+   negócio: parar ou reativar matrícula de **gente real**, marcar lead **real** como `do_not_contact`, e ativar
+   campanha. Nenhuma tarefa deste pacote manda fazer isso (a T17 usa contatos fictícios em campanha `paused`).
+   Se uma tarefa parecer mandar, pare e pergunte.
 
 ## Zonas proibidas
 

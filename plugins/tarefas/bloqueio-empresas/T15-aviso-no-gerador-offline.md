@@ -3,6 +3,8 @@
 **Bloco:** B (plugin) · **Depende de:** T09 · **Bloqueia:** nada
 **Arquivo:** `plugins/outbound-campaigns/scripts/csv_to_ob_leads.py`
 
+**Status:** ✅ **concluída em 2026-08-28** · aviso em 3 lugares (--help · relatório · topo do .sql) · 5/5 critérios verificados rodando o script
+
 ## Objetivo
 
 O gerador offline é o atalho de emergência para lotes pequenos: valida um CSV e **imprime SQL para revisão**,
@@ -24,11 +26,11 @@ depois. O aviso vira parte da saída do script.
 
 ## Critérios de aceite
 
-- [ ] `python plugins/outbound-campaigns/scripts/csv_to_ob_leads.py --help` mostra o aviso.
-- [ ] Rodar o script num CSV de exemplo imprime o aviso no relatório.
-- [ ] O `.sql` gerado começa com o aviso em comentário.
-- [ ] O script **continua sem nenhuma conexão de banco** (nenhum import de driver, nenhuma credencial).
-- [ ] Comportamento de validação/geração inalterado: mesmo CSV → mesmo SQL de antes (fora o comentário no topo).
+- [x] `python plugins/outbound-campaigns/scripts/csv_to_ob_leads.py --help` mostra o aviso.
+- [x] Rodar o script num CSV de exemplo imprime o aviso no relatório.
+- [x] O `.sql` gerado começa com o aviso em comentário.
+- [x] O script **continua sem nenhuma conexão de banco** (nenhum import de driver, nenhuma credencial).
+- [x] Comportamento de validação/geração inalterado: mesmo CSV → mesmo SQL de antes (fora o comentário no topo).
 
 ## Requisitos de segurança
 

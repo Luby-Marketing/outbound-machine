@@ -3,6 +3,8 @@
 **Bloco:** B (plugin) · **Depende de:** T03, T04, T09, T10 · **Bloqueia:** T17
 **Arquivo:** `plugins/outbound-campaigns/skills/adicionar-leads-campanha/SKILL.md` (79 linhas hoje)
 
+**Status:** ✅ **concluída em 2026-08-28** · passo 4a inserido (35 linhas, só inserção) · 7/7 critérios verificados
+
 ## Objetivo
 
 O mesmo passo da T11, agora na skill de adicionar leads — **entre o passo 4** (`process` do CSV) **e o passo 5**
@@ -37,13 +39,13 @@ Igual à Fase 5a da skill de criar (T11):
 
 ## Critérios de aceite
 
-- [ ] O passo 4a existe entre o 4 e o 5, no formato de heading do arquivo.
-- [ ] O texto manda carregar o reference e **reproduzir o bloco canônico** (sem duplicar a regra).
-- [ ] Está escrito que o "sim" do passo 3 **não substitui** a decisão de bloqueio e vice-versa.
-- [ ] A conferência acontece **antes do `confirm`** (passo 6) — explícito no texto.
-- [ ] "Silêncio quando não há achado" está explícito.
-- [ ] O passo 3 (aviso de campanha no ar) e o passo 6 (`confirm` só com "sim") continuam intactos.
-- [ ] `git diff` mostra só a inserção. Frontmatter inalterado.
+- [x] O passo 4a existe entre o 4 e o 5, no formato de heading do arquivo.
+- [x] O texto manda carregar o reference e **reproduzir o bloco canônico** (sem duplicar a regra).
+- [x] Está escrito que o "sim" do passo 3 **não substitui** a decisão de bloqueio e vice-versa.
+- [x] A conferência acontece **antes do `confirm`** (passo 6) — explícito no texto.
+- [x] "Silêncio quando não há achado" está explícito.
+- [x] O passo 3 (aviso de campanha no ar) e o passo 6 (`confirm` só com "sim") continuam intactos.
+- [x] `git diff` mostra só a inserção. Frontmatter inalterado.
 
 ## Requisitos de segurança
 

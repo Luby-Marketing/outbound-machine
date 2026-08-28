@@ -3,6 +3,8 @@
 **Bloco:** B (plugin) · **Depende de:** T09 · **Bloqueia:** T11, T12, T13
 **Arquivo:** `plugins/outbound-campaigns/skills/motor-outbound-base/SKILL.md` (55 linhas hoje)
 
+**Status:** ✅ **concluída em 2026-08-28** · duas adições no SKILL.md · 5/5 critérios verificados
+
 ## Objetivo
 
 Fazer o reference novo existir para as skills de tarefa (elas descobrem os references pela lista da base) e
@@ -23,11 +25,11 @@ registrar, entre os gotchas do motor, o limite que mais confunde: **a lista de b
 
 ## Critérios de aceite
 
-- [ ] A lista de references tem a linha nova, no mesmo formato das demais, com o nome de arquivo exato criado na T09.
-- [ ] O gotcha novo está na lista numerada, sem renumerar errado os existentes (1–5 intactos).
-- [ ] O frontmatter (`name`, `description`) **não** mudou.
-- [ ] Nenhuma outra seção do arquivo foi alterada (`git diff` mostra só as duas adições).
-- [ ] Texto em pt-BR, sem jargão de SQL no que é visível ao usuário.
+- [x] A lista de references tem a linha nova, no mesmo formato das demais, com o nome de arquivo exato criado na T09.
+- [x] O gotcha novo está na lista numerada, sem renumerar errado os existentes (1–5 intactos).
+- [x] O frontmatter (`name`, `description`) **não** mudou.
+- [x] Nenhuma outra seção do arquivo foi alterada (`git diff` mostra só as duas adições).
+- [x] Texto em pt-BR, sem jargão de SQL no que é visível ao usuário.
 
 ## Requisitos de segurança
 

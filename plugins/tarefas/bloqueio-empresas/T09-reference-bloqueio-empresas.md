@@ -3,6 +3,8 @@
 **Bloco:** B (plugin) · **Depende de:** T01–T08 (as assinaturas precisam estar fechadas) · **Bloqueia:** T10–T14
 **Arquivo novo:** `plugins/outbound-campaigns/skills/motor-outbound-base/references/bloqueio-empresas.md`
 
+**Status:** ✅ **concluída em 2026-08-28** · arquivo criado · 8/8 critérios verificados contra o banco
+
 ## Objetivo
 
 Escrever **a fonte única** da regra de bloqueio. Convenção do `CLAUDE.md` do repo: conhecimento comum vive na
@@ -38,14 +40,14 @@ leads, `/bloqueio`) leem **este** arquivo — a regra não é escrita duas vezes
 
 ## Critérios de aceite
 
-- [ ] Arquivo existe no caminho exato acima e está em **pt-BR**.
-- [ ] Os 6 motivos aparecem exatamente como no `check` aplicado na T01 (compare com a constraint no banco).
-- [ ] As 6 assinaturas de RPC batem **caractere a caractere** com `pg_get_function_identity_arguments` no banco.
-- [ ] O aviso `name_norm` × `norm_name(company_name)` está presente e explica a consequência (o nível "provável" nunca casaria).
-- [ ] O bloco canônico de apresentação está pronto para copiar, com a sugerida marcada e "ignorar" sem sugestão.
-- [ ] O aviso sobre `csv_to_ob_leads.py` está presente.
-- [ ] Nenhum dado real de prospect, nenhum segredo, nenhum id de campanha de cliente no arquivo.
-- [ ] Nenhum caminho relativo para outra skill (`../`) — proibido pelo `CLAUDE.md`.
+- [x] Arquivo existe no caminho exato acima e está em **pt-BR**.
+- [x] Os 6 motivos aparecem exatamente como no `check` aplicado na T01 (compare com a constraint no banco).
+- [x] As 6 assinaturas de RPC batem **caractere a caractere** com `pg_get_function_identity_arguments` no banco.
+- [x] O aviso `name_norm` × `norm_name(company_name)` está presente e explica a consequência (o nível "provável" nunca casaria).
+- [x] O bloco canônico de apresentação está pronto para copiar, com a sugerida marcada e "ignorar" sem sugestão.
+- [x] O aviso sobre `csv_to_ob_leads.py` está presente.
+- [x] Nenhum dado real de prospect, nenhum segredo, nenhum id de campanha de cliente no arquivo.
+- [x] Nenhum caminho relativo para outra skill (`../`) — proibido pelo `CLAUDE.md`.
 
 ## Requisitos de segurança
 

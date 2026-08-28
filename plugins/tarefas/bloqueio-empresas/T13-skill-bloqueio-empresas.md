@@ -3,6 +3,8 @@
 **Bloco:** B (plugin) · **Depende de:** T01, T06, T07, T08, T09, T10 · **Bloqueia:** T14, T16, T17
 **Arquivo novo:** `plugins/outbound-campaigns/skills/bloqueio-empresas/SKILL.md`
 
+**Status:** ✅ **concluída em 2026-08-28** · SKILL.md criada (3 fluxos) · 10/10 critérios · consultas conferidas contra o banco
+
 ## Objetivo
 
 Dar ao time marketing a capacidade de **manter a própria lista de bloqueio** sem escrever SQL: adicionar,
@@ -65,17 +67,17 @@ aparece como *não informado*.
 
 ## Critérios de aceite
 
-- [ ] `SKILL.md` existe no caminho acima, em pt-BR, com frontmatter válido (`name` + `description` com gatilhos).
-- [ ] Manda carregar `motor-outbound-base` **primeiro** e ler `references/bloqueio-empresas.md`.
-- [ ] **Não duplica** a regra de bloqueio (motivos, níveis, receitas) — aponta para o reference.
-- [ ] Nenhum caminho relativo entre skills (`../`).
-- [ ] Os 3 fluxos existem, com as perguntas obrigatórias literais: quem está pedindo · motivo · Apollo sim/não ·
+- [x] `SKILL.md` existe no caminho acima, em pt-BR, com frontmatter válido (`name` + `description` com gatilhos).
+- [x] Manda carregar `motor-outbound-base` **primeiro** e ler `references/bloqueio-empresas.md`.
+- [x] **Não duplica** a regra de bloqueio (motivos, níveis, receitas) — aponta para o reference.
+- [x] Nenhum caminho relativo entre skills (`../`).
+- [x] Os 3 fluxos existem, com as perguntas obrigatórias literais: quem está pedindo · motivo · Apollo sim/não ·
       cliente ativo ao remover · por que está removendo · reativar matrículas sim/não.
-- [ ] O caminho `motivo='cliente'` grava em **`clients`** e deixa o trigger criar o bloqueio (não faz insert duplo).
-- [ ] O texto lembra de preencher `country` **e** `company_country`.
-- [ ] A varredura só para matrículas **depois** da resposta do usuário, por campanha.
-- [ ] Nenhuma menção à Talent Pool em texto visível ao usuário.
-- [ ] Testada no `/campanha-status` do dia a dia? Não — validação real é a T17.
+- [x] O caminho `motivo='cliente'` grava em **`clients`** e deixa o trigger criar o bloqueio (não faz insert duplo).
+- [x] O texto lembra de preencher `country` **e** `company_country`.
+- [x] A varredura só para matrículas **depois** da resposta do usuário, por campanha.
+- [x] Nenhuma menção à Talent Pool em texto visível ao usuário.
+- [x] Testada no `/campanha-status` do dia a dia? Não — validação real é a T17.
 
 ## Requisitos de segurança
 

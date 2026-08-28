@@ -34,16 +34,26 @@ Retorno: `{"decisao":"…","linhas":12,"leads_marcados":8}` (`leads_marcados` = 
      do_not_contact = true,
      variables = coalesce(o.variables,'{}'::jsonb)
                  || jsonb_build_object('_dnc_origem','block_company','_dnc_block_id', p_block_id::text)
-   where exists (select 1 from ob_import_staging s
+   where (o.do_not_contact = false
+          or o.variables->>'_dnc_origem' = 'block_company')   -- nunca adota dnc de terceiro
+     and exists (select 1 from ob_import_staging s
                  where s.job_id=p_job_id and s.block_company_id=p_block_id and s.is_valid
                    and ((s.email_norm <> '' and lower(o.email) = s.email_norm)
                      or (s.li_norm    <> '' and o.linkedin_url = s.li_norm)));
    ```
    O join lead↔staging é **o mesmo de `ob_import_enroll`** (email_norm ou li_norm). Se divergir, o enroll e a
    marcação passam a falar de conjuntos diferentes.
-4. **Não sobrescrever `_dnc_origem` de quem já tem outro valor**: se o lead já está `do_not_contact` por opt-out
-   pessoal, ele já está fora — não reescreva a origem dele (`where coalesce(o.variables->>'_dnc_origem','block_company') = 'block_company'`
-   ou equivalente). Quem pediu opt-out não pode ser liberado depois pelo `ob_block_undo`.
+4. **Só marcar lead limpo ou já nosso.** A condição é `o.do_not_contact = false or o.variables->>'_dnc_origem' =
+   'block_company'`: marca quem está livre, remarca quem este mecanismo já marcou (idempotência), e **nunca
+   adota** quem já está `do_not_contact` por outra razão — nem com `_dnc_origem` de terceiro, nem **sem marcador
+   nenhum**. Quem pediu opt-out não pode ser liberado depois pelo `ob_block_undo`.
+
+   > ⚠️ **Não use `coalesce(o.variables->>'_dnc_origem','block_company') = 'block_company'`.** Esta era a
+   > sugestão original desta tarefa e ela **contradiz o critério de aceite 6 logo abaixo**: o `coalesce`
+   > transforma "sem marcador" em "block_company", então um lead já `do_not_contact` por opt-out registrado
+   > sem marcador **seria adotado**, ganharia `_dnc_origem='block_company'` e o `ob_block_undo` (T08) o
+   > **liberaria** depois — violação de consentimento. Corrigido em 2026-08-28, com o comportamento
+   > verificado em produção pelo teste da T04 (caso "lead dnc SEM marcador não foi adotado" → 0).
 5. `ignorar` **não** marca nada e **não** tira ninguém — só registra a escolha para o histórico do lote.
 6. Idempotente: rodar 2× com a mesma decisão dá o mesmo estado final.
 

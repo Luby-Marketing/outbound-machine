@@ -185,7 +185,32 @@ Só então **peça o arquivo** (⚠️ **SÓ CSV** — se vier Excel/.xlsx ou um
 NUNCA leia o arquivo para o seu contexto nem gere `INSERT` inline (estoura o "tamanho máximo da mensagem" e não
 escala). Chame `create-upload` → suba o CSV → `process` (dry-run): isso insere os leads novos e devolve o
 preview. **Relate em português** quantas válidas, quantas rejeitadas (linha + motivo) e quantas são novas vs
-já existiam na base. A matrícula em si é o `confirm` (Fase 7), depois do enriquecimento.
+já existiam na base. A matrícula em si é o `confirm` (Fase 6), depois do enriquecimento.
+
+#### Fase 5a — conferência contra a lista de bloqueio
+**Ordem:** 5 (`process`) → **5a (aqui)** → 5b (enriquecer?) → 6 (`confirm`). ⛔ **A decisão de bloqueio tem que
+vir ANTES do `confirm`** — depois dele a matrícula já existe, e a escolha do usuário chegaria tarde.
+
+**Rode sempre, em silêncio**, logo depois do `process`: `ob_block_check_job(<job_id>)` (bastidor).
+
+- **Zero achados → não fale nada.** Siga direto para a 5b. Não anuncie que conferiu; é ruído.
+- **Com achados → carregue `bloqueio-empresas.md` e reproduza o BLOCO CANÔNICO de lá (§5).**
+  ⛔ Não redija a tabela nem as opções do seu jeito — a regra mora no reference, não aqui. O bloco traz a frase
+  de abertura, a tabela **Empresa · Motivo · Pessoas · Como identifiquei**, as 3 opções e o atalho
+  *"quer aplicar 'tirar só desta campanha' em todas, ou decidir uma a uma?"*.
+
+O que **não** pode mudar na hora de apresentar (o reference explica o porquê de cada um):
+**tirar só desta campanha** é a **sugerida**; **ignorar e mandar mesmo assim** existe como opção e **nunca vem
+sugerida**; casamento por nome aparece como *"nome parecido (pode ser homônimo)"*; motivo vazio aparece como
+*não informado* — e você **diz** que isso enfraquece a decisão.
+
+**Nunca aplique uma decisão que o usuário não escolheu.** Com a resposta dele, uma chamada de
+`ob_block_apply_decision(job, block_id, decisao)` **por empresa**. No relato da fase, a frase:
+
+> "As pessoas dessas empresas ficaram guardadas no banco, mas fora desta campanha."
+
+⚠️ Se por algum motivo a lista tiver entrado pelo gerador offline `scripts/csv_to_ob_leads.py`, **esta
+conferência não aconteceu** — diga isso ao usuário e ofereça conferir depois de subir.
 
 #### ⛔ Fase 5b — PERGUNTA OBRIGATÓRIA: enriquecer? (não pule)
 Depois de inserir os leads e **antes** de seguir para o load, **faça esta pergunta explicitamente** — é um passo

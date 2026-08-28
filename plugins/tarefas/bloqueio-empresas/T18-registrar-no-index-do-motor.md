@@ -3,6 +3,8 @@
 **Bloco:** C · **Depende de:** T01–T08 (aplicadas) e T17 (aprovadas) · **Bloqueia:** nada
 **Arquivo:** `v2/implementacoes/INDEX.md`
 
+**Status:** ✅ **concluída em 2026-08-28** · seção nova no INDEX.md · 5/5 critérios verificados
+
 ## Objetivo
 
 `v2/implementacoes/INDEX.md` é **o ponto de entrada** de quem quer saber o estado do motor (migrações, edge
@@ -22,11 +24,11 @@ functions, crons, secrets). Seis migrações novas e sete RPCs que não estão l
 
 ## Critérios de aceite
 
-- [ ] Os 8 arquivos `.sql` citados existem em `v2/implementacoes/fase2/` e estão listados no INDEX.
-- [ ] Cada RPC nova aparece com assinatura correta (confira contra `pg_get_function_identity_arguments`).
-- [ ] O limite "o motor não checa bloqueio no envio" está registrado.
-- [ ] Nenhuma menção a edge function nova.
-- [ ] `git diff` toca **só** o `INDEX.md`.
+- [x] Os 8 arquivos `.sql` citados existem em `v2/implementacoes/fase2/` e estão listados no INDEX.
+- [x] Cada RPC nova aparece com assinatura correta (confira contra `pg_get_function_identity_arguments`).
+- [x] O limite "o motor não checa bloqueio no envio" está registrado.
+- [x] Nenhuma menção a edge function nova.
+- [x] `git diff` toca **só** o `INDEX.md`.
 
 ## Requisitos de segurança
 

@@ -1,7 +1,7 @@
 # Pacote de tarefas — Lista de bloqueio (`block_company`) no plugin `outbound-campaigns`
 
 **PRD de origem:** `C:\Users\karime-luby\.claude\plans\precisamos-fazer-um-ajuste-optimized-llama.md`
-**Status:** **em execução** — **Bloco A (banco) COMPLETO** — T01–T08 aplicadas e verificadas, com espelho; T09 (Bloco B, plugin) é a próxima · **Escrito em:** 2026-08-27 · **Última execução:** 2026-08-28
+**Status:** ✅ **PACOTE COMPLETO — T01 a T18 concluídas em 2026-08-28.** Banco aplicado, verificado e espelhado (8 migrações, 7 RPCs novas); plugin `outbound-campaigns` em **0.3.0** com a skill `bloqueio-empresas` e o comando `/bloqueio`; conferência automática nos dois pontos de entrada de leads; verificação end-to-end contra produção **passou** (zero mensagens enviadas, banco limpo); tudo registrado no `v2/implementacoes/INDEX.md`. · **Escrito em:** 2026-08-27 · **Concluído em:** 2026-08-28
 
 ## O problema em uma frase
 
@@ -15,7 +15,9 @@ Este pacote fecha o buraco em dois lugares: **na entrada de leads** (criar campa
 ## Antes de executar qualquer tarefa
 
 1. Leia **`_REGRAS-COMUNS.md`** (projeto alvo, autorização, zonas proibidas, segurança de função SQL, segredos, PII).
-2. **Aprovar o plano não é autorizar a execução.** Cada migração e cada escrita em produção pede "pode rodar".
+2. **A autorização é por TAREFA, não por comando.** O "pode ir para a Tnn" libera tudo que aquela tarefa manda
+   fazer — inclusive migração e escrita em produção. Em compensação: **uma tarefa por vez.** Ao terminar, marque
+   os critérios, escreva o `Status`, relate e **pare**; a próxima só começa com um novo "pode ir".
 
 ## As 18 tarefas
 
@@ -36,21 +38,21 @@ Este pacote fecha o buraco em dois lugares: **na entrada de leads** (criar campa
 
 | # | Tarefa | Depende de |
 |---|---|---|
-| T09 | Reference `bloqueio-empresas.md` na skill-base (**a fonte única**) | T01–T08 |
-| T10 | `motor-outbound-base/SKILL.md` cita o reference + gotcha novo | T09 |
-| T11 | `criar-campanha-outbound`: **Fase 5a** (conferência) | T03, T04, T09, T10 |
-| T12 | `adicionar-leads-campanha`: **passo 4a** (conferência, duas confirmações separadas) | T03, T04, T09, T10 |
-| T13 | Skill nova `bloqueio-empresas` (adicionar · remover · consultar) | T01, T06–T10 |
-| T14 | Comando `/bloqueio` | T13 |
-| T15 | Aviso no gerador offline `csv_to_ob_leads.py` (**não confere bloqueio**) | T09 |
-| T16 | `plugin.json` 0.3.0 + README (`marketplace.json` **não** muda) | T13, T14 |
+| T09 ✅ | Reference `bloqueio-empresas.md` na skill-base (**a fonte única**) | T01–T08 |
+| T10 ✅ | `motor-outbound-base/SKILL.md` cita o reference + gotcha novo | T09 |
+| T11 ✅ | `criar-campanha-outbound`: **Fase 5a** (conferência) | T03, T04, T09, T10 |
+| T12 ✅ | `adicionar-leads-campanha`: **passo 4a** (conferência, duas confirmações separadas) | T03, T04, T09, T10 |
+| T13 ✅ | Skill nova `bloqueio-empresas` (adicionar · remover · consultar) | T01, T06–T10 |
+| T14 ✅ | Comando `/bloqueio` | T13 |
+| T15 ✅ | Aviso no gerador offline `csv_to_ob_leads.py` (**não confere bloqueio**) | T09 |
+| T16 ✅ | `plugin.json` 0.3.0 + README (`marketplace.json` **não** muda) | T13, T14 |
 
 ### Bloco C — Verificação e documentação
 
 | # | Tarefa | Depende de |
 |---|---|---|
-| T17 | Teste end-to-end contra produção (campanha `paused`) + limpeza | T01–T16 |
-| T18 | Registrar migrações e RPCs no `v2/implementacoes/INDEX.md` | T01–T08, T17 |
+| T17 ✅ | Teste end-to-end contra produção (campanha `paused`) + limpeza | T01–T16 |
+| T18 ✅ | Registrar migrações e RPCs no `v2/implementacoes/INDEX.md` | T01–T08, T17 |
 
 ## Ordem sugerida de execução
 
@@ -73,5 +75,5 @@ T11, T12, T13 e T15 são independentes entre si e podem ir em paralelo depois da
   alguém rodar a varredura. Fechar isso exigiria mexer no `ob_tick` — fora deste ciclo.
 - **Talent Pool está fora** por decisão explícita: nem altera, nem avisa.
 - **Lead só de LinkedIn** só casa pelo nível "provável" (sem e-mail ⇒ sem domínio).
-- **7 empresas sem motivo** aparecem como *não informado* até os dados chegarem.
+- **As empresas sem motivo** aparecem como *não informado* até os dados chegarem (eram 7 quando o pacote foi escrito; 3 em 28/08/2026).
 - **`csv_to_ob_leads.py` não confere nada** — é atalho de emergência offline.
