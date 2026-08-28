@@ -61,13 +61,17 @@ outbound-campaigns/
 claude --plugin-dir "C:/dev/Tasks/outbound_machine/plugins/outbound-campaigns"
 ```
 
-**Instalar para o time (via marketplace local — recomendado):**
+**Instalar para o time (pelo GitHub — recomendado):**
 ```
-/plugin marketplace add C:/dev/Tasks/outbound_machine/plugins
+/plugin marketplace add https://github.com/Luby-Marketing/outbound-machine
 /plugin install outbound-campaigns
 ```
-Para distribuir ao time de verdade, versione a pasta `plugins/` num repositório git e faça
-`/plugin marketplace add <url-do-repo>`; atualizações chegam com `/plugin marketplace update`.
+É o caminho que o time deve usar: não exige clonar o repo nem ter um caminho específico na máquina, e as
+versões novas chegam com `/plugin marketplace update` (é preciso acesso ao repositório).
+
+**A partir de um clone local** (se você já tem o repo na máquina): aponte para a **raiz** dele —
+`/plugin marketplace add C:/dev/Tasks/outbound_machine` —, não para `plugins/`. O manifesto do marketplace
+mora em `.claude-plugin/marketplace.json` na raiz.
 
 > ⚠️ Ao instalar o plugin, **remova a skill solta** `~/.claude/skills/criar-campanha-outbound/` para não ter
 > duas `criar-campanha-outbound` competindo pelo disparo.

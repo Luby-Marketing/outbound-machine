@@ -1,0 +1,14 @@
+{
+  "name": "luby-outbound",
+  "owner": {
+    "name": "Luby"
+  },
+  "description": "Marketplace da Luby para a Outbound Machine: as ferramentas que o time de marketing usa para operar o motor de prospecção (ob_*) sem escrever SQL.",
+  "plugins": [
+    {
+      "name": "outbound-campaigns",
+      "source": "./plugins/outbound-campaigns",
+      "description": "Criar, alimentar e acompanhar campanhas da Outbound Machine (ob_*), e manter a lista de empresas que não devem ser prospectadas."
+    }
+  ]
+}

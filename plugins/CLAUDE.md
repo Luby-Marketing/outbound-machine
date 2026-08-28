@@ -8,9 +8,12 @@ Idioma de trabalho: **pt-BR** — docs, skills e conversa com o usuário.
 
 ## O que existe aqui
 
+> ⚠️ O manifesto do marketplace **não mora aqui** — ele fica em `.claude-plugin/marketplace.json` na **raiz do
+> repositório**, porque é onde o Claude Code procura ao adicionar um marketplace por git. Ele aponta para
+> `./plugins/outbound-campaigns`.
+
 ```
 plugins/
-├── .claude-plugin/marketplace.json     # marketplace local (aponta para outbound-campaigns)
 ├── outbound-campaigns/                 # o plugin que o time de marketing usa
 │   ├── .claude-plugin/plugin.json      # versão 0.3.0
 │   ├── commands/                       # /campanha-nova · /campanha-leads · /campanha-status · /bloqueio
@@ -109,5 +112,6 @@ precisa do PRD aberto do lado para ser executada não está pronta.
 claude --plugin-dir "C:/dev/Tasks/outbound_machine/plugins/outbound-campaigns"
 ```
 
-Ou pelo marketplace local: `/plugin marketplace add C:/dev/Tasks/outbound_machine/plugins` e
-`/plugin install outbound-campaigns`.
+Ou pelo marketplace — apontando para a **raiz do repositório**, não para esta pasta:
+`/plugin marketplace add https://github.com/Luby-Marketing/outbound-machine` (ou o caminho de um clone local)
+e `/plugin install outbound-campaigns`.
