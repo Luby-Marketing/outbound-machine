@@ -132,8 +132,10 @@ triggers) map to skills that load the shared base skill `motor-outbound-base` **
 claude --plugin-dir "C:/dev/Tasks/outbound_machine/plugins/outbound-campaigns"
 ```
 
-Or install from the local marketplace: `/plugin marketplace add C:/dev/Tasks/outbound_machine/plugins` then
-`/plugin install outbound-campaigns`.
+Or install it properly — the marketplace manifest lives at `.claude-plugin/marketplace.json` **in the repo
+root**, so the source is the repo itself, not the `plugins/` folder:
+`/plugin marketplace add https://github.com/Luby-Marketing/outbound-machine` (or the path to a local clone)
+then `/plugin install outbound-campaigns`. Updates arrive with `/plugin marketplace update`.
 
 When editing the plugin, keep the sharing pattern intact: **common knowledge belongs in
 `motor-outbound-base/references/`**, task skills stay thin and load the base. Do not duplicate the engine
