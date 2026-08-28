@@ -12,16 +12,17 @@ Idioma de trabalho: **pt-BR** — docs, skills e conversa com o usuário.
 plugins/
 ├── .claude-plugin/marketplace.json     # marketplace local (aponta para outbound-campaigns)
 ├── outbound-campaigns/                 # o plugin que o time de marketing usa
-│   ├── .claude-plugin/plugin.json      # versão 0.2.0 → vai a 0.3.0 na T16
-│   ├── commands/                       # /campanha-nova · /campanha-leads · /campanha-status (+ /bloqueio, T14)
+│   ├── .claude-plugin/plugin.json      # versão 0.3.0
+│   ├── commands/                       # /campanha-nova · /campanha-leads · /campanha-status · /bloqueio
 │   ├── skills/
 │   │   ├── motor-outbound-base/        # skill-BASE + references (a fonte única de conhecimento)
 │   │   ├── criar-campanha-outbound/
 │   │   ├── adicionar-leads-campanha/
-│   │   └── status-campanha-outbound/
+│   │   ├── status-campanha-outbound/
+│   │   └── bloqueio-empresas/          # mantém a lista de empresas que não devem ser prospectadas
 │   └── scripts/csv_to_ob_leads.py      # gerador offline (atalho de emergência; NÃO acessa o banco)
 └── tarefas/                            # pacotes de trabalho documentados, um por entrega
-    └── bloqueio-empresas/              # ⬅ pacote atual: 18 tarefas, nada executado ainda
+    └── bloqueio-empresas/              # ✅ concluído em 28/08/2026 (T01–T18)
 ```
 
 ## As duas regras de arquitetura do plugin (não negocie)
@@ -54,41 +55,46 @@ plugins/
 - ⛔ Segredos só no Vault. Nenhum arquivo desta pasta contém chave, token, senha ou PII de prospect.
 - ⛔ Nenhuma edge function é republicada por trabalho de plugin.
 
-## Pacote de tarefas atual — `tarefas/bloqueio-empresas/`
+## Lista de bloqueio de empresas — ✅ **entregue em 28/08/2026**
 
-**Estado: documentado, nada executado.** 18 tarefas pequenas e auto-contidas, cada uma com objetivo, passos,
-critérios de aceite e requisitos de segurança.
+O pacote `tarefas/bloqueio-empresas/` (T01–T18) está **concluído e mergeado**
+([PR #1](https://github.com/Luby-Marketing/outbound-machine/pull/1)). A pasta fica como **registro**: cada
+tarefa tem `**Status:**`, critérios marcados e rollback. Não há trabalho pendente ali.
 
-**O problema:** a Luby tem 54 empresas em `block_company` que não devem ser prospectadas, `is_blocked()` existe
-— e **nenhuma parte do motor a chama**. Uma lista com pessoas de um cliente ativo entra numa campanha e recebe
-cold e-mail normalmente.
+**O problema que ele resolveu:** a Luby tem 54 empresas em `block_company` que não devem ser prospectadas,
+`is_blocked()` existia — e **nenhuma parte do motor a chamava**. Uma lista com pessoas de um cliente ativo
+entrava numa campanha e recebia cold e-mail normalmente.
 
-**A entrega:** conferência automática nas **duas portas de entrada de leads** (criar campanha · adicionar leads)
-+ uma **skill nova** (`/bloqueio`) para o time manter a lista, integrada com `clients`, com varredura de quem já
-está matriculado.
+**O que existe hoje:** 8 migrações e 7 RPCs `ob_block_*` no banco · conferência automática nas **duas portas de
+entrada de leads** (`criar-campanha-outbound` Fase 5a · `adicionar-leads-campanha` passo 4a, sempre **antes do
+`confirm`**) · a skill `bloqueio-empresas` + `/bloqueio` para o time manter a lista, integrada com `clients` e
+com varredura de quem já está matriculado.
 
-| Bloco | Tarefas | O que é |
-|---|---|---|
-| A — Banco | T01–T08 | 6 migrações: rastro + motivo fechado, colunas de decisão no staging, 7 RPCs `ob_block_*`, e o filtro no `ob_import_enroll` |
-| B — Plugin | T09–T16 | reference único, gotcha na base, passo de conferência nas 2 skills de entrada, skill + comando `/bloqueio`, aviso no gerador offline, versão 0.3.0 |
-| C — Fecho | T17–T18 | teste end-to-end contra produção (campanha `paused`) + limpeza, e registro no `INDEX.md` do motor |
+**A regra mora em um lugar só:** `skills/motor-outbound-base/references/bloqueio-empresas.md`. As três skills
+que falam de bloqueio leem esse arquivo. ⛔ **Não reescreva a regra dentro de uma skill** — motivos, níveis de
+casamento e receitas das RPCs saem de lá.
 
-**Comece por `tarefas/bloqueio-empresas/README.md`** (índice, ordem de execução, dependências) e
-**`_REGRAS-COMUNS.md`** (as regras que valem para todas). O PRD de origem está em
-`C:\Users\karime-luby\.claude\plans\precisamos-fazer-um-ajuste-optimized-llama.md`.
+Onde mais está registrado: `v2/implementacoes/INDEX.md` (migrações, tabela das RPCs marcando quais escrevem em
+produção) e o gotcha 6 da skill-base.
 
-### Duas diferenças deliberadas em relação ao PRD
+### Três armadilhas que custaram caro (não reaprenda)
 
-1. **6 migrações em vez de 3** — o PRD agrupa em M1/M2/M3; aqui cada função tem migração própria, para caber num
-   rollback. Conteúdo idêntico.
-2. **Uma RPC a mais: `ob_block_reactivate_enrollments`** — o PRD manda o `undo` *listar* as matrículas paradas e
-   perguntar se reativa, sem definir como reativar. Sem essa função, a skill rodaria `UPDATE` solto em produção.
+1. ⛔ **Nunca use a coluna gerada `block_company.name_norm`.** Ela fica `NULL` sempre que a empresa tem domínio
+   — **52 das 54 linhas**. Quem casar por ela faz o nível "provável" nunca casar e devolve zero **parecendo**
+   que ninguém está bloqueado. Use `norm_name(company_name)` calculado na hora. ⚠️ A `is_blocked()` antiga tem
+   exatamente esse defeito; segue sem chamador, não a use como atalho.
+2. ⛔ **O trigger `trg_clients_sync_block` não preenche `atualizado_por`** — quem cadastra pelo caminho
+   `clients` tem que carimbar o dono num `update` logo depois, senão a empresa entra na lista **sem dono**.
+   O ramo de `UPDATE` também não mexe em `blocked`: `clients.is_active=false` **não desbloqueia**.
+3. ⛔ **Nada de `coalesce(_dnc_origem, 'block_company')`.** Isso transforma "sem marcador" em "nosso", adota um
+   opt-out alheio e o `ob_block_undo` o **liberaria** depois — violação de consentimento. O filtro é duplo:
+   `_dnc_origem` **e** `_dnc_block_id`.
 
-### O limite que fica de pé depois de tudo pronto
+### O limite que ficou de pé
 
 **O motor não checa bloqueio no envio.** A checagem acontece na **entrada de leads** e ao **bloquear uma
 empresa**. Quem já estava dentro antes só sai se alguém rodar a varredura. Fechar isso exigiria mexer no
-`ob_tick` e ficou fora deste ciclo — não descreva o sistema como se ele bloqueasse no envio.
+`ob_tick` e ficou fora daquele ciclo — não descreva o sistema como se ele bloqueasse no envio.
 
 ## Convenção para pacotes futuros
 
