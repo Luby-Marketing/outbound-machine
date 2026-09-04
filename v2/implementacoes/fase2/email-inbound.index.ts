@@ -22,11 +22,12 @@
 //   por mercado em li_market_config (discord_webhook_url reusado; discord_template_email próprio;
 //   fallback env DISCORD_WEBHOOK_URL_<MARKET>). Só posta no MATCH + 1ª resposta do enrollment
 //   (evita spam a cada follow-up). Best-effort: falha no Discord não quebra o webhook.
-// v17 (20/08): NOTIFICACAO DISCORD SEM HTML. O {senderText} (nosso e-mail) ia CRU do
-//   email_outbox.body_rendered, entao a notificacao mostrava a tag <div style=...> inteira. Agora passa
-//   pelo clean(). O clean() virou de verdade: mata script/style/comentario, converte <br>/</p>/</div>/<li>
-//   em quebra de linha, decodifica entidades (&nbsp; &amp; &#39; ...) e so mexe na string se ela parecer
-//   HTML (corpo em texto puro com "<fulano@empresa.com>" nao perde o endereco).
+// v17 (20/08): NOTIFICACAO DISCORD SEM HTML. O {senderText} passa pelo clean().
+// v23 (Fase 2A): (1) busca corpo+headers SEMPRE (headers são necessários para classificar auto-reply);
+//   (2) match+stop+insert viram UMA chamada RPC `ob_register_inbound` (classifica -> casa -> decide por
+//   classe -> grava). A EDGE VIRA ADAPTADOR FINO: nenhuma decisão de negócio no TS. O Discord passa a
+//   ser gated na CLASSE (só class==='human' && matched && 1ª resposta humana). O forward para a caixa
+//   humana permanece SEMPRE (rede de segurança) — quem filtra a cadência é a classe, não o forward.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@4";
 import { Webhook } from "https://esm.sh/svix@1";
@@ -92,6 +93,13 @@ function headerVal(headers: any, name: string): string {
   }
   return "";
 }
+// v23: normaliza fetchedHeaders (array [{name,value}] OU objeto) -> objeto lowercase (jsonb p/ o classificador)
+function headersToJsonb(h: any): Record<string, string> {
+  const o: Record<string, string> = {};
+  if (Array.isArray(h)) for (const x of h) o[String(x?.name ?? "").toLowerCase()] = String(x?.value ?? "");
+  else if (h && typeof h === "object") for (const k of Object.keys(h)) o[k.toLowerCase()] = String((h as any)[k] ?? "");
+  return o;
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return j({ error: "method not allowed" }, 405);
@@ -127,10 +135,10 @@ Deno.serve(async (req: Request) => {
   let inReplyTo = String(d.in_reply_to ?? "");
   let references = String(d.references ?? "");
 
-  // ── 0) BUSCA CORPO + HEADERS (o webhook só traz metadados) ──
+  // ── 0) BUSCA CORPO + HEADERS — v23: SEMPRE (headers necessários para classificar auto-reply) ──
   let fetchedHeaders: any = null;
   const resendApiKey = Deno.env.get("RESEND_API_KEY");
-  if (d.email_id && resendApiKey && ((!text && !html) || !inReplyTo)) {
+  if (d.email_id && resendApiKey) {
     try {
       const rr = await fetch(`https://api.resend.com/emails/receiving/${d.email_id}`, {
         headers: { Authorization: `Bearer ${resendApiKey}` },
@@ -195,84 +203,55 @@ Deno.serve(async (req: Request) => {
     return j({ ok: true, warmup: true, replied, box: boxEmail });
   }
 
-  // ── 1) MATCH ──────────────────────────────────────────────────────
-  let enrollmentId: string | null = null;
-  let method = "webhook_message_id";
-  const refHay = `${inReplyTo} ${references}`.trim();
-  if (refHay) {
-    const { data: mt } = await sb.rpc("ob_match_reply_by_message_id", { p_message_id: refHay });
-    enrollmentId = (mt as string) ?? null;
-  }
-  if (!enrollmentId && fromAddr) {
-    const { data: mt } = await sb.rpc("ob_match_reply_enrollment", { p_email: fromAddr });
-    enrollmentId = (mt as string) ?? null;
-    method = "webhook_from_fallback";
-  }
-  console.log("email-inbound match:", JSON.stringify({
-    box: boxEmail, from: fromAddr, metodo: enrollmentId ? method : null,
-    in_reply_to: inReplyTo.slice(0, 120),
+  // ── 1-3) CLASSIFICA + CASA + DECIDE POR CLASSE + GRAVA — v23: UMA chamada RPC (adaptador fino) ──
+  const headersJson = headersToJsonb(fetchedHeaders);
+  const reg = await sb.rpc("ob_register_inbound", {
+    p_from: fromAddr, p_to: boxEmail, p_subject: subject,
+    p_headers: headersJson,
+    p_body_text: text, p_body_html: html,
+    p_in_reply_to: inReplyTo, p_references: references, p_resend_msg_id: msgId,
+  });
+  if (reg.error) console.error("email-inbound register:", reg.error.message ?? String(reg.error));
+  const cls: string | null = (reg.data as any)?.class ?? null;
+  const enrollmentId: string | null = (reg.data as any)?.enrollment_id ?? null;
+  const matched = !!(reg.data as any)?.matched;
+  const stopped = !!(reg.data as any)?.stopped;
+  const suppressed = !!(reg.data as any)?.suppressed;
+  // §A.6 1c — costura edge->função: confirmar que os headers chegam em MINÚSCULAS para o classificador
+  console.log("email-inbound register:", JSON.stringify({
+    box: boxEmail, from: fromAddr, class: cls, matched, stopped, suppressed,
+    header_keys: Object.keys(headersJson).slice(0, 12), in_reply_to: inReplyTo.slice(0, 120),
   }));
 
-  let stopped = false;
-  if (enrollmentId) {
-    // ── 2) PARA A SEQUÊNCIA ──
-    const { data: st } = await sb.rpc("ob_stop_on_reply", {
-      p_enrollment_id: enrollmentId, p_reply_snippet: subject.slice(0, 200), p_detection_method: method,
-    });
-    stopped = !!st;
-
-    // ── 3) REGISTRA NO INBOX (+ 3b: NOTIFICA DISCORD na 1ª resposta, por mercado) ──
+  // ── 3b) DISCORD por MERCADO — v23: gated na CLASSE + `stopped`. `ob_stop_on_reply` só retorna TRUE na
+  //   transição p/ 'replied' (1ª resposta humana), e FALSE em replay do webhook -> idempotente (herda o
+  //   papel do `mrInserted` da v22, sem consultar contagem). Campanha com stop_on_reply=false não notifica.
+  if (cls === "human" && enrollmentId && stopped) {
     try {
       const { data: enr } = await sb.from("ob_enrollments")
         .select("id, lead_id, campaign_id, assigned_email_sender_id").eq("id", enrollmentId).maybeSingle();
       if (enr) {
-        const { data: lead } = await sb.from("ob_leads")
-          .select("id, first_name, last_name, email, company, linkedin_url, people_id")
-          .eq("id", enr.lead_id).maybeSingle();
-        let campaignName: string | null = null;
-        let market = "us"; // mercado por CAMPANHA via timezone (America/Sao_Paulo -> br; senão us)
-        if (enr.campaign_id) {
-          const { data: oc } = await sb.from("ob_campaigns").select("name, timezone").eq("id", enr.campaign_id).maybeSingle();
-          campaignName = oc?.name ?? null;
-          const tz = String(oc?.timezone ?? "").toLowerCase();
-          if (/sao_paulo|fortaleza|recife|bahia|manaus|brazil/.test(tz)) market = "br";
-        }
-        const { data: ob } = await sb.from("email_outbox")
-          .select("subject_rendered, body_rendered, sent_at, template_id, prompt_version")
-          .eq("ob_enrollment_id", enrollmentId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-        let senderName: string | null = null;
-        if (enr.assigned_email_sender_id) {
-          const { data: snd } = await sb.from("email_senders")
-            .select("from_email, display_name").eq("id", enr.assigned_email_sender_id).maybeSingle();
-          senderName = snd?.display_name ?? snd?.from_email ?? null;
-        }
-
-        // 1ª resposta de E-MAIL deste enrollment? (evita spam no Discord a cada follow-up)
-        const { count: priorEmailReplies } = await sb.from("messages_received")
-          .select("id", { count: "exact", head: true })
-          .eq("ob_enrollment_id", enrollmentId).eq("channel", "email");
-        const isFirstReply = (priorEmailReplies ?? 0) === 0;
-
-        const { data: mrIns } = await sb.from("messages_received").upsert({
-          reply_key: `email:resend:${msgId}`, channel: "email", ob_enrollment_id: enrollmentId,
-          campaign_id: enr.campaign_id ?? null, campaign_name: campaignName,
-          lead_id: lead?.id ?? null, contact_id: lead?.people_id ?? null,
-          first_name: lead?.first_name ?? null, last_name: lead?.last_name ?? null,
-          email: fromAddr || lead?.email || null, company: lead?.company ?? null,
-          linkedin_url: lead?.linkedin_url ?? null,
-          reply_subject: subject, reply_type: "email_reply", reply_at: new Date().toISOString(),
-          reply_message_text: clean(text || html) || subject || null,
-          reply_message_html: html || null,
-          send_user_name: senderName,
-          approach_subject: ob?.subject_rendered ?? null, approach_message_text: ob?.body_rendered ?? null,
-          approach_template_name: ob?.template_id ?? null, prompt_version: ob?.prompt_version ?? null, approach_type: "email",
-          approach_sent_at: ob?.sent_at ?? null,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: "reply_key", ignoreDuplicates: true }).select("id");
-        const mrInserted = Array.isArray(mrIns) && mrIns.length > 0;
-
-        // ── 3b) DISCORD por MERCADO (espelha o unipile-webhook): SÓ no match + 1ª resposta ──
-        if (isFirstReply && mrInserted) {
+        {
+          const { data: lead } = await sb.from("ob_leads")
+            .select("id, first_name, last_name, email, company, linkedin_url, people_id")
+            .eq("id", enr.lead_id).maybeSingle();
+          let campaignName: string | null = null;
+          let market = "us"; // mercado por CAMPANHA via timezone (America/Sao_Paulo -> br; senão us)
+          if (enr.campaign_id) {
+            const { data: oc } = await sb.from("ob_campaigns").select("name, timezone").eq("id", enr.campaign_id).maybeSingle();
+            campaignName = oc?.name ?? null;
+            const tz = String(oc?.timezone ?? "").toLowerCase();
+            if (/sao_paulo|fortaleza|recife|bahia|manaus|brazil/.test(tz)) market = "br";
+          }
+          const { data: ob } = await sb.from("email_outbox")
+            .select("body_rendered").eq("ob_enrollment_id", enrollmentId)
+            .order("created_at", { ascending: false }).limit(1).maybeSingle();
+          let senderName: string | null = null;
+          if (enr.assigned_email_sender_id) {
+            const { data: snd } = await sb.from("email_senders")
+              .select("from_email, display_name").eq("id", enr.assigned_email_sender_id).maybeSingle();
+            senderName = snd?.display_name ?? snd?.from_email ?? null;
+          }
           const { data: mc } = await sb.from("li_market_config")
             .select("discord_webhook_url, discord_template_email").eq("market", market).maybeSingle();
           const hook = mc?.discord_webhook_url
@@ -293,10 +272,10 @@ Deno.serve(async (req: Request) => {
           }
         }
       }
-    } catch (e) { console.error("email-inbound writeInbox:", String(e)); }
+    } catch (e) { console.error("email-inbound discord-branch:", String(e)); }
   }
 
-  // ── 4) REENCAMINHA para a(s) caixa(s) humana(s) ──
+  // ── 4) REENCAMINHA para a(s) caixa(s) humana(s) — SEMPRE (rede de segurança; independe da classe) ──
   let forwarded = false;
   let forwardTarget: string | null = null;
   let forwardTargets: string[] = [];
@@ -322,7 +301,8 @@ Deno.serve(async (req: Request) => {
       const resend = new Resend(resendKey);
       const aviso = [
         `Resposta de ${fromAddr || "(remetente desconhecido)"} recebida em ${boxEmail}`,
-        enrollmentId ? null : "ATENCAO: nao casou com nenhuma campanha",
+        cls ? `classe: ${cls}` : null,
+        matched ? null : "ATENCAO: nao casou com nenhuma campanha",
         forwardSource === "fallback_global" ? "(sem forward_to mapeado — caixa de seguranca)" : null,
       ].filter(Boolean).join(" · ");
       const { error } = await resend.emails.send({
@@ -341,7 +321,7 @@ Deno.serve(async (req: Request) => {
   } catch (e) { forwardError = String(e); }
   if (forwardError) console.error("email-inbound forward:", forwardError);
 
-  return j({ ok: true, matched: !!enrollmentId, stopped, method: enrollmentId ? method : null,
+  return j({ ok: true, class: cls, matched, stopped, suppressed,
              forwarded, forward_to: forwardTarget, forward_count: forwardTargets.length,
              forward_source: forwardSource, forward_error: forwardError, box: boxEmail });
 });
