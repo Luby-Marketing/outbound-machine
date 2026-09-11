@@ -55,6 +55,9 @@ const eq = (a, b, m) => {
   if (x !== y) throw new Error(`${m ?? "esperado"}: ${y}, recebido: ${x}`);
 };
 const ok = (c, m) => { if (!c) throw new Error(m ?? "esperava verdadeiro"); };
+// v6: a edge passou a chamar uma RPC de LEITURA (o corte de ano). Os testes de ledger
+// aferem so a escrita, que e a ob_eng_record_action.
+const ledger = (calls) => calls.rpcs.filter((r) => r.name === "ob_eng_record_action");
 
 // ── 4. fake supabase ----------------------------------------------------------
 function makeSb(rows, opts = {}) {
@@ -85,6 +88,13 @@ function makeSb(rows, opts = {}) {
   };
   const rpc = async (name, args) => {
     calls.rpcs.push({ name, args });
+    // v6: o corte de ano vigente e LEITURA e tem falha propria. O default e um corte
+    // fixo e antigo, para os testes das outras regras nao dependerem do calendario
+    // (um YESTERDAY em 1o de janeiro seria "ano anterior").
+    if (name === "ob_eng_post_min_posted_at") {
+      if (opts.cutoffError) return { data: null, error: { message: opts.cutoffError } };
+      return { data: "minPostedAt" in opts ? opts.minPostedAt : CORTE_PADRAO, error: null };
+    }
     return opts.rpcError ? { data: null, error: { message: opts.rpcError } } : { data: { ok: true }, error: null };
   };
   return { sb: { from, rpc }, calls };
@@ -120,6 +130,9 @@ const ACCOUNT = "WFlzk3F2QFi2V9_nfDJyLA";
 const YESTERDAY = new Date(Date.now() - 864e5).toISOString();
 const LAST_WEEK = new Date(Date.now() - 7 * 864e5).toISOString();
 const MODELO = "openai/gpt-4o-mini";   // o mesmo que a prompt_configs usa em producao
+// v6: corte de ano vigente que o fake devolve por padrao (ver makeSb). Fixo e antigo de
+// proposito: os testes das outras regras nao podem virar vermelho em 1o de janeiro.
+const CORTE_PADRAO = "2000-01-01T00:00:00.000Z";
 
 // `??` nao serve aqui: varios testes passam social_id null/"" de proposito e
 // precisam que o valor CHEGUE assim na normalizacao.
@@ -457,7 +470,83 @@ await t("pickPosts descarta repost, sem-urn, can_react=false e outro autor", () 
   ].map(edge.normalizePost);
   const r = edge.pickPosts(posts, { since: LAST_WEEK, backfillRecent: 1, providerId: "PROVIDER_LEAD" });
   eq(r.chosen.map((p) => p.post_id), ["urn:li:activity:1"]);
-  eq(r.skipped, { no_social_id: 1, repost: 1, cannot_react: 1, other_author: 1 });
+  eq(r.skipped, { no_social_id: 1, repost: 1, cannot_react: 1, other_author: 1, before_year: 0 });
+});
+
+console.log("\ntrava de ano vigente (v6)");
+
+// A piloto de 2026-09-11 curtiu posts de marco e junho e tinha um candidato de 2024.
+// O corte abaixo e 1o de janeiro no fuso de NY (05:00 UTC): um post das 23h UTC de 31/12
+// ainda e do ano anterior em NY, e e ele que prova a fronteira.
+const CORTE_2026_NY = "2026-01-01T05:00:00.000Z";
+
+await t("v6 pickPosts: post de ano anterior e post sem data nao sao elegiveis", () => {
+  const posts = [
+    rawPost({ social_id: "urn:li:activity:a2026", parsed_datetime: "2026-03-24T23:46:17.000Z" }),
+    rawPost({ social_id: "urn:li:activity:a2025", parsed_datetime: "2025-12-31T23:00:00.000Z" }),
+    rawPost({ social_id: "urn:li:activity:a2024", parsed_datetime: "2024-05-29T01:41:15.000Z" }),
+    rawPost({ social_id: "urn:li:activity:asemdata", parsed_datetime: null }),
+  ].map(edge.normalizePost);
+  const r = edge.pickPosts(posts, { since: "2026-09-11T03:49:04.000Z", backfillRecent: 3, providerId: null, minPostedAt: CORTE_2026_NY });
+  eq(r.chosen.map((p) => p.post_id), ["urn:li:activity:a2026"]);
+  eq(r.skipped.before_year, 3);
+  eq(r.usable, 1);
+});
+
+await t("v6 pickPosts: o backfill nao cava ano anterior (so post de 2024 => nada)", () => {
+  const posts = [rawPost({ social_id: "urn:li:activity:e2024", parsed_datetime: "2024-05-29T01:41:15.000Z" })].map(edge.normalizePost);
+  const r = edge.pickPosts(posts, { since: "2026-09-11T03:49:04.000Z", backfillRecent: 1, providerId: null, minPostedAt: CORTE_2026_NY });
+  eq(r.chosen.length, 0);
+  eq(r.usable, 0, "sem usable a edge grava a sentinela err:sem post elegivel");
+});
+
+await t("v6 pickPosts: corte ilegivel estoura em vez de virar sem trava", () => {
+  let threw = false;
+  try { edge.pickPosts([], { since: null, backfillRecent: 1, providerId: null, minPostedAt: "ontem" }); } catch { threw = true; }
+  ok(threw, "corte ilegivel nao pode desligar a trava");
+});
+
+await t("v6 lead que so tem post de ano anterior: sentinela, sem triagem e sem candidato", async () => {
+  const { out, calls, seen } = await run(baseRows(), {
+    posts: [rawPost({ parsed_datetime: "2024-05-29T01:41:15.000Z" })],
+    llm: { safe: true, screen_reason: null, post_summary: "ok" },
+  }, {}, { minPostedAt: CORTE_2026_NY });
+  eq(out.noop, "no_eligible_posts");
+  eq(out.skipped.before_year, 1);
+  eq(out.min_posted_at, CORTE_2026_NY);
+  eq(seen.llm, 0, "post de ano anterior nao pode gastar triagem");
+  eq(calls.upserts.length, 0);
+  eq(calls.updates.find((u) => "error_reason" in u.patch).patch.error_reason, "err:sem post elegivel");
+});
+
+await t("v6 o corte e pedido ao banco pela conta do lead, e post do ano segue virando candidato", async () => {
+  const { out, calls } = await run(baseRows(), {
+    posts: [rawPost()], llm: { safe: true, screen_reason: null, post_summary: "ok" },
+  }, {}, { minPostedAt: new Date(Date.now() - 30 * 864e5).toISOString() });
+  const pedido = calls.rpcs.filter((r) => r.name === "ob_eng_post_min_posted_at");
+  eq(pedido.length, 1);
+  eq(pedido[0].args, { p_account_id: ACCOUNT });
+  eq(out.candidates.length, 1);
+  eq(out.skipped.before_year, 0);
+});
+
+await t("v6 banco sem resposta para o corte: 500, destrava e nao toca na Unipile (falha fechada)", async () => {
+  const { sb, calls } = makeSb(baseRows(), { cutoffError: "PostgREST em manutencao" });
+  globalThis.__sb = sb;
+  const seen = makeFetch({ posts: [rawPost()], llm: { safe: true } });
+  const r = await call({});
+  eq(r.status, 500);
+  ok(destravou(calls), "sem destravar, o lead some da rotina");
+  eq(seen.posts + seen.lookup + seen.llm, 0, "nenhuma chamada externa sem o corte");
+});
+
+await t("v6 corte nulo tambem falha fechado (nunca vira sem trava)", async () => {
+  const { sb } = makeSb(baseRows(), { minPostedAt: null });
+  globalThis.__sb = sb;
+  const seen = makeFetch({ posts: [rawPost()], llm: { safe: true } });
+  const r = await call({});
+  eq(r.status, 500);
+  eq(seen.posts + seen.llm, 0);
 });
 
 await t("pickPosts pega todos os novos + apenas backfill_recent antigos (Q3)", () => {
@@ -556,7 +645,7 @@ await t("post seguro vira candidato e NAO entra no ledger", async () => {
   eq(out.candidates.length, 1);
   eq(out.screened_out, 0);
   eq(seen.llm, 1);
-  eq(calls.rpcs.length, 0, "candidato liberado nao escreve no ledger");
+  eq(ledger(calls).length, 0, "candidato liberado nao escreve no ledger");
   const cand = calls.upserts.find((u) => u.table === "ob_eng_post_candidates");
   eq(cand.row.screen_safe, true);
   eq(cand.row.post_id, "urn:li:activity:7000000000000000001");
@@ -570,8 +659,8 @@ await t("post reprovado vira screened_out no ledger pela RPC (contrato #16)", as
   });
   eq(out.screened_out, 1);
   eq(out.candidates.length, 0);
-  eq(calls.rpcs.length, 1);
-  const rpc = calls.rpcs[0];
+  eq(ledger(calls).length, 1);
+  const rpc = ledger(calls)[0];
   eq(rpc.name, "ob_eng_record_action");
   eq(rpc.args.p_outcome, "screened_out");
   eq(rpc.args.p_screen_safe, false);
@@ -624,7 +713,7 @@ await t("post ja reagido nao volta para a triagem (filtro pelo ledger)", async (
   eq(out.already_known, 1);
   eq(out.candidates.length, 0);
   eq(seen.llm, 0, "nao pode chamar o LLM de novo");
-  eq(calls.rpcs.length, 0);
+  eq(ledger(calls).length, 0);
 });
 
 await t("post ja reprovado (screened_out) tambem nao volta", async () => {
@@ -668,7 +757,7 @@ await t("cache de veredito NEGATIVO tambem grava screened_out para este lead", a
   }), { posts: [rawPost()], llm: { safe: true } });
   eq(seen.llm, 0);
   eq(out.screened_out, 1);
-  eq(calls.rpcs[0].args.p_outcome, "screened_out");
+  eq(ledger(calls)[0].args.p_outcome, "screened_out");
 });
 
 console.log("\nRF-15: sem acao nao e erro");
@@ -696,7 +785,7 @@ await t("post sem texto nao vira candidato NEM veredito permanente (v3)", async 
   eq(out.no_text, 1);
   eq(out.candidates.length, 0, "sem texto nao pode virar candidato");
   eq(out.screened_out, 0, "e nao pode virar screened_out: a barreira nem julgou");
-  eq(calls.rpcs.length, 0);
+  eq(ledger(calls).length, 0);
   eq(calls.upserts.length, 0, "texto ausente pode ser soluco do provedor - a proxima varredura reavalia");
 });
 
@@ -737,7 +826,7 @@ await t("erro do LLM nao grava nada e deixa o post para a proxima varredura", as
   eq(out.llm_errors, 1);
   eq(out.candidates.length, 0, "falhar fechado: nao vira candidato");
   eq(out.screened_out, 0, "e nao vira veredito permanente");
-  eq(calls.rpcs.length, 0);
+  eq(ledger(calls).length, 0);
   eq(calls.upserts.filter((u) => u.table === "ob_eng_post_candidates").length, 0);
 });
 
@@ -757,7 +846,7 @@ await t("JSON invalido do LLM tambem nao vira veredito", async () => {
   };
   const out = await (await call({})).json();
   eq(out.llm_errors, 1);
-  eq(calls.rpcs.length, 0);
+  eq(ledger(calls).length, 0);
 });
 
 console.log("\ndry-run");
@@ -766,7 +855,7 @@ await t("dry_run nao chama LLM nem escreve nada", async () => {
   const { out, calls, seen } = await run(baseRows(), { posts: [rawPost()] }, { dry_run: true });
   eq(out.dry_run, true);
   eq(seen.llm, 0);
-  eq(calls.rpcs.length, 0);
+  eq(ledger(calls).length, 0);
   eq(calls.upserts.length, 0);
   eq(calls.updates.length, 0);
   eq(out.candidates.length, 1, "mas mostra o que seria triado");

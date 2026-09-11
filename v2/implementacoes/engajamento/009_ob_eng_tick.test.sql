@@ -54,7 +54,8 @@
 -- =============================================================================
 do $suite$
 declare
-  c_total    constant int := 77;
+  c_total    constant int := 83;
+  v_r13 uuid; v_t19 uuid;                        -- BLOCO 18: trava de ano vigente
   c_open     constant text := '_eng6_open';    -- conta boa, mercado sempre aberto
   c_shut     constant text := '_eng6_shut';    -- mercado sempre FECHADO
   c_cap0     constant text := '_eng6_cap0';    -- daily_react_cap = 0
@@ -63,7 +64,7 @@ declare
   c_glob     constant text := '_eng6_glob';    -- daily_react_cap = 1 (teto global)
   c_noread   constant text := '_eng6_noread'; -- balde de LEITURA vazio, sem refil
 
-  v_l        uuid[] := array(select gen_random_uuid() from generate_series(1,22));
+  v_l        uuid[] := array(select gen_random_uuid() from generate_series(1,23));   -- 23: BLOCO 18
   v_all      uuid[];
   v_r1 uuid; v_r2 uuid; v_r3 uuid; v_r4 uuid; v_r5 uuid;
   v_r6 uuid; v_r7 uuid; v_r8 uuid; v_r9 uuid;
@@ -134,7 +135,7 @@ begin
   insert into public.ob_leads (id, first_name, last_name, email, company, linkedin_url, created_at)
   select v_l[i], 'ENG6', 'Lead ' || i, '_eng6_' || i || '@teste.invalid', 'ENG6 Corp ' || i,
          'https://www.linkedin.com/in/_eng6_' || i, now() - make_interval(hours => 100 - i)
-    from generate_series(1,22) i;
+    from generate_series(1,23) i;
 
   -- Todas as rotinas nascem PAUSED. Cada bloco ativa a sua (ver nota de isolamento).
   -- ends_at e DERIVADO por trigger (contrato #6): quem manda e starts_at +
@@ -848,6 +849,65 @@ begin
     format('5.0=%s/%s/%s  6.0=%s/%s/%s',
       v_j#>>'{suprimidos,empresa_bloqueada}', v_j#>>'{suprimidos,opt_out}',
       v_j#>>'{suprimidos,ja_respondeu}', v_eq_bloq, v_eq_opt, v_eq_resp));
+
+  -- ═══════════════════════════════════════════════════════════════════════════
+  -- BLOCO 18 - trava de ANO VIGENTE (2026-09-11)
+  -- ═══════════════════════════════════════════════════════════════════════════
+  -- Depois do 1o dia da piloto a regra passou a ser: so post publicado a partir de 1o
+  -- de janeiro do ano corrente, no fuso da CONTA. O corte tem UM dono
+  -- (ob_eng_post_min_posted_at) e o lote de reacao do tick o aplica. Os candidatos
+  -- ficam a 1 hora de cada lado do corte: e a FRONTEIRA que se afere. "2024 contra
+  -- ontem" passaria mesmo com o corte calculado no fuso errado.
+  insert into public.ob_eng_routines (name, status, market, duration_days, starts_at, max_per_lead, max_per_lead_per_day)
+  values ('_eng6_r13_ano_vigente', 'paused', '_eng6open', 7, now() - interval '2 hours', 3, 3) returning id into v_r13;
+  v_all := v_all || v_r13;
+  insert into public.ob_eng_accounts (routine_id, unipile_account_id) values (v_r13, c_open);
+  insert into public.ob_eng_targets (routine_id, lead_id, assigned_account_id, next_poll_at)
+    values (v_r13, v_l[23], c_open, now() + interval '10 hours') returning id into v_t19;
+
+  -- o fuso sai da CONTA: o mercado da c_shut passa a Kiritimati (UTC+14), longe de NY
+  update public.li_market_config set business_tz = 'Pacific/Kiritimati' where market = '_eng6shut';
+  v_ts  := public.ob_eng_post_min_posted_at(c_open);
+  v_ts2 := public.ob_eng_post_min_posted_at(c_shut);
+  insert into _eng6_res values ('78 corte de ano vigente = 1o de janeiro, meia-noite no fuso da CONTA',
+    v_ts  = date_trunc('year', now() at time zone 'America/New_York')   at time zone 'America/New_York'
+    and v_ts2 = date_trunc('year', now() at time zone 'Pacific/Kiritimati') at time zone 'Pacific/Kiritimati'
+    and v_ts <> v_ts2,
+    format('NY=%s Kiritimati=%s', v_ts, v_ts2));
+
+  insert into _eng6_res values ('79 conta sem mercado cai no fuso padrao do motor (America/New_York)',
+    public.ob_eng_post_min_posted_at('_eng6_nao_existe') = v_ts,
+    public.ob_eng_post_min_posted_at('_eng6_nao_existe')::text);
+
+  insert into public.ob_eng_post_candidates (routine_id, target_id, lead_id, post_id, post_url, posted_at, screen_safe)
+  values (v_r13, v_t19, v_l[23], 'urn:li:activity:eng6_ano_vigente',  'https://x.invalid/av', least(v_ts + interval '1 hour', now()), true),
+         (v_r13, v_t19, v_l[23], 'urn:li:activity:eng6_ano_anterior', 'https://x.invalid/aa', v_ts - interval '1 hour', true),
+         (v_r13, v_t19, v_l[23], 'urn:li:activity:eng6_sem_data',     'https://x.invalid/sd', null, true);
+
+  update public.ob_eng_routines set status = 'paused' where id = any(v_all);
+  update public.ob_eng_routines set status = 'active' where id = v_r13;
+  v_j := public.ob_eng_tick(true, 100, true);
+
+  select count(*) into v_n from tmp_eng_react where post_id = 'urn:li:activity:eng6_ano_anterior';
+  insert into _eng6_res values ('80 post de 1 hora ANTES de 1o de janeiro nao entra no lote de reacao', v_n = 0, v_n::text);
+
+  select count(*) into v_n from tmp_eng_react where post_id = 'urn:li:activity:eng6_sem_data';
+  insert into _eng6_res values ('81 post sem data nao entra no lote (nao da para provar o ano)', v_n = 0, v_n::text);
+
+  select count(*) into v_n from tmp_eng_react where post_id = 'urn:li:activity:eng6_ano_vigente';
+  insert into _eng6_res values ('82 post de 1 hora DEPOIS de 1o de janeiro entra e dispara (a trava nao bloqueia tudo)',
+    v_n = 1 and (v_j->>'react_fired')::int = 1,
+    format('no_lote=%s react=%s', v_n, v_j->>'react_fired'));
+
+  -- UM dono (licao do #53): o tick CHAMA a funcao (o regex exige o parentese, entao o
+  -- comentario que cita o nome nao conta) e nao guarda um date_trunc('year' proprio.
+  select count(*) filter (where p.prosrc ~ 'public\.ob_eng_post_min_posted_at\s*\('),
+         count(*) filter (where p.prosrc ilike '%date_trunc(''year''%')
+    into v_n, v_n2
+    from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+   where ns.nspname = 'public' and p.proname = 'ob_eng_tick';
+  insert into _eng6_res values ('83 o corte de ano tem um dono: o tick chama ob_eng_post_min_posted_at',
+    v_n = 1 and v_n2 = 0, format('chama=%s copia=%s', v_n, v_n2));
 
   -- ═══════════════════════════════════════════════════════════════════════════
   -- LIMPEZA

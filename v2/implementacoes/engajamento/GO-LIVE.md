@@ -71,7 +71,7 @@ A decisão é da Karime. A forma que o checklist da 10.0 pede é **"o menor teto
 | Reação | Curtir | a mais discreta |
 | Duração | **3 dias** | um ciclo curto; estender é uma edição com resumo. ⚠️ Ativada numa **sexta**, 3 dias corridos dão **uma** janela útil (a janela é seg–sex): escolha feita para a piloto de 5 pessoas, sabendo disso |
 | Por pessoa | **1** no total, **1** por dia | uma curtida por pessoa já prova a cadeia inteira |
-| Publicações antigas | **1** | com 0 a piloto só reage a post **novo** e pode terminar sem nenhuma reação — sem provar nada |
+| Publicações antigas | **1** | com 0 a piloto só reage a post **novo** e pode terminar sem nenhuma reação — sem provar nada. Desde 2026-09-11, **só do ano corrente** (trava de ano vigente, #122) |
 | Filtro de IA | **ligado** | é a única barreira antes do ato público |
 
 ### 3.2 Passo a passo
