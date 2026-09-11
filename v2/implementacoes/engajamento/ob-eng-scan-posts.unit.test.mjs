@@ -473,6 +473,22 @@ await t("pickPosts pega todos os novos + apenas backfill_recent antigos (Q3)", (
   eq(edge.pickPosts(posts, { since, backfillRecent: 0, providerId: null }).chosen.length, 2);
 });
 
+await t("pickPosts: publicacoes ANTERIORES a entrada so passam pelo backfill (fixture da suite 014)", () => {
+  // Espelha o cenario do E2E da 10.0: o lead entra agora e as duas publicacoes da Ana sao de
+  // 3h e 26h atras. Com backfill 1 a edge real guardaria so a mais recente; a 014 grava as
+  // duas, entao a rotina dela TEM de nascer com backfill >= 2 (review da 10.0, M1; #77).
+  const ago = (h) => new Date(Date.now() - h * 36e5).toISOString();
+  const posts = [
+    rawPost({ social_id: "urn:li:activity:e2eana1", parsed_datetime: ago(3) }),
+    rawPost({ social_id: "urn:li:activity:e2eana2", parsed_datetime: ago(26) }),
+  ].map(edge.normalizePost);
+  const since = new Date().toISOString();
+  eq(edge.pickPosts(posts, { since, backfillRecent: 1, providerId: null }).chosen.map((p) => p.post_id),
+     ["urn:li:activity:e2eana1"]);
+  eq(edge.pickPosts(posts, { since, backfillRecent: 3, providerId: null }).chosen.map((p) => p.post_id),
+     ["urn:li:activity:e2eana1", "urn:li:activity:e2eana2"]);
+});
+
 await t("pickPosts NAO corta pelo teto — o corte e depois do dedup (v3)", () => {
   const posts = [1, 2, 3, 4].map((n) => edge.normalizePost(rawPost({ social_id: `urn:li:activity:${n}` })));
   eq(edge.pickPosts(posts, { since: LAST_WEEK, backfillRecent: 1, providerId: null }).chosen.length, 4);

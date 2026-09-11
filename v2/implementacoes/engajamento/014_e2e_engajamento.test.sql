@@ -41,6 +41,7 @@ declare
   c_total constant int := 45;
   c_a     constant text := '_e2e_a';
   c_b     constant text := '_e2e_b';
+  c_c     constant text := '_e2e_c';   -- aberta e FORA de rotina: forca o caminho por conta no tick (m1)
   v_off int; v_tz text; v_hoje date;
   v_bc_dom text; v_bc_name text;
   l_ana   uuid := gen_random_uuid(); l_bruno uuid := gen_random_uuid();
@@ -97,7 +98,8 @@ begin
 
   insert into public.li_senders (unipile_account_id, display_name, market, active, daily_react_cap)
   values (c_a, 'E2E Alfa', '_e2eopen', true, 80),
-         (c_b, 'E2E Beta', '_e2eopen', true, 80);
+         (c_b, 'E2E Beta', '_e2eopen', true, 80),
+         (c_c, 'E2E Gama', '_e2eopen', true, 80);
   -- #61/#94: sem balde de leitura semeado a conta nunca varre.
   update public.li_senders
      set read_tokens = 20, read_tokens_max = 20, read_refill_per_hour = 60, read_tokens_refilled_at = now()
@@ -122,10 +124,14 @@ begin
   v_leads := array[l_ana, l_bruno, l_carla, l_dora, l_eva];
 
   -- ============ BLOCO 1 — criar: nasce parada e independente (RF-01/02) =====
+  -- backfill 3, e nao o default 1: a edge (pickPosts) guarda os posts NOVOS + os N mais
+  -- recentes ANTERIORES a entrada do lead, e todo post deste cenario e anterior (now() e
+  -- fixo na transacao). Com 1, a edge real nunca gravaria a 2a publicacao da Ana nem a
+  -- reprovada do Bruno: o fixture divergiria do produtor (review da 10.0, M1; #77).
   v_j := public.ob_eng_create_routine(p_name := '_e2e_piloto', p_market := '_e2eopen',
            p_reaction_type := 'linkedin_like', p_duration_days := 7, p_accounts := array[c_a, c_b],
            p_max_per_lead := 3, p_max_per_lead_per_day := 1, p_screen_enabled := true,
-           p_backfill_recent := 1, p_source_campaign_id := null, p_created_by := 'E2E 10.0',
+           p_backfill_recent := 3, p_source_campaign_id := null, p_created_by := 'E2E 10.0',
            p_dry_run := true);
   select count(*) into v_n from public.ob_eng_routines where name = '_e2e_piloto';
   insert into _e2e_res values ('01 criar simulado nao escreve nada',
@@ -134,7 +140,7 @@ begin
   v_j := public.ob_eng_create_routine(p_name := '_e2e_piloto', p_market := '_e2eopen',
            p_reaction_type := 'linkedin_like', p_duration_days := 7, p_accounts := array[c_a, c_b],
            p_max_per_lead := 3, p_max_per_lead_per_day := 1, p_screen_enabled := true,
-           p_backfill_recent := 1, p_source_campaign_id := null, p_created_by := 'E2E 10.0',
+           p_backfill_recent := 3, p_source_campaign_id := null, p_created_by := 'E2E 10.0',
            p_dry_run := false);
   v_r := (v_j->>'routine_id')::uuid;
   select count(*) into v_n from public.ob_eng_accounts where routine_id = v_r and is_active;
@@ -255,11 +261,13 @@ begin
   select count(*) into v_n from net.http_request_queue
    where id > v_q and convert_from(body, 'UTF8') like '%' || v_r::text || '%';
   select count(*) into v_n2 from public.ob_eng_targets where routine_id = v_r and locked_at is not null;
-  -- com as contas reais do motor tambem fechadas o tick sai cedo (fora_da_janela);
-  -- se alguma estiver aberta, ele percorre o lote e pula as nossas por janela.
+  -- a conta _e2e_c (aberta, fora de rotina) impede a saida antecipada do tick (#66): o
+  -- caminho medido e SEMPRE o por conta, a qualquer hora do dia, e as 3 publicacoes
+  -- aprovadas sao puladas porque a janela e da CONTA (#54) - nao porque o banco inteiro
+  -- esta fora do horario (review da 10.0, m1).
   insert into _e2e_res values ('10 contas fora do horario: nenhuma reacao, nada enfileirado, nada travado (RF-08)',
     (v_j->>'react_fired')::int = 0 and v_n = 0 and v_n2 = 0
-      and (coalesce((v_j->>'fora_da_janela')::boolean, false) or (v_j->>'skipped_window')::int >= 3),
+      and not coalesce((v_j->>'fora_da_janela')::boolean, false) and (v_j->>'skipped_window')::int = 3,
     format('react=%s fila=%s travados=%s fora=%s skip_win=%s', v_j->>'react_fired', v_n, v_n2,
            v_j->>'fora_da_janela', v_j->>'skipped_window'));
   update public.li_senders set market = '_e2eopen' where unipile_account_id in (c_a, c_b);
@@ -302,7 +310,7 @@ begin
     v_n = 2, format('corpos completos=%s de 2', v_n));
 
   select t.status, t.error_reason into v_txt, v_txt2 from public.ob_eng_targets t where t.id = t_carla;
-  insert into _e2e_res values ('14 lead sem publicacao e no-op: segue ativo, com a sentinela, e a rotina segue no ar (RF-15)',
+  insert into _e2e_res values ('14 lead sem publicacao: o tick nao mexe nele (segue ativo, sentinela preservada) e a rotina segue no ar (RF-15)',
     v_txt = 'active' and v_txt2 = 'no_posts'
       and (select status from public.ob_eng_routines where id = v_r) = 'active',
     format('%s/%s', v_txt, v_txt2));
@@ -342,8 +350,19 @@ begin
   v_j := public.ob_eng_tick(false, 50, false);
   select count(*) into v_n from net.http_request_queue
    where id > v_q and url like '%/unipile-push' and convert_from(body, 'UTF8') like '%' || v_r::text || '%';
-  insert into _e2e_res values ('17 mesmo dia, lock solto: a 2a publicacao da Ana NAO sai (1 por pessoa por dia)',
-    (v_j->>'react_fired')::int = 0 and v_n = 0, format('react=%s fila=%s', v_j->>'react_fired', v_n));
+  -- lado positivo (review da 10.0, m4): o zero acima tem de ser da regra de 1 por pessoa por
+  -- DIA. Com a reacao da Ana recuada 24h (so nesta transacao), a 2a publicacao dela volta a
+  -- ser elegivel. O recuo e desfeito logo em seguida: sem isso, os ticks REAIS dos blocos
+  -- seguintes disparariam para ela e mediriam outra coisa.
+  update public.ob_eng_actions set reacted_at = reacted_at - interval '24 hours'
+   where routine_id = v_r and lead_id = l_ana and status = 'reacted';
+  v_dry := public.ob_eng_tick(true, 50, false);
+  select count(*) into v_n2 from tmp_eng_react where target_id = t_ana;
+  update public.ob_eng_actions set reacted_at = reacted_at + interval '24 hours'
+   where routine_id = v_r and lead_id = l_ana and status = 'reacted';
+  insert into _e2e_res values ('17 mesmo dia a 2a publicacao da Ana NAO sai, e sai quando a reacao dela e de ontem (1 por pessoa por dia)',
+    (v_j->>'react_fired')::int = 0 and v_n = 0 and (v_dry->>'react_fired')::int = 1 and v_n2 = 1,
+    format('react=%s fila=%s | reacao de ontem: react=%s ana_no_lote=%s', v_j->>'react_fired', v_n, v_dry->>'react_fired', v_n2));
 
   -- Carla publicou: a varredura seguinte grava o candidato e limpa a sentinela (#4).
   insert into public.ob_eng_post_candidates
@@ -392,9 +411,9 @@ begin
   end loop;
   select error_reason, reactions_done into v_txt, v_n2 from public.ob_eng_targets where id = t_carla;
   select count(*) into v_n from _e2e_push where body->>'lead_id' = l_carla::text and body->>'account_id' = acc_carla;
-  insert into _e2e_res values ('19 com folga de novo, a publicacao adiada sai no ciclo seguinte, pela mesma conta',
-    (v_j->>'react_fired')::int = 1 and v_n = 1 and v_txt is null and v_n2 = 1,
-    format('react=%s corpo=%s sentinela=%s feitas=%s', v_j->>'react_fired', v_n, v_txt, v_n2));
+  insert into _e2e_res values ('19 com folga de novo, a publicacao adiada sai no ciclo seguinte, pela mesma conta, e conta no teto do lead',
+    (v_j->>'react_fired')::int = 1 and v_n = 1 and v_n2 = 1,
+    format('react=%s corpo=%s feitas=%s', v_j->>'react_fired', v_n, v_n2));
 
   select coalesce(sum(react_reserved_count), 0) into v_n from public.li_senders where unipile_account_id in (c_a, c_b);
   select count(*) into v_n2
@@ -439,10 +458,13 @@ begin
   insert into _e2e_res values ('24 100% das reacoes rastreadas com post_id, endereco e a conta fixa do lead',
     v_n = 3 and v_n2 = v_n, format('%s de %s', v_n2, v_n));
 
+  -- chaves das tres condicoes: eng_error/eng_stale:<rotina> e eng_account_down:<conta> (m3)
   select count(*) into v_n from public.ob_alert_log
-   where split_part(alert_key, ':', 3) = v_r::text and alert_key not like 'eng_lifecycle:%';
+   where alert_key not like 'eng_lifecycle:%'
+     and (alert_key like 'eng\_%:' || v_r::text or alert_key in ('eng_account_down:' || c_a, 'eng_account_down:' || c_b));
   select count(*) into v_n2 from public.ob_alert_log where alert_key like 'eng_lifecycle:%:' || v_r::text;
-  select count(*) into v_n3 from public.ob_engine_alerts() where alert_key like 'eng_%:' || v_r::text;
+  select count(*) into v_n3 from public.ob_engine_alerts()
+   where alert_key like 'eng\_%:' || v_r::text or alert_key in ('eng_account_down:' || c_a, 'eng_account_down:' || c_b);
   insert into _e2e_res values ('25 sem spam por reacao: 3 curtidas geraram so o evento de ativacao, nenhum alerta',
     v_n = 0 and v_n2 = 1 and v_n3 = 0, format('outros=%s ciclo=%s condicoes=%s', v_n, v_n2, v_n3));
 
@@ -636,7 +658,7 @@ begin
   delete from public.ob_eng_routines        where id = v_r;
   delete from public.messages_received      where reply_key = '_e2e_reply';
   delete from public.ob_leads               where id in (l_ana, l_bruno, l_carla, l_dora, l_eva, l_fabi);
-  delete from public.li_senders             where unipile_account_id in (c_a, c_b);
+  delete from public.li_senders             where unipile_account_id in (c_a, c_b, c_c);
   delete from public.li_market_config       where market in ('_e2eopen', '_e2eshut');
 
   -- ==================== PLACAR, com guarda (contrato #48) =================

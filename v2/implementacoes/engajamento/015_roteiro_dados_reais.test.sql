@@ -29,7 +29,7 @@ declare
   v_r uuid; v_viva uuid;
   v_j jsonb; v_j2 jsonb; v_load jsonb; v_act jsonb; v_st jsonb;
   v_out jsonb := '{}'::jsonb;
-  v_ledger0 int; v_n int; v_n2 int; v_txt text; v_ts timestamptz;
+  v_ledger0 int; v_n int; v_n2 int; v_txt text; v_ts timestamptz; v_evt0 int;
   v_pass int := 0; v_fail int := 0; v_msgs text;
 begin
   create temporary table if not exists _rot_res(name text, ok boolean, detail text) on commit drop;
@@ -39,6 +39,11 @@ begin
   select count(*) into v_n from public.ob_eng_routines where status = 'active';
   if v_n <> 0 then raise exception 'AMBIENTE IMPROPRIO: % rotina(s) ATIVAS.', v_n; end if;
   select count(*) into v_ledger0 from public.ob_eng_actions;
+  -- linha de base dos avisos de ciclo de vida ao Discord. O corpo e {"mode":"event"} e NAO
+  -- traz o id da rotina: a R09 so enxerga um disparo indevido por DELTA (review da 10.0, m6).
+  select count(*) into v_evt0 from net.http_request_queue
+   where url like '%/functions/v1/ob-engine-alert'
+     and convert_from(body, 'UTF8')::jsonb = jsonb_build_object('mode', 'event');
   if not exists (select 1 from public.ob_campaigns where id = c_camp) then
     raise exception 'SETUP: a campanha % nao existe mais — escolha outra campanha LinkedIn viva', c_camp;
   end if;
@@ -121,7 +126,7 @@ begin
   select mc.business_tz into v_txt
     from jsonb_array_elements(v_act#>'{resumo,contas}') c
     join public.li_market_config mc on mc.market = lower(c->>'market');
-  insert into _rot_res values ('R08b a linha "Horario" sai de Sao Paulo (a conta), nao de Nova York (o rotulo da rotina)',
+  insert into _rot_res values ('R08b o resumo traz o mercado da CONTA (br = Sao Paulo), distinto do rotulo da rotina (us): e dele que a linha Horario tem de sair',
     v_txt = 'America/Sao_Paulo' and (v_act#>>'{resumo,mercado_rotina}') = 'us', v_txt);
 
   insert into _rot_res values ('R08c alcance realista vs lista: o aviso de capacidade sai quando o alcance e menor',
@@ -134,10 +139,12 @@ begin
 
   -- ===== passo 9: "nao, ainda nao" — nada foi para o ar, nada foi avisado ====
   select count(*) into v_n  from public.ob_alert_log where split_part(alert_key, ':', 3) = v_r::text;
-  select count(*) into v_n2 from net.http_request_queue where convert_from(body, 'UTF8') like '%' || v_r::text || '%';
-  insert into _rot_res values ('R09 depois do "nao": parada, sem evento de ciclo de vida e sem nada na fila',
-    (select status from public.ob_eng_routines where id = v_r) = 'paused' and v_n = 0 and v_n2 = 0,
-    format('eventos=%s fila=%s', v_n, v_n2));
+  select count(*) into v_n2 from net.http_request_queue
+   where url like '%/functions/v1/ob-engine-alert'
+     and convert_from(body, 'UTF8')::jsonb = jsonb_build_object('mode', 'event');
+  insert into _rot_res values ('R09 depois do "nao": parada, sem evento de ciclo de vida e sem aviso novo na fila',
+    (select status from public.ob_eng_routines where id = v_r) = 'paused' and v_n = 0 and v_n2 = v_evt0,
+    format('eventos=%s avisos na fila %s->%s', v_n, v_evt0, v_n2));
 
   -- ===== passo 11: status de rotina sem reacao — "ainda nao ha dados" =======
   v_st := public.ob_eng_status(v_r);
@@ -159,8 +166,10 @@ begin
   v_j2 := public.ob_eng_stop(v_r, true, 'encerrar');
   insert into _rot_res values ('R13 parar simulado nos dois gestos: 0 reacoes no ar, pausar reversivel, encerrar nao',
     (v_j->>'reacoes_no_ar')::int = 0 and (v_j2->>'reacoes_no_ar')::int = 0
-      and (v_j2->>'reversivel') = 'false' and (v_j2->>'aplicou') = 'false',
-    format('pausar=%s encerrar=%s', v_j->>'reacoes_no_ar', v_j2->>'reversivel'));
+      and (v_j->>'reversivel') = 'true' and (v_j2->>'reversivel') = 'false'
+      and (v_j->>'aplicou') = 'false' and (v_j2->>'aplicou') = 'false',
+    format('no_ar=%s/%s reversivel pausar=%s encerrar=%s', v_j->>'reacoes_no_ar', v_j2->>'reacoes_no_ar',
+           v_j->>'reversivel', v_j2->>'reversivel'));
 
   -- ===== passo 15: "religa" — e o MESMO resumo de novo ======================
   v_j := public.ob_eng_activate(v_r, true);
