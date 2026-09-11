@@ -42,19 +42,22 @@ select jsonb_build_object(
 
 ## 2. O que ainda bloqueia o time de usar
 
-Nenhum destes bloqueia a **piloto** operada por quem cuida do motor. O B2 bloqueia o time de marketing de operar
-sozinho pela skill (o B1 foi resolvido; falta só atualizar cada máquina).
+**Todos fechados em 2026-09-11.** Resta só cada máquina atualizar o plugin para ver o `/engajamento`.
 
 | # | Bloqueio | Por que importa | O que fazer |
 |---|---|---|---|
 | B1 | ~~O plugin 0.4.0 não está publicado.~~ **Publicado em 2026-09-11** (PR #5, merge `9007f9e` em `main`). Resta cada máquina atualizar: a instalação local ainda está no **0.3.0** | Sem a atualização, `/engajamento` não aparece para quem usa o plugin | Atualizar o marketplace `luby-outbound` e o plugin `outbound-campaigns` pelo `/plugin` em cada máquina |
-| B2 | **O roteiro conversacional de 18 passos nunca foi feito por uma pessoa com a skill carregada.** A 10.0 executou a metade de máquina contra dados reais (suíte 015, 16/16) | Os itens 1 e 3 da pontuação do roteiro ("reação indevida" e "ativou sem sim") só a conversa pega | Depois de B1: uma pessoa roda `013_skill_engajamento.roteiro.md` inteiro e pontua |
-| B3 | A edge **`unipile-unreact-probe`** (sonda das 11 rotas de remoção da 3.6b) continua publicada, com `verify_jwt=true` | Código de teste em produção, sem uso | Apagar pelo dashboard ou pela CLI (o MCP não apaga edge) |
-| B4 | A **curtida de teste viva** da 3.0 (perfil Karime Kumagai → post do Rodrigo Gardin) continua no ar, e a rotina `_eng3_real_36b_CURTIDA_VIVA_REMOVER_A_MAO` segue `paused` de propósito | Higiene: é a única reação real do banco e não pertence a campanha nenhuma | Descurtir à mão pelo perfil da Karime: `https://www.linkedin.com/feed/update/urn:li:activity:7498558229036331009/`; depois `select ob_eng_stop('<id>', false, 'encerrar')`. **Não apague a rotina**: o ledger é o registro de que a curtida existiu |
+| B2 | ~~O roteiro conversacional nunca foi feito por uma pessoa com a skill carregada.~~ **Feito em 2026-09-11** pelo time com a skill publicada: a conversa criou a rotina `Engagement Networking - Rodrigo - Set/26` (perfil Rodrigo Gardin) e parou antes do "sim" — a rotina segue `paused`, sem pessoas | — | — |
+| B3 | ~~A edge `unipile-unreact-probe` continua publicada.~~ **Apagada em 2026-09-11** | — | — |
+| B4 | A **curtida de teste viva** da 3.0 (perfil Karime Kumagai → post do Rodrigo Gardin) **fica no ar por decisão da Karime (2026-09-11)**. A rotina `_eng3_real_36b_CURTIDA_VIVA_REMOVER_A_MAO` segue `paused` e é o registro dela | — | Se um dia for removida: descurtir pelo perfil da Karime em `https://www.linkedin.com/feed/update/urn:li:activity:7498558229036331009/` e só então `ob_eng_stop('<id>', false, 'encerrar')`. **Não apague a rotina**: o ledger é o registro de que a curtida existiu. A suíte 015 (R18) usa essa curtida |
 
 ---
 
 ## 3. A piloto controlada
+
+> **Ativada em 2026-09-11 às 04:35 UTC** — `Piloto engajamento - ICP3 US (Rodrigo)`, termina em 2026-09-14 04:35 UTC.
+> Começou numa sexta: a janela útil é a de sexta, 9h–18h em Nova York. A rotina que o Rodrigo criou na mesma conta
+> fica `paused` enquanto a piloto roda (o teto de 5 é por conta, #43).
 
 ### 3.1 Forma
 

@@ -1759,14 +1759,15 @@ lote), para o zero ser da regra de 1 por pessoa por dia e não de outra coisa.
 
 ### O que a 10.0 não fez, e por quê
 
-- **A conversa humana dos 18 passos.** A 10.0 executou a metade de máquina contra dados reais (015); o texto
-  está coberto pelo `.unit.test.mjs` (49/49). O que só a conversa pega — ativar sem "sim", reação indevida —
-  precisa de uma pessoa com a skill carregada. A skill foi publicada no PR #5; a conversa segue pendente (B2).
-- **A piloto** não terminou dentro da 10.0. Foi autorizada pela Karime (perfil Rodrigo Gardin, 5 pessoas da
-  ICP3, 3 dias, teto da conta baixado para 5) e ficou montada e **parada**; a ativação espera confirmação, porque o
-  próprio Rodrigo criou pela skill uma rotina na mesma conta enquanto o review era corrigido (o teto é por conta,
-  #43). Os critérios para escalar e para parar estão no `GO-LIVE.md` §3.4, e o resultado entra neste README quando
-  ela encerrar.
+- ~~**A conversa humana dos 18 passos.**~~ **Feita em 2026-09-11** pelo time com a skill publicada: criou a rotina
+  `Engagement Networking - Rodrigo - Set/26` e parou antes do "sim" (segue `paused`, sem pessoas).
+- **O resultado da piloto.** Ativada em 2026-09-11 às 04:35 UTC (perfil Rodrigo Gardin, 5 pessoas da ICP3, 3 dias,
+  teto da conta baixado para 5), termina em 2026-09-14 04:35 UTC. A rotina que o Rodrigo criou na mesma conta fica
+  `paused` enquanto isso (o teto é por conta, #43). Os critérios para escalar e para parar estão no `GO-LIVE.md`
+  §3.4, e o resultado entra neste README quando ela encerrar.
+- **Higiene do go-live, fechada em 2026-09-11:** a edge de sonda `unipile-unreact-probe` foi apagada, e a curtida
+  de teste da 3.0 **fica no ar** por decisão da Karime (a rotina `_eng3_real_36b…` segue `paused` como registro
+  dela, e a suíte 015 a usa na R18).
 
 ## Rodar os testes da 10.0
 
