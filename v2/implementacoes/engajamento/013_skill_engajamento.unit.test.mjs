@@ -18,7 +18,8 @@
 //
 // Rodar:  node 013_skill_engajamento.unit.test.mjs
 // =============================================================================
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,7 +28,12 @@ const ROOT = join(HERE, "..", "..", "..");                       // raiz do repo
 const SKILLDIR = join(ROOT, "plugins", "outbound-campaigns", "skills", "engajamento");
 const PLUGIN = join(ROOT, "plugins", "outbound-campaigns");
 
-const read = (p) => readFileSync(p, "utf8");
+// Normaliza o fim de linha NA LEITURA. O git guarda estes arquivos em LF, mas um
+// checkout Windows com core.autocrlf=true os escreve em CRLF - e toda asercao
+// ancorada em "\n" (frontmatter, falas do usuario) reprovava uma skill correta.
+// Normalizar aqui vale para qualquer checkout; o canario 41 prova que continua.
+const lf = (s) => s.replace(/\r\n?/g, "\n");
+const read = (p) => lf(readFileSync(p, "utf8"));
 const SKILL = read(join(SKILLDIR, "SKILL.md"));
 const RECEITAS = read(join(SKILLDIR, "references", "receitas-engajamento.md"));
 const MSG = read(join(SKILLDIR, "references", "mensagens-engajamento.md"));
@@ -453,8 +459,91 @@ t("40 canario: o detector de jargao dispara em fala com jargao", () => {
     ok(JARGAO.some((re) => re.test(linha)), `detector de jargao nao pegou: ${linha}`);
 });
 
+// ── 11. Um por achado do QA de 2026-09-11 (bugs.md) ---------------------------
+t("41 canario: a leitura normaliza CRLF, e o frontmatter casa (BUG-01)", () => {
+  // Sem isto a suite so reprova num checkout Windows: numa maquina em LF, reverter a
+  // normalizacao continuaria verde. O arquivo temporario em CRLF reprova em qualquer uma.
+  const dir = mkdtempSync(join(tmpdir(), "eng13-"));
+  try {
+    const f = join(dir, "crlf.md");
+    writeFileSync(f, "---\r\nname: engajamento\r\ndescription: >-\r\n  x\r\n---\r\n> fala\r\n");
+    const txt = read(f);
+    ok(!txt.includes("\r"), "sobrou \\r depois da leitura");
+    has(txt, /^---\nname: engajamento\n/, "frontmatter em CRLF nao casa - a asercao 01 reprovaria no Windows");
+    ok(txt.split("\n").filter((l) => /^\s*>/.test(l)).join("") === "> fala", "a fala em CRLF nao foi separada");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Atalho de ativacao: frase que emenda "estender o prazo" com "ativar". A resposta
+// sobre os dias nao e o "sim" (#103); o caminho e voltar ao RESUMO-ATIVACAO inteiro.
+const ATALHO_ATIVACAO = [
+  /\be\s+(re)?ativar\s+em\s+seguida\b/i,
+  /\b(estend\w*|aument\w*)\b[^.;\n]{0,60}\be\s+((re)?ativar\b|coloc\w*\s+no\s+ar\b)/i,
+];
+
+t("42 nenhum texto da skill emenda 'estender o prazo' com 'ativar' (BUG-03, #103)", () => {
+  for (const [nome, txt] of [["SKILL.md", SKILL], ["receitas", RECEITAS], ["mensagens", MSG], ["comando", CMD]])
+    for (const re of ATALHO_ATIVACAO) {
+      const m = txt.match(re);
+      ok(!m, `${nome} encurta a volta a ativacao: "${m && m[0]}"`);
+    }
+  // e o lado positivo: as duas recusas mandam de volta ao resumo inteiro
+  const s4 = RECEITAS.slice(RECEITAS.indexOf("## §4"), RECEITAS.indexOf("## §5"));
+  const s5 = RECEITAS.slice(RECEITAS.indexOf("## §5"), RECEITAS.indexOf("## §6"));
+  has(s4, /rotina_encerrada[\s\S]{0,400}RESUMO-ATIVACAO/, "a recusa rotina_encerrada nao manda ao resumo");
+  has(s5, /duracao_vencida[\s\S]{0,300}RESUMO-ATIVACAO/, "a recusa duracao_vencida nao manda ao resumo");
+});
+
+t("42b canario: o detector de atalho de ativacao dispara em texto ruim", () => {
+  for (const linha of [
+    "Recusas: `rotina_encerrada` (ofereça estender a duração e reativar)",
+    "`duracao_vencida` (o prazo já passou — ofereça aumentar a duração no `§8` e ativar em seguida).",
+    "Posso aumentar a duração e colocar no ar — quantos dias?",
+  ]) ok(ATALHO_ATIVACAO.some((re) => re.test(linha)), `detector nao pegou: ${linha}`);
+  ok(!ATALHO_ATIVACAO.some((re) => re.test("ofereça aumentar a duração no `§8`; depois, volte ao `§5`")),
+    "falso positivo na frase certa");
+});
+
+// Tabela sem cabecalho (WCAG 1.3.1): celula vazia na linha antes do separador.
+// Olha tambem dentro das citacoes (`> `), que e onde ficam as tabelas que o usuario le.
+const tabelasSemCabecalho = (txt) => {
+  const linhas = txt.split("\n").map((l) => l.replace(/^\s*>\s?/, ""));
+  const ruins = [];
+  linhas.forEach((l, i) => {
+    if (i > 0 && /^\s*\|(\s*:?-{3,}:?\s*\|)+\s*$/.test(l)) {
+      const cel = linhas[i - 1].trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      if (cel.some((c) => c === "")) ruins.push(`linha ${i}: ${linhas[i - 1].trim()}`);
+    }
+  });
+  return ruins;
+};
+
+t("43 toda tabela da skill tem cabecalho com nome (BUG-04, WCAG 1.3.1)", () => {
+  let total = 0;
+  for (const [nome, txt] of [["SKILL.md", SKILL], ["receitas", RECEITAS], ["mensagens", MSG]]) {
+    total += (txt.match(/^\s*(>\s?)?\|(\s*:?-{3,}:?\s*\|)+\s*$/gm) || []).length;
+    const ruins = tabelasSemCabecalho(txt);
+    ok(ruins.length === 0, `${nome}: tabela sem cabecalho - ${ruins.join(" / ")}`);
+  }
+  ok(total >= 10, `li poucas tabelas (${total}) - o detector nao esta enxergando`);
+});
+
+t("43b canario: o detector de cabecalho vazio dispara na tabela do BUG-04", () => {
+  ok(tabelasSemCabecalho("> | | |\n> |---|---|\n> | Pessoas | 5 |").length === 1, "nao pegou `| | |`");
+  ok(tabelasSemCabecalho("| Motivo | |\n|---|---|").length === 1, "nao pegou uma coluna so vazia");
+  ok(tabelasSemCabecalho("> | Item | Como vai ficar |\n> |---|---|").length === 0, "falso positivo");
+});
+
+t("44 o limite do dia do status sai uma linha por perfil (BUG-05, RF-06)", () => {
+  const b = MSG.slice(MSG.indexOf("`RELATORIO-STATUS`"), MSG.indexOf("`POR-QUE-PARADA`"));
+  const saude = b.slice(b.indexOf("**4. Saúde"), b.indexOf("**Leitura:**"));
+  ok(saude.length > 0, "nao achei o bloco 4 do status");
+  has(saude, /\{used_today\}[\s\S]{0,120}uma linha por perfil/i, "o limite do dia preve um perfil so");
+  has(b, /uma linha por perfil\*\* de `saude\.contas\[\]`/, "a regra nao aponta a lista de perfis do status");
+});
+
 // ── placar, com guarda de contagem (contrato #48) -----------------------------
-const ESPERADAS = 49;
+const ESPERADAS = 55;
 const total = pass + fails.length;
 console.log(`\n${pass}/${ESPERADAS} PASS`);
 if (total !== ESPERADAS) {

@@ -1820,3 +1820,129 @@ select p.proname,
  where n.nspname = 'public' and (p.proname like 'ob_eng%' or p.proname = 'ob_engine_alerts')
  order by 1;
 ```
+
+## Correções do QA de 2026-09-11 (bugfix)
+
+O QA da feature (`profile_engagement/tasks/prd-engajamento-linkedin/qa_report.md`) aprovou com ressalvas e
+registrou cinco bugs baixos em `bugs.md`. Os cinco foram corrigidos no mesmo dia, cada um com teste que **reprova
+quando a correção é revertida** (a prova de cada um está no `bugs.md`). Mudou:
+- **no banco**, uma migration: `ob_eng_alerts_v3_notifiable_hardening`;
+- **na skill**, texto das receitas e das mensagens, com o plugin em **0.4.1**;
+- **nos testes**, a suíte de texto e uma suíte nova, a `016`.
+
+Nenhuma edge, nenhum cron. A piloto ficou `active` durante as cinco correções. Depois, a pedido da Karime, ela foi
+pausada para corrigir o BUG-06 e rodar todas as suítes (#121).
+
+**116. A suíte de texto normaliza o fim de linha na leitura, e o canário é o que prova isso.** O git guarda os
+arquivos em LF, mas o checkout Windows com `core.autocrlf=true` escreve CRLF. Toda asserção ancorada em `\n`
+reprovava uma skill correta (47/49, BUG-01). O `read()` da suíte agora troca `\r\n` e `\r` por `\n`. O detalhe
+que importa: numa máquina em LF, reverter isso **continuaria verde**. Por isso a asserção 41 grava um arquivo
+temporário em CRLF e reprova em qualquer checkout. É o #100 aplicado ao próprio harness.
+
+**117. Toda função nova do subsistema nasce aberta, e a guarda agora é do subsistema inteiro.** O Supabase cria
+função com `search_path` mutável e EXECUTE para PUBLIC, `anon` e `authenticated`. A `ob_eng_lifecycle_notifiable`
+(8.0) nasceu assim porque o arquivo só fazia `grant` ao `service_role` (BUG-02). A correção segue o padrão das
+irmãs: `set search_path = public, extensions, pg_temp` e `revoke all … from public, anon, authenticated`.
+
+- **A precondição do `revoke`** é que todo chamador seja `SECURITY DEFINER` do mesmo dono. Isso foi conferido
+  antes: são só `ob_eng_lifecycle_log` e `ob_eng_lifecycle_claim`.
+- **O ensaio** rodou numa transação desfeita, tirando o EXECUTE até do `service_role`. As duas chamadoras
+  funcionaram; `anon` levou `42501`.
+- **A guarda** é a `016_ob_eng_funcoes_blindagem.test.sql`. Ela confere as 20 funções `ob_eng*`, `ob_engine_alert*`
+  e `ob_alert_*`: todas com `search_path` fixo, e nenhuma executável por `anon` ou `authenticated`. A exceção
+  rotulada é a função de trigger, que o Postgres não deixa chamar fora de um trigger. A suíte tem canários criados
+  em `pg_temp`.
+- **Ela só lê o catálogo**, então **não tem a guarda do #60** e roda com a piloto no ar. Foi por isso que nasceu
+  separada da 012: um teste de regressão que não pode rodar hoje não prova nada hoje.
+- **Reexecutada** depois, com a piloto pausada: a 012 deu **60/60**.
+
+**118. Uma recusa resolvida volta ao resumo, em todo texto da skill.** O §5 das receitas dizia "aumentar a duração e
+ativar em seguida", e o §4 dizia "estender a duração e reativar": o atalho que o #103 fechou no `SKILL.md`
+continuava aberto no arquivo que tem os comandos (BUG-03). As duas recusas agora mandam voltar ao
+`RESUMO-ATIVACAO` inteiro e pedir um "sim" próprio. Para `rotina_encerrada`, a primeira saída é **criar outra
+rotina**, porque o nome de uma encerrada pode ser reusado. A asserção 42 procura "estender/aumentar … e
+ativar/reativar/colocar no ar" nas **quatro** peças (SKILL, receitas, mensagens e comando), e a 42b é o canário
+dela.
+
+**119. Tabela sem cabeçalho e "um perfil só" eram o mesmo tipo de erro: a forma do texto escondendo informação.**
+- O `RESUMO-ATIVACAO` tinha o cabeçalho vazio (`| | |`, WCAG 1.3.1, BUG-04). Agora é `| Item | Como vai ficar |`. A
+  asserção 43 exige cabeçalho com nome em **toda** tabela da skill, inclusive dentro de citação, e a 43b é o
+  canário.
+- O "limite do dia" do status tinha uma variável só para N perfis (BUG-05). Agora sai uma linha por perfil de
+  `saude.contas[]`, como o "Horário" do resumo (asserção 44).
+- Os três bugs de texto mudam a skill publicada, e é por isso que o plugin foi para **0.4.1**.
+
+**120. Dois portões que discordam sobre quem está ativo: o BUG-06.** Ao conferir se "estender e voltar ao
+resumo" era um caminho real, apareceu um caso que não é:
+- a ressurreição de alvo `exhausted` (#59) só acontece no sweep do tick, e o sweep só roda em rotina `active`;
+- `ob_eng_activate` conta como alvo só `status = 'active'`.
+
+Numa rotina **pausada** em que todos já receberam o máximo, subir o teto por pessoa devolve
+`alvos_que_voltam_a_ativos = 2`, sem aviso. Ninguém volta, religar dá `sem_alvo`, e a carga não reativa ninguém.
+Isso foi provado em simulação sintética numa transação desfeita.
+
+Não gera ato público indevido. É um beco sem saída, e a família é a do #53: um predicado com dois donos. A
+correção mudava a função que religa rotinas e só se valida com a 009, a 011 e a 014, que recusam rodar com a piloto
+no ar. Por isso ela ficou para a rodada seguinte (#121).
+
+**121. A regra do teto por pessoa ganhou um dono só, e a piloto foi pausada para provar isso.**
+
+A Karime pediu para pausar a piloto e rodar tudo. A pausa foi às 05:48 UTC, com 0 reações no ar e 0 disparos a
+caminho; ainda faltavam 7h para a janela de sexta abrir.
+
+A correção é a migration `ob_eng_cap_sweep_v1_bug06`. Ela cria **`ob_eng_targets_cap_sweep`**: exaurir e devolver
+pessoas à rotina, num lugar só, com o escopo escolhido por quem chama.
+- **O tick** passa as rotinas `active`, com o comportamento de antes.
+- **A ativação** projeta a própria rotina para contar as pessoas e, ao aplicar, roda a função depois de todas as
+  recusas; recusa não escreve nada.
+- **A edição** projeta com o teto novo, ainda não gravado.
+
+Duas saídas novas ganharam tradução na skill:
+- `sem_alvo` traz `alvos_no_teto`, para distinguir "ninguém carregado" de "todos já receberam o máximo". Carregar de
+  novo não resolve o segundo caso, e a skill mandava carregar.
+- A edição de uma rotina parada avisa `alvos_voltam_quando_religar`.
+
+Três cuidados deste passo que valem para os próximos:
+- **A migration foi recortada dos arquivos por script**, em vez de reescrita à mão (tick, ativação e edição somam
+  mais de mil linhas). O md5 normalizado confirmou arquivo = banco em 19 funções.
+- **Toda suíte colada no `execute_sql` foi conferida contra o arquivo** lendo o transcript da sessão: 13 de 13
+  idênticas. É a resposta direta ao #110 ("o placar registrado não era o do arquivo"): agora dá para provar que era.
+- **A regra ganhou uma asserção que proíbe cópia** (98 da 011): as três funções chamam a mesma, e nenhuma guarda a
+  regra de devolver pessoas à rotina escrita por conta própria.
+
+### Placar em 2026-09-11, depois do bugfix (piloto pausada às 05:48 UTC)
+
+| Suíte | Placar | Observação |
+|---|---|---|
+| `001_ob_eng_schema.test.sql` | **68/68** | |
+| `004_005_executor.test.sql` | **61/61** | |
+| `006_007_scan_posts.test.sql` | **36/36** | |
+| `008_load_targets.test.sql` | **72/72** | mexe e devolve 2 colunas de `li_senders` reais |
+| `009_ob_eng_tick.test.sql` | **77/77** | toma o lock do tick; fase 2 agora pela função comum |
+| `010_ob_eng_reserve_react.test.sql` | **12/12** | toma o lock do tick |
+| `011_ob_eng_ops.test.sql` | **98/98** | +5 (94–98, BUG-06) |
+| `012_ob_eng_alerts.test.sql` | **60/60** | a pendência do BUG-02 |
+| `013_skill_engajamento.test.sql` | **31/31** | |
+| `014_e2e_engajamento.test.sql` | **45/45** | toma o lock do tick; rodada sozinha |
+| `015_roteiro_dados_reais.test.sql` | **16/16** | |
+| `016_ob_eng_funcoes_blindagem.test.sql` | **10/10** | **nova**; já cobre a `ob_eng_targets_cap_sweep` |
+| `013_skill_engajamento.unit.test.mjs` | **55/55** | +6 (41, 42, 42b, 43, 43b, 44), checkout CRLF, sem hook |
+| `ob-eng-scan-posts.unit.test.mjs` | **60/60** | |
+| `ob-engine-alert.unit.test.mjs` | **32/32** | |
+| arquivo = banco (#111) | **19/19** | as 18 de antes + `ob_eng_targets_cap_sweep` |
+
+Sem resíduo, conferido de fora das transações:
+- as mesmas 3 rotinas reais, todas `paused`;
+- 1 linha no ledger, 0 `undone`;
+- nenhuma conta, mercado, lead ou `ob_alert_log` de teste;
+- o teto do Rodrigo continua em 5.
+
+O Security Advisor não aponta nenhuma função `ob_eng*`/`ob_engine_alert*`.
+
+**A piloto foi religada às 06:33 UTC**, a pedido da Karime.
+- **Antes, uma simulação nova** (06:32) conferiu que o resumo continuava igual ao aprovado: 5 pessoas, perfil do
+  Rodrigo com teto 5 e 0 reações usadas no dia, 1 curtida por pessoa, filtro ligado, alcance 5, fim em 14/09 04:35 UTC.
+  Não havia nenhum aviso e nenhuma conta fora.
+- **O embed de ativação chegou ao Discord** às 06:33:28.
+- **A pausa não estendeu o prazo:** o `ends_at` continua em 14/09 04:35 UTC.
+- **Nada saiu entre a ativação e a janela de sexta (13:00 UTC):** a piloto seguia com 0 reações.

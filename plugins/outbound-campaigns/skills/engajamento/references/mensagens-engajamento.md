@@ -56,7 +56,7 @@ Ajuste os números e os nomes; **não corte as linhas marcadas com ⛔ obrigató
 
 > **Antes de colocar no ar — confere comigo:**
 >
-> | | |
+> | Item | Como vai ficar |
 > |---|---|
 > | Pessoas na rotina | **{alvos_ativos}** |
 > | Perfis que vão reagir | {nome} ({reacoes_por_dia}/dia) · {nome} ({reacoes_por_dia}/dia) |
@@ -88,7 +88,7 @@ Ajuste os números e os nomes; **não corte as linhas marcadas com ⛔ obrigató
 | Motivo | Mensagem |
 |---|---|
 | `sem_conta_disponivel` | "Nenhum dos perfis escolhidos está pronto para reagir agora ({motivo de cada um}). Quer escolher outro perfil?" |
-| `sem_alvo` | "A rotina ainda não tem ninguém. Quer que eu carregue as pessoas agora?" |
+| `sem_alvo` | "A rotina ainda não tem ninguém. Quer que eu carregue as pessoas agora?" · se `alvos_no_teto` > 0, a causa é outra: "Todas as pessoas dessa rotina já receberam o máximo de reações. Posso **subir o máximo por pessoa** ou criar outra rotina — qual prefere?" Carregar de novo **não** resolve esse caso |
 | `duracao_vencida` | "O prazo dessa rotina já terminou — por isso ela não entra no ar como está. Posso **aumentar a duração**: quantos dias?" ⛔ **e só isso.** Depois de estender, volte ao `RESUMO-ATIVACAO` inteiro e peça o "sim" da ativação. O número de dias **não** é autorização para colocar no ar |
 
 ## `RELATORIO-STATUS` — os quatro blocos (RF-14)
@@ -106,13 +106,16 @@ Ajuste os números e os nomes; **não corte as linhas marcadas com ⛔ obrigató
 > | {nome} — {empresa} | {publicacoes[].post_url} | {dd/mm HH:MM} | {publicacoes[].conta_nome} |
 >
 > **4. Saúde:** {falhas_24h} falhas nas últimas 24h · {leads_sem_post} pessoas sem publicação nova ·
-> limite do dia: {used_today} de {daily_react_cap} usados no perfil {nome}.
+> limite do dia: **{Nome do perfil}** — {used_today} de {daily_react_cap} reações usadas *(uma linha por perfil)*.
 >
 > **Leitura:** {uma ou duas linhas de interpretação}.
 
 - ⛔ **obrigatório:** o bloco 3 sai com **link, data e perfil que curtiu** — sem os três, ele não serve como
   lista de remoção manual. O perfil é o **`conta_nome` de dentro da publicação** (quem curtiu de fato);
   o do lead (`conta_atribuida_nome`) é o perfil de hoje e muda quando a rotina troca de contas.
+- ⛔ **obrigatório:** o limite do dia sai **uma linha por perfil** de `saude.contas[]` (`display_name`,
+  `used_today`, `daily_react_cap`), como o "Horário" do `RESUMO-ATIVACAO`. Com dois perfis, mostrar um só pode
+  esconder justamente o que já está no teto.
 - `detalhe_truncado = true` → acrescente: *"a lista está cortada; posso mostrar o restante"*.
 - {leads_sem_reacao} pessoas ainda sem nenhuma reação: diga o número, **não** as misture no bloco 3.
 - Sem dados ainda (rotina recém-criada): diga que **ainda não há dados**, não invente zero como resultado.
