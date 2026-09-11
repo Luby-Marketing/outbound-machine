@@ -138,6 +138,81 @@ revoke all on function public.ob_eng_lead_suppression(uuid[]) from public, anon,
 grant execute on function public.ob_eng_lead_suppression(uuid[]) to service_role;
 
 -- -----------------------------------------------------------------------------
+-- 1b) ob_eng_targets_cap_sweep — o teto TOTAL por lead, num lugar so  (BUG-06)
+-- -----------------------------------------------------------------------------
+-- Exaurir (active e reactions_done >= max_per_lead) e ressuscitar (exhausted e
+-- reactions_done < max_per_lead). Ate o BUG-06 (QA de 2026-09-11) essa regra tinha
+-- tres donos: a FASE 2 do tick (dry e real), a projecao do ob_eng_edit_routine e,
+-- por omissao, o ob_eng_activate, que contava so `active` e nunca ressuscitava.
+-- Como o tick so varre rotina ACTIVE, uma rotina PAUSADA com todos os alvos no teto
+-- ficava sem saida: subir o teto prometia "voltam a ativos", religar recusava
+-- sem_alvo, e a carga nao ressuscita ninguem (#42). A licao do #53 outra vez: um
+-- predicado, uma funcao, e quem precisa dele chama.
+--
+-- p_max_per_lead so existe para PROJETAR um teto ainda nao gravado (a edicao simula
+-- antes de aplicar). Em modo real e recusado: aplicar com um teto diferente do da
+-- rotina gravaria um estado que a rotina nao tem.
+--
+-- Quem escolhe as rotinas e o chamador. O tick passa as ACTIVE — pausar continua
+-- significando que o motor nao escreve nada daquela rotina (RF-10) — e a ativacao
+-- passa a propria rotina, no ato de liga-la.
+create or replace function public.ob_eng_targets_cap_sweep(
+  p_routine_ids  uuid[],
+  p_dry_run      boolean default true,
+  p_max_per_lead integer default null
+) returns table (exauridos integer, revividos integer)
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $fn$
+begin
+  if not p_dry_run and p_max_per_lead is not null then
+    raise exception 'ob_eng_targets_cap_sweep: p_max_per_lead so vale em dry-run (projecao)'
+      using errcode = '22023';
+  end if;
+
+  if p_dry_run then
+    return query
+    select (count(*) filter (where t.status = 'active'
+                               and t.reactions_done >= coalesce(p_max_per_lead, r.max_per_lead)))::int,
+           (count(*) filter (where t.status = 'exhausted'
+                               and t.reactions_done <  coalesce(p_max_per_lead, r.max_per_lead)))::int
+      from public.ob_eng_targets t
+      join public.ob_eng_routines r on r.id = t.routine_id
+     where t.routine_id = any (coalesce(p_routine_ids, '{}'::uuid[]));
+    return;
+  end if;
+
+  -- exaurir ANTES de ressuscitar, a ordem que a FASE 2 sempre teve
+  with x as (
+    update public.ob_eng_targets t set status = 'exhausted', updated_at = now()
+      from public.ob_eng_routines r
+     where r.id = t.routine_id
+       and t.routine_id = any (coalesce(p_routine_ids, '{}'::uuid[]))
+       and t.status = 'active' and t.reactions_done >= r.max_per_lead
+    returning 1
+  ) select count(*)::int into exauridos from x;
+
+  with x as (
+    update public.ob_eng_targets t set status = 'active', updated_at = now()
+      from public.ob_eng_routines r
+     where r.id = t.routine_id
+       and t.routine_id = any (coalesce(p_routine_ids, '{}'::uuid[]))
+       and t.status = 'exhausted' and t.reactions_done < r.max_per_lead
+    returning 1
+  ) select count(*)::int into revividos from x;
+
+  return next;
+end;
+$fn$;
+
+comment on function public.ob_eng_targets_cap_sweep(uuid[], boolean, integer) is
+'Teto TOTAL por lead (RF-05), num lugar so (BUG-06): exaure alvo active com reactions_done >= max_per_lead e ressuscita exhausted com reactions_done < max_per_lead, nas rotinas passadas. Dry-run so conta, e aceita p_max_per_lead para projetar um teto ainda nao gravado. Chamada pela FASE 2 do ob_eng_tick (rotinas active), pela projecao do ob_eng_edit_routine e pelo ob_eng_activate no ato de ligar.';
+
+revoke all on function public.ob_eng_targets_cap_sweep(uuid[], boolean, integer) from public, anon, authenticated;
+grant execute on function public.ob_eng_targets_cap_sweep(uuid[], boolean, integer) to service_role;
+
+-- -----------------------------------------------------------------------------
 -- 2) ob_eng_tick — o motor recorrente  (v3: teto DURO por reserva)
 -- -----------------------------------------------------------------------------
 -- Tarefa 6.0 — ob_eng_tick v3: o teto por conta virou DURO (M-1 do review).
@@ -265,29 +340,13 @@ begin
   --
   -- Todo sweep e escopado em rotina ACTIVE: pausar tem de significar que o tick nao
   -- escreve NADA daquela rotina (RF-10, parada de emergencia).
-  if p_dry_run then
-    select count(*) filter (where t.status = 'active'    and t.reactions_done >= r2.max_per_lead),
-           count(*) filter (where t.status = 'exhausted' and t.reactions_done <  r2.max_per_lead)
-      into v_exhausted, v_revived
-      from public.ob_eng_targets t
-      join public.ob_eng_routines r2 on r2.id = t.routine_id
-     where r2.status = 'active';
-  else
-    with x as (
-      update public.ob_eng_targets t set status = 'exhausted', updated_at = now()
-        from public.ob_eng_routines r2
-       where r2.id = t.routine_id and r2.status = 'active'
-         and t.status = 'active' and t.reactions_done >= r2.max_per_lead
-      returning 1
-    ) select count(*)::int into v_exhausted from x;
-    with x as (
-      update public.ob_eng_targets t set status = 'active', updated_at = now()
-        from public.ob_eng_routines r2
-       where r2.id = t.routine_id and r2.status = 'active'
-         and t.status = 'exhausted' and t.reactions_done < r2.max_per_lead
-      returning 1
-    ) select count(*)::int into v_revived from x;
-  end if;
+  --
+  -- BUG-06: a regra mora em ob_eng_targets_cap_sweep, a MESMA que a ativacao aplica
+  -- ao ligar uma rotina parada. Aqui o escopo continua sendo so as rotinas active.
+  select s.exauridos, s.revividos into v_exhausted, v_revived
+    from public.ob_eng_targets_cap_sweep(
+           array(select id from public.ob_eng_routines where status = 'active'),
+           p_dry_run) s;
 
   -- ===========================================================================
   -- FASE 3 — orcamento por conta: reacao (RF-07) e LEITURA (C-1)

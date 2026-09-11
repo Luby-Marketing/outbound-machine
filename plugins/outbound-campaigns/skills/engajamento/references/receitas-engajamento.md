@@ -182,7 +182,10 @@ O que ler no retorno para montar o bloco `RESUMO-CARGA`:
 `suprimidos.empresa_bloqueada` · `opt_out` · `ja_respondeu` · `sem_linkedin` · `duplicado_pessoa` são
 **incondicionais** (RF-09): não existe "mandar mesmo assim". A supressão é reconferida antes de cada reação.
 
-Recusas: `rotina_encerrada` (ofereça estender a duração e reativar) · `sem_conta_disponivel` · `sem_origem`
+Recusas: `rotina_encerrada` (a rotina acabou e não aceita pessoas novas: ofereça **criar outra rotina** no
+`§3` — o nome de uma encerrada pode ser reusado — ou estender a duração no `§8` e, depois, voltar ao `§5` e
+mostrar o `RESUMO-ATIVACAO` inteiro antes de pedir o "sim"; a resposta sobre os dias **não** é o sim) ·
+`sem_conta_disponivel` · `sem_origem`
 (nem campanha nem lista — volte à Fase 1). Se o id não existir, a chamada **falha com erro** em vez de
 devolver motivo: é sinal de que você pegou a rotina errada — volte ao picker do `§9`.
 
@@ -216,7 +219,12 @@ O aviso `capacidade_menor_que_alvos` significa: a rotina **não alcança todo mu
 e ofereça mais dias ou mais perfis.
 
 Recusas → bloco `RECUSAS`: `sem_conta_disponivel` (veja `contas_fora[]`) · `sem_alvo` (faltou a carga do
-`§4`) · `duracao_vencida` (o prazo já passou — ofereça aumentar a duração no `§8` e ativar em seguida).
+`§4` — **ou**, se `alvos_no_teto` > 0, todo mundo já recebeu o máximo: ofereça subir o máximo por pessoa no
+`§8` ou criar outra rotina; a carga **não** traz essas pessoas de volta) · `duracao_vencida` (o prazo já passou — ofereça aumentar a duração no `§8`; depois, **volte a este
+`§5`**: simule de novo e mostre o `RESUMO-ATIVACAO` inteiro antes de pedir o "sim").
+
+⛔ **Resolver uma recusa não é o "sim".** A resposta sobre os dias, o perfil ou a carga responde àquela
+pergunta — não autoriza colocar no ar. Toda volta à ativação passa pelo resumo inteiro e por um "sim" próprio.
 
 ---
 
@@ -318,6 +326,7 @@ Todo retorno traz um array `avisos`. Se estiver vazio, não invente nada. Se vie
 | `candidatos_voltam_para_triagem` | "as publicações que estavam na fila vão ser reavaliadas antes de qualquer reação" |
 | `mercado_com_janela_inativa` | "não há horário configurado para esse mercado — a rotina não vai agir; quem cuida das contas precisa configurar" |
 | `disparos_ja_enfileirados_podem_drenar` | "algumas poucas reações já a caminho ainda podem sair nos próximos minutos" |
+| `alvos_voltam_quando_religar` | "essas pessoas já tinham recebido o máximo; com o limite novo, voltam a receber **quando a rotina for religada**" (e religar passa pelo `RESUMO-ATIVACAO`) |
 | `duracao_vencida_encerra_no_proximo_ciclo` | "o prazo já passou: a rotina se encerra sozinha no próximo ciclo" |
 | `reacoes_permanecem_no_ar` / `reacoes_dos_removidos_permanecem_no_ar` | bloco `PARAR` — as reações continuam públicas |
 | `leads_redistribuidos` / `leads_nao_reativados` / `leads_nao_removidos` | diga quantas pessoas trocaram de perfil, e **quem não voltou/não saiu, com o motivo** |

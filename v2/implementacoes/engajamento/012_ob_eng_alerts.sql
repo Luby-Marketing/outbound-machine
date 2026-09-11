@@ -81,11 +81,19 @@ create index if not exists ob_alert_log_pending_oneshot_idx
 -- Duas copias divergiriam - e a divergencia aqui nao e abstrata: uma lista que
 -- inclui 'edited' no disparo e exclui na varredura gasta uma invocacao de edge por
 -- ajuste de duracao; o inverso posta spam com 15 min de atraso. Licao do #53.
+--
+-- search_path fixo e EXECUTE fechado como as irmas (BUG-02 do QA, migration
+-- ob_eng_alerts_v3_notifiable_hardening). Sem os dois, o Supabase da EXECUTE a
+-- PUBLIC/anon/authenticated por default e o advisor acusa search_path mutavel. Quem
+-- chama sao ob_eng_lifecycle_log e ob_eng_lifecycle_claim, ambas SECURITY DEFINER do
+-- mesmo dono: rodam como ele e nao precisam do grant de quem as chamou. Guardado por
+-- 016_ob_eng_funcoes_blindagem.test.sql.
 create or replace function public.ob_eng_lifecycle_notifiable(p_evento text)
 returns boolean
 language sql
 immutable
 parallel safe
+set search_path = public, extensions, pg_temp
 as $fn$
   -- iniciar / pausar / parar / encerrar-por-duracao - os quatro da 8.3.
   -- 'edited' fica FORA de proposito (auditoria, nao notificacao).
@@ -98,6 +106,8 @@ comment on function public.ob_eng_lifecycle_notifiable(text) is
   'em toda edicao (contrato #74, decisao explicita). Unica fonte desta lista: '
   'ob_eng_lifecycle_log (disparo) e ob_eng_lifecycle_claim (varredura) leem daqui.';
 
+revoke all on function public.ob_eng_lifecycle_notifiable(text)
+  from public, anon, authenticated;
 grant execute on function public.ob_eng_lifecycle_notifiable(text) to service_role;
 
 

@@ -305,6 +305,9 @@ declare
   v_fora      jsonb;
   v_pool      jsonb;
   v_cap_total bigint;
+  v_exaurir   int;
+  v_reviver   int;
+  v_no_teto   int;
   v_aplicou   boolean := false;
   v_avisos    jsonb   := '[]'::jsonb;
 begin
@@ -324,8 +327,20 @@ begin
   v_starts := coalesce(v_r.starts_at, now());
   v_ends   := v_starts + make_interval(days => v_r.duration_days);
 
-  select count(*)::int into v_alvos
-    from public.ob_eng_targets where routine_id = p_routine_id and status = 'active';
+  -- BUG-06: os alvos que CONTAM são os que a rotina terá depois de ligada. O teto
+  -- por lead é aplicado no ato de ligar (abaixo), pela MESMA função da FASE 2 do
+  -- tick. Contar só `active` deixava uma rotina parada com todos no teto sem saída:
+  -- subir o teto não os traz de volta (quem traz é o tick, que só varre rotina
+  -- ACTIVE), e a recusa sem_alvo fechava o círculo.
+  select s.exauridos, s.revividos into v_exaurir, v_reviver
+    from public.ob_eng_targets_cap_sweep(array[p_routine_id], true) s;
+
+  select (count(*) filter (where status = 'active'))::int,
+         (count(*) filter (where status = 'exhausted'))::int
+    into v_alvos, v_no_teto
+    from public.ob_eng_targets where routine_id = p_routine_id;
+  v_alvos   := v_alvos   - v_exaurir + v_reviver;
+  v_no_teto := v_no_teto + v_exaurir - v_reviver;
 
   -- O POOL é o mesmo do ob_eng_load_targets: na rotina, viva no li_senders e com
   -- cota de reação. Repetir o predicado aqui é deliberado e barato — o que não pode
@@ -420,11 +435,16 @@ begin
 
   if v_alvos = 0 then
     -- Contrato #40 um nível acima: ativar rotina sem alvo é sucesso de mentira.
+    -- BUG-06: e dizer POR QUÊ. "Carregue alvos" para quem já recebeu tudo manda o
+    -- usuário para uma carga que não reativa ninguém (#42).
     return jsonb_build_object(
       'ok', false, 'motivo', 'sem_alvo', 'dry_run', p_dry_run,
       'routine_id', p_routine_id, 'routine_name', v_r.name, 'status_antes', v_r.status,
       'alvos_ativos', 0,
-      'sugestao', 'A rotina nao tem nenhum lead ativo - carregue alvos antes de ativar.');
+      'alvos_no_teto', v_no_teto,
+      'sugestao', case when v_no_teto > 0
+        then 'Todos os leads da rotina ja receberam o maximo de reacoes por lead - aumente o teto por lead ou crie outra rotina.'
+        else 'A rotina nao tem nenhum lead ativo - carregue alvos antes de ativar.' end);
   end if;
 
   if v_ends <= now() then
@@ -442,6 +462,10 @@ begin
     v_aplicou := found;
 
     if v_aplicou then
+      -- BUG-06: o teto por lead vale no ato de ligar, com a regra do tick. Fica
+      -- depois de todas as recusas e só roda se a ativação aplicou: recusa não escreve.
+      perform public.ob_eng_targets_cap_sweep(array[p_routine_id], false);
+
       -- reler: o ends_at é escrito pelo TRIGGER, não por nós (contrato #6).
       select ends_at into v_ends from public.ob_eng_routines where id = p_routine_id;
       perform public.ob_eng_lifecycle_log(
@@ -499,9 +523,10 @@ $fn$;
 comment on function public.ob_eng_activate(uuid, boolean) is
   'Ativa uma rotina de engajamento e devolve o resumo de seguranca do RF-16 (alvos, contas '
   'e tetos, reacao, duracao, janela, triagem, capacidade estimada e o aviso de que a reacao '
-  'e irreversivel). Recusa com motivo: sem_conta_disponivel, sem_alvo, duracao_vencida. Uma '
-  'rotina completed volta a ativa se a duracao tiver sido estendida. Idempotente; dry-run '
-  'nao escreve. Grava evento de ciclo de vida em ob_alert_log.';
+  'e irreversivel). Recusa com motivo: sem_conta_disponivel, sem_alvo (com alvos_no_teto), '
+  'duracao_vencida. Uma rotina completed volta a ativa se a duracao tiver sido estendida. Ao '
+  'ligar, aplica o teto por lead pela mesma regra do tick (ob_eng_targets_cap_sweep, BUG-06). '
+  'Idempotente; dry-run nao escreve. Grava evento de ciclo de vida em ob_alert_log.';
 
 revoke all on function public.ob_eng_activate(uuid, boolean)
   from public, anon, authenticated;
@@ -610,13 +635,11 @@ begin
      where routine_id = p_routine_id and screen_source = 'disabled';
   end if;
 
-  -- Baixar o teto exaure alvos; subir ressuscita (o tick faz os dois na FASE 2,
-  -- contrato #59 — aqui só projetamos para o resumo).
-  select count(*) filter (where t.status = 'active'    and t.reactions_done >= v_mpl)::int,
-         count(*) filter (where t.status = 'exhausted' and t.reactions_done <  v_mpl)::int
-    into v_exaurir, v_voltar
-    from public.ob_eng_targets t
-   where t.routine_id = p_routine_id;
+  -- Baixar o teto exaure alvos; subir ressuscita. Quem aplica é a FASE 2 do tick
+  -- (contrato #59) ou a ativação (BUG-06), pela MESMA função que aqui só projeta,
+  -- com o teto novo ainda não gravado.
+  select s.exauridos, s.revividos into v_exaurir, v_voltar
+    from public.ob_eng_targets_cap_sweep(array[p_routine_id], true, v_mpl) s;
 
   if p_duration_days is not null and p_duration_days is distinct from v_r.duration_days then
     v_mudou := v_mudou || jsonb_build_object('duracao_dias',
@@ -689,6 +712,11 @@ begin
   if v_r.status = 'active' then
     v_avisos := v_avisos || to_jsonb('rotina_no_ar_vale_no_proximo_ciclo'::text);
   end if;
+  if v_voltar > 0 and v_r.status <> 'active' then
+    -- BUG-06: numa rotina parada ninguém volta agora (o tick só varre rotina ACTIVE).
+    -- Voltam quando ela for religada, porque a ativação aplica o teto novo.
+    v_avisos := v_avisos || to_jsonb('alvos_voltam_quando_religar'::text);
+  end if;
 
   return jsonb_build_object(
     'ok',             true,
@@ -705,8 +733,8 @@ begin
       'candidatos_para_retriagem',  v_retri,
       'alvos_que_serao_exauridos',  v_exaurir,
       'alvos_que_voltam_a_ativos',  v_voltar,
-      'observacao', 'Exaurir e ressuscitar alvo e trabalho do ciclo do motor - aqui '
-                 || 'e so a projecao do que ele fara na proxima passada.'),
+      'observacao', 'Exaurir e ressuscitar alvo e trabalho do motor: numa rotina no ar, na '
+                 || 'proxima passada; numa rotina parada, quando ela for religada. Aqui e so a projecao.'),
     'avisos', v_avisos);
 end;
 $fn$;

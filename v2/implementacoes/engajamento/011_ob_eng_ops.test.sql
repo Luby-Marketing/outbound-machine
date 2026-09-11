@@ -24,10 +24,11 @@
 -- =============================================================================
 do $suite$
 declare
-  c_total constant int := 93;
+  c_total constant int := 98;
   c_a text := '_eng7_a'; c_b text := '_eng7_b'; c_c text := '_eng7_c'; c_off text := '_eng7_off';
   v_ra uuid; v_rb uuid; v_rc uuid; v_rd uuid; v_re uuid; v_rf uuid; v_rg uuid; v_rh uuid;
-  v_rn uuid; v_rn2 uuid;
+  v_rn uuid; v_rn2 uuid; v_rx uuid;
+  lx1 uuid := gen_random_uuid(); lx2 uuid := gen_random_uuid();
   v_todas uuid[];
   la1 uuid := gen_random_uuid(); la2 uuid := gen_random_uuid(); la3 uuid := gen_random_uuid();
   lb1 uuid := gen_random_uuid();
@@ -637,8 +638,58 @@ begin
     format('criados=%s ativou=%s status=%s', v_j->>'criados', v_j2->>'ok', v_txt));
   perform public.ob_eng_stop(v_rn, false, 'pausar');
 
+  -- ===== BLOCO 10 — BUG-06: rotina PAUSADA com todos no teto (QA 2026-09-11) =====
+  -- O caminho que nao existia: subir o teto por lead numa rotina parada e religar.
+  -- Quem devolvia exhausted a active era so o tick, que so varre rotina ACTIVE, e a
+  -- ativacao contava so active - entao a recusa sem_alvo fechava o circulo.
+  insert into public.ob_leads (id, first_name, last_name, email, company, linkedin_url, created_at)
+  select x.id, x.fn, 'Eng7', x.id::text || '@eng7.invalid', 'ENG7 Corp',
+         'https://www.linkedin.com/in/eng7-' || x.id::text, now() - interval '10 hours'
+    from (values (lx1,'Olga'),(lx2,'Paulo')) x(id, fn);
+  insert into public.ob_eng_routines (name,status,market,duration_days,starts_at,max_per_lead,max_per_lead_per_day)
+  values ('_eng7_RX','paused','_eng7open',7,now()-interval '2 days',1,1) returning id into v_rx;
+  insert into public.ob_eng_accounts (routine_id,unipile_account_id) values (v_rx,c_a);
+  insert into public.ob_eng_targets (routine_id,lead_id,assigned_account_id,status,reactions_done)
+  values (v_rx,lx1,c_a,'exhausted',1),(v_rx,lx2,c_a,'exhausted',1);
+
+  v_j := public.ob_eng_activate(v_rx, true);
+  insert into _eng7_res values ('94 todos no teto: sem_alvo diz que e teto, nao falta de carga',
+    (v_j->>'ok')='false' and (v_j->>'motivo')='sem_alvo' and (v_j->>'alvos_no_teto')::int=2,
+    format('%s/%s/%s', v_j->>'ok', v_j->>'motivo', v_j->>'alvos_no_teto'));
+
+  v_j := public.ob_eng_edit_routine(v_rx, p_max_per_lead := 3, p_dry_run := false);
+  select count(*) into v_n from jsonb_array_elements_text(v_j->'avisos') a
+   where a = 'alvos_voltam_quando_religar';
+  insert into _eng7_res values ('95 subir o teto numa rotina parada avisa que voltam ao religar',
+    (v_j->'efeitos'->>'alvos_que_voltam_a_ativos')::int=2 and v_n=1,
+    format('voltam=%s aviso=%s', v_j->'efeitos'->>'alvos_que_voltam_a_ativos', v_n));
+
+  v_j := public.ob_eng_activate(v_rx, true);
+  select count(*) into v_n from public.ob_eng_targets where routine_id=v_rx and status='exhausted';
+  insert into _eng7_res values ('96 dry-run da ativacao conta quem volta, e nao escreve',
+    (v_j->>'ok')='true' and (v_j->'resumo'->>'alvos_ativos')::int=2 and v_n=2,
+    format('ok=%s alvos=%s exhausted=%s', v_j->>'ok', v_j->'resumo'->>'alvos_ativos', v_n));
+
+  v_j := public.ob_eng_activate(v_rx, false);
+  select count(*) into v_n from public.ob_eng_targets where routine_id=v_rx and status='active';
+  select status into v_txt from public.ob_eng_routines where id=v_rx;
+  insert into _eng7_res values ('97 religar devolve as pessoas a active (o BUG-06 fechado)',
+    (v_j->>'ok')='true' and v_txt='active' and v_n=2,
+    format('ok=%s status=%s active=%s', v_j->>'ok', v_txt, v_n));
+  perform public.ob_eng_stop(v_rx, false, 'pausar');
+
+  -- a regra tem UM dono (licao do #53): as tres funcoes chamam a mesma, e nenhuma
+  -- guarda uma copia do predicado de ressurreicao.
+  select count(*) filter (where p.prosrc like '%ob_eng_targets_cap_sweep%'),
+         count(*) filter (where p.prosrc ~ 'status\s*=\s*''exhausted''\s+and\s+t\.reactions_done')
+    into v_n, v_n2
+    from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+   where ns.nspname = 'public' and p.proname in ('ob_eng_tick','ob_eng_activate','ob_eng_edit_routine');
+  insert into _eng7_res values ('98 o teto por lead vive numa funcao so (tick, ativacao e edicao)',
+    v_n=3 and v_n2=0, format('chamam=%s copias=%s', v_n, v_n2));
+
   -- ============================ LIMPEZA ===================================
-  v_todas := array[v_ra,v_rb,v_rc,v_rd,v_re,v_rf,v_rg,v_rh,v_rn,v_rn2];
+  v_todas := array[v_ra,v_rb,v_rc,v_rd,v_re,v_rf,v_rg,v_rh,v_rn,v_rn2,v_rx];
   delete from public.ob_eng_events          where routine_id = any (v_todas);
   delete from public.ob_eng_actions         where routine_id = any (v_todas);
   delete from public.ob_eng_post_candidates where routine_id = any (v_todas);
