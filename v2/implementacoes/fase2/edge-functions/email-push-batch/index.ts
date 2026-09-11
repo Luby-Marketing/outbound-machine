@@ -1,6 +1,6 @@
-// email-push-batch (v2) — DRAINER: envia até 100 linhas copy-ready do email_outbox numa ÚNICA
+// email-push-batch (v4) — DRAINER: envia até 100 linhas copy-ready do email_outbox numa ÚNICA
 // requisição /emails/batch do Resend. Colapsa N envios de um tick em 1 request → fica sob os 10 req/s
-// do Resend (destrava o 2k/dia). ESPELHA a renderização do email-push v17 byte-a-byte.
+// do Resend (destrava o 2k/dia). ESPELHA a renderização do email-push byte-a-byte.
 //
 // Correlação preservada: o /emails/batch devolve os ids NA MESMA ORDEM do input → mapeamos por ÍNDICE
 //   de volta p/ cada linha (email_outbox.resend_email_id). É por esse id que o resend-webhook casa o
@@ -10,13 +10,28 @@
 //   lote (email válido, subject/body não vazios) e tira as ruins; (2) se o lote falhar mesmo assim,
 //   FALLBACK 1-a-1 pra isolar a culpada e ainda entregar as boas.
 //
-// Idempotência: request-level (chave = ids do lote) + o guard de status queued→sending deduplica no banco.
+// Idempotência: request-level (chave = ids do lote) + claim de status no banco (só envia o que ganhou).
 // Auth: x-ob-secret fail-closed (igual email-push).
 // dry:true  → monta o payload e RETORNA sem enviar NEM mutar (validação P1).
 // outbox_ids:[...] → alvo explícito (teste manual, sem filtro de campanha).
 // Sem outbox_ids (uso do cron ob_drain_email): RPC ob_batch_drain_candidates = linhas 'batching'
 //   de campanha com ob_campaigns.batch_send=true e copy pronta. O token de envio JÁ foi reservado
 //   pelo ob_tick (pacing/cap por sender inalterados) — aqui só se colapsa o HTTP.
+//
+// ── v3 (M1): TELEMETRIA DE FALHA ────────────────────────────────────────────────────────────────
+// Todo caminho de falha grava `error_message` no formato `<classe>: <mensagem higienizada>`.
+// Classes: rate_limit · invalid_recipient · auth · timeout · provider · copy. Higiene obrigatória
+// (e-mail removido antes do truncamento, credenciais redigidas, trunca em 500). `attempts` só é
+// incrementado no requeue para 'batching' (é variável de controle do ob_tick, não telemetria).
+//
+// ── v4 (paridade com email-push v24 + v16/v17) ─────────────────────────────────────────────────
+//   (1) FORMATAÇÃO: a heurística "já é HTML" passa a exigir tag de BLOCO (HAS_BLOCK). ANTES, um único
+//       <a> inline classificava o corpo todo como HTML e as quebras \n\n cruas colapsavam num bloco
+//       (mesmo bug do email-push, corrigido lá na v24). Corpo texto/misto SEM bloco vira <p>/<br>
+//       PRESERVANDO as tags inline (<a> NÃO é escapado). HTML de bloco (todos os templates) passa
+//       byte a byte igual — inerte para o tráfego atual da batch.
+//   (2) THREADING (v16/v17): In-Reply-To/References OPT-IN por step (content.thread=true), ancorado
+//       no PRIMEIRO envio 'sent' do enrollment. Sem a flag, nada é acrescentado (default histórico).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@4";
 import { Liquid } from "https://esm.sh/liquidjs@10";
@@ -30,16 +45,84 @@ function j(o: unknown, s = 200): Response {
   return new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
 }
 
-const HTML_HINT = /<(?:p|br|div|a|ul|ol|li|table|h[1-6])(?:\s[^>]*)?\/?>/i;
+// v4: só tags de BLOCO marcam "já é HTML" (o autor/modelo controla o layout) -> pass-through.
+// (antes: HTML_HINT também casava <a>/<br>, o que fazia um único link colapsar as quebras cruas.)
+const HAS_BLOCK = /<(?:p|div|ul|ol|li|table|thead|tbody|tr|td|h[1-6]|blockquote|section|article|header|footer|hr)(?:\s[^>]*)?>/i;
+
+// ── v3 (M1): higiene e classificação da mensagem de erro ────────────────────────────────────────
+const EMAIL_ANY = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const CRED_VALOR = /(bearer\s+\S+|(?:api[_\-\s]?keys?|tokens?|secrets?)\s*[:=]\s*\S+)/gi;
+const CRED_PALAVRA: Array<[RegExp, string]> = [
+  [/\w*authoriz\w*/gi, "autenticacao"],
+  [/api[_\-\s]?keys?/gi, "chave-de-api"],
+  [/\bsecrets?\b/gi, "segredo"],
+];
+
+function errText(err: unknown): string {
+  if (typeof err === "string") return err;
+  if (err instanceof Error) return err.message;
+  const e = (err ?? {}) as Record<string, unknown>;
+  return String(e.message ?? e.name ?? JSON.stringify(e ?? {}));
+}
+
+// ORDEM IMPORTA: e-mail primeiro (senão o truncamento pode deixar o endereço inteiro), depois o
+// VALOR da credencial, depois a palavra solta, e o truncamento por último (no telemetry()).
+function scrub(raw: unknown): string {
+  let s = errText(raw)
+    .replace(EMAIL_ANY, "<endereco-removido>")
+    .replace(CRED_VALOR, "<credencial-removida>");
+  for (const [re, sub] of CRED_PALAVRA) s = s.replace(re, sub);
+  return s.replace(/\s+/g, " ").trim();
+}
+
+type Classe = "rate_limit" | "invalid_recipient" | "auth" | "timeout" | "provider" | "copy";
+
+function classify(err: unknown): Classe {
+  const e = (err ?? {}) as Record<string, unknown>;
+  const code = Number(e.statusCode ?? e.status ?? 0);
+  const txt = `${e.name ?? ""} ${errText(err)}`.toLowerCase();
+
+  if (txt.includes("ai copy ausente") || txt.includes("subject/body vazio") ||
+      txt.includes("missing template") || txt.includes("missing sender/lead/enrollment")) return "copy";
+
+  if (code === 429 || txt.includes("rate_limit") || txt.includes("rate limit") ||
+      txt.includes("too many")) return "rate_limit";
+
+  if (txt.includes("timeout") || txt.includes("timed out") || txt.includes("econnreset") ||
+      txt.includes("socket")) return "timeout";
+
+  if (code === 401 || code === 403 || txt.includes("unauthorized") || txt.includes("forbidden") ||
+      txt.includes("restricted") || txt.includes("api key") || txt.includes("api_key")) return "auth";
+
+  if (code === 422 || txt.includes("email invalido") || txt.includes("invalid_parameter") ||
+      txt.includes("invalid recipient") || txt.includes("invalid `to`") ||
+      txt.includes("validation_error")) return "invalid_recipient";
+
+  return "provider";
+}
+
+// `<classe>: <contexto> <mensagem higienizada>`, no máximo 500 chars (mesmo teto do email-push).
+function telemetry(err: unknown, contexto?: string): string {
+  const corpo = `${contexto ? contexto + " " : ""}${scrub(err)}`.trim();
+  return `${classify(err)}: ${corpo}`.slice(0, 500);
+}
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
+// v4: escapa SÓ o texto fora de tags; preserva tags inline já presentes (<a>, <strong>, <em>…).
+function escapeTextKeepTags(s: string): string {
+  return s.split(/(<[^>]+>)/).map((tok, i) => (i % 2 === 1 ? tok : escapeHtml(tok))).join("");
+}
+// v4: texto (ou texto+inline, SEM bloco) -> parágrafos <p> com <br>, preservando tags inline.
+// CRLF e <br> viram \n para um caminho único; texto puro (sem tags) sai igual ao textToHtml anterior.
 function textToHtml(s: string): string {
-  return s.replace(/\r\n/g, "\n").split(/\n{2,}/)
+  let t = s.replace(/\r\n/g, "\n").replace(/<\s*br\s*\/?>/gi, "\n");
+  t = escapeTextKeepTags(t);
+  return t.split(/\n{2,}/)
     .map((p) => p.trim()).filter(Boolean)
-    .map((p) => `<p style="margin:0 0 16px">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+    .map((p) => `<p style="margin:0 0 16px">${p.replace(/\n/g, "<br>")}</p>`)
     .join("\n");
 }
 function htmlToText(s: string): string {
@@ -83,11 +166,31 @@ async function unsubToken(enrollmentId: string): Promise<string | null> {
     .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 22);
   return `${b64url(enrollmentId)}.${sig}`;
 }
+
+// v4 (v16/v17) — Message-ID do PRIMEIRO envio 'sent' deste enrollment, ou null. Escopo por
+// ob_enrollment_id, NUNCA por lead/e-mail (cruzar thread entre campanhas exporia duas cadências).
+// Nunca lança: em qualquer erro devolve null e o envio segue sem os headers.
+async function rootMessageId(enrollmentId: string): Promise<string | null> {
+  try {
+    const { data } = await sb.from("email_outbox")
+      .select("message_id_header")
+      .eq("ob_enrollment_id", enrollmentId)
+      .eq("status", "sent")
+      .not("message_id_header", "is", null)
+      .order("sent_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    return data?.message_id_header ?? null;
+  } catch (_e) {
+    return null;
+  }
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const nowIso = () => new Date().toISOString();
 
-// Monta a mensagem de UMA linha — ESPELHO do email-push v17.
-async function buildMessage(outbox: any, lead: any, sender: any, campaignId: string, template: any | null) {
+// Monta a mensagem de UMA linha — ESPELHO do email-push (v24 formatação + v16/v17 threading).
+async function buildMessage(outbox: any, lead: any, sender: any, campaignId: string, template: any | null, stepContent: any | null) {
   const isAi = !!outbox.prompt_version;
   let subject: string, rawBody: string;
   if (isAi) {
@@ -109,9 +212,11 @@ async function buildMessage(outbox: any, lead: any, sender: any, campaignId: str
     subject = subject.trim();
     rawBody = rawBody.trim();
   }
-  const alreadyHtml = HTML_HINT.test(rawBody);
-  const bodyHtml = alreadyHtml ? rawBody : textToHtml(rawBody);
-  const bodyText = alreadyHtml ? htmlToText(rawBody) : rawBody.replace(/\r\n/g, "\n").trim();
+  // v4: classifica por tag de BLOCO. Bloco -> pass-through (idêntico ao anterior).
+  //     Sem bloco (texto/misto) -> normaliza em <p>/<br> preservando <a>.
+  const isBlockHtml = HAS_BLOCK.test(rawBody);
+  const bodyHtml = isBlockHtml ? rawBody : textToHtml(rawBody);
+  const bodyText = isBlockHtml ? htmlToText(rawBody) : htmlToText(textToHtml(rawBody));
   const sig = isAi ? signatureOf(sender) : { html: "", text: "" };
   const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#111">${bodyHtml}${sig.html}</div>`;
   const text = `${bodyText}${sig.text}`;
@@ -123,6 +228,17 @@ async function buildMessage(outbox: any, lead: any, sender: any, campaignId: str
     headers["List-Unsubscribe"] = `<${UNSUB_URL}?t=${tok}>`;
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
   }
+
+  // v4 (v16/v17): threading OPT-IN por step. Sem `content.thread === true`, nada é adicionado e o
+  // envio sai idêntico ao histórico. Falha da busca do root nunca bloqueia (rootMessageId trata).
+  const wantsThread = (stepContent as Record<string, unknown> | null)?.thread === true;
+  const rootId = wantsThread ? await rootMessageId(String(outbox.ob_enrollment_id)) : null;
+  const threaded = !!rootId && rootId !== outbox.message_id_header;
+  if (threaded) {
+    headers["In-Reply-To"] = rootId!;
+    headers["References"] = rootId!;
+  }
+
   const tags = [
     { name: "enrollment_id", value: String(outbox.ob_enrollment_id) },
     { name: "step_id", value: String(outbox.ob_step_id) },
@@ -131,7 +247,7 @@ async function buildMessage(outbox: any, lead: any, sender: any, campaignId: str
   const msg: Record<string, unknown> = {
     from: `${sender.display_name} <${sender.from_email}>`,
     to: [lead.email], subject, html, text, headers, tags,
-    _meta: { isAi, alreadyHtml, signed: !!sig.html, unsub: !!tok },
+    _meta: { isAi, isBlockHtml, signed: !!sig.html, unsub: !!tok, wantsThread, threaded },
   };
   if (sender.reply_to_email) msg.replyTo = sender.reply_to_email;
   return msg;
@@ -148,7 +264,8 @@ async function markSent(outbox: any, lead: any, campaignId: string, resendId: st
     channel: "email", event_type: "email_sent", external_id: resendId,
     payload: { subject: msg.subject, from_email: (msg.from as string), message_id: outbox.message_id_header,
       resend_id: resendId, ai: msg._meta.isAi, prompt_version: outbox.prompt_version ?? null,
-      body_was_html: msg._meta.alreadyHtml, signed: msg._meta.signed, tries, unsub_header: msg._meta.unsub, via: "batch" },
+      body_was_html: msg._meta.isBlockHtml, signed: msg._meta.signed, tries, unsub_header: msg._meta.unsub,
+      wants_thread: msg._meta.wantsThread, threaded: msg._meta.threaded, via: "batch" },
   });
 }
 
@@ -163,6 +280,9 @@ Deno.serve(async (req: Request) => {
   const limit = Math.max(1, Math.min(100, Number(body.limit ?? 100)));
   const outboxIds: string[] | null = Array.isArray(body.outbox_ids) && body.outbox_ids.length ? body.outbox_ids : null;
 
+  // v3: ids realmente claimados, para a telemetria do catch de topo alcançá-los.
+  let claimedForTelemetry: string[] = [];
+
   try {
     // ── seleção ──
     let rows: any[] = [];
@@ -170,8 +290,6 @@ Deno.serve(async (req: Request) => {
       const { data } = await sb.from("email_outbox").select("*").in("id", outboxIds);
       rows = data ?? [];
     } else {
-      // elegível = 'batching' + campanha flagada + copy-ready. O filtro roda ANTES do limite (no SQL),
-      // então 100 candidatos = 100 enviáveis (o v1 pegava 100 quaisquer e só depois filtrava).
       const { data: cand, error: cErr } = await sb.rpc("ob_batch_drain_candidates", { p_limit: limit });
       if (cErr) throw new Error(`ob_batch_drain_candidates: ${cErr.message}`);
       const candIds = (cand ?? []).map((r: any) => r.id);
@@ -184,16 +302,18 @@ Deno.serve(async (req: Request) => {
 
     // ── bulk fetch (evita N+1) ──
     const uniq = (a: any[]) => [...new Set(a.filter(Boolean))];
-    const [{ data: senders }, { data: leads }, { data: enrs }, { data: tmpls }] = await Promise.all([
+    const [{ data: senders }, { data: leads }, { data: enrs }, { data: tmpls }, { data: steps }] = await Promise.all([
       sb.from("email_senders").select("*").in("id", uniq(rows.map((r) => r.sender_id))),
       sb.from("ob_leads").select("*").in("id", uniq(rows.map((r) => r.lead_id))),
       sb.from("ob_enrollments").select("id,campaign_id,lead_id").in("id", uniq(rows.map((r) => r.ob_enrollment_id))),
       sb.from("ob_email_templates").select("*").in("id", uniq(rows.filter((r) => !r.prompt_version).map((r) => r.template_id))),
+      sb.from("ob_steps").select("id,content").in("id", uniq(rows.map((r) => r.ob_step_id))),
     ]);
     const sMap = new Map((senders ?? []).map((x: any) => [x.id, x]));
     const lMap = new Map((leads ?? []).map((x: any) => [x.id, x]));
     const eMap = new Map((enrs ?? []).map((x: any) => [x.id, x]));
     const tMap = new Map((tmpls ?? []).map((x: any) => [x.id, x]));
+    const stepMap = new Map((steps ?? []).map((x: any) => [x.id, x.content]));
 
     // ── render + pré-validação (ORDEM preservada p/ mapear a resposta por índice) ──
     const built = await Promise.all(rows.map(async (row) => {
@@ -203,7 +323,7 @@ Deno.serve(async (req: Request) => {
         const enr = eMap.get(row.ob_enrollment_id);
         if (!sender || !lead || !enr) return { row, error: "missing sender/lead/enrollment" };
         const tmpl = row.prompt_version ? null : tMap.get(row.template_id);
-        const msg = await buildMessage(row, lead, sender, enr.campaign_id, tmpl);
+        const msg = await buildMessage(row, lead, sender, enr.campaign_id, tmpl, stepMap.get(row.ob_step_id) ?? null);
         if (!EMAIL_RE.test(String(lead.email ?? ""))) return { row, error: "email invalido" };
         if (!msg.subject || !msg.html) return { row, error: "subject/body vazio" };
         return { row, lead, campaignId: enr.campaign_id, msg };
@@ -217,25 +337,33 @@ Deno.serve(async (req: Request) => {
     // ── DRY: retorna o payload montado, SEM enviar nem mutar ──
     if (dry) {
       return j({
-        ok: true, dry: true, selected: rows.length, valid: valid.length, invalid_count: invalid.length, invalid,
+        ok: true, dry: true, selected: rows.length, valid: valid.length, invalid_count: invalid.length,
+        invalid: invalid.map((iv) => ({ ...iv, error_message: telemetry(iv.reason, "pre_validacao") })),
         messages: valid.map((v) => ({
           outbox_id: v.row.id, status_atual: v.row.status, ai: v.msg._meta.isAi,
           from: v.msg.from, to: v.msg.to, subject: v.msg.subject,
           html_len: String(v.msg.html).length, text_len: String(v.msg.text).length,
           message_id: (v.msg.headers as any)["Message-ID"] ?? null,
           has_unsub: !!(v.msg.headers as any)["List-Unsubscribe"],
+          threaded: !!(v.msg.headers as any)["In-Reply-To"],
           reply_to: v.msg.replyTo ?? null,
           tags: (v.msg.tags as any[]).map((t) => `${t.name}=${String(t.value).slice(0, 8)}…`),
         })),
       });
     }
 
+    // ── v3 (M1): grava o motivo da reprovação na pré-validação sem mexer em status nem attempts.
+    for (const inv of invalid) {
+      await sb.from("email_outbox")
+        .update({ error_message: telemetry(inv.reason, "pre_validacao"), updated_at: nowIso() })
+        .eq("id", inv.id).is("resend_email_id", null);
+    }
+
     if (!valid.length) return j({ ok: true, note: "nenhuma msg valida", invalid });
 
-    // ── claim atômico: 'batching'/'queued' → 'sending', e só se envia o que o claim GANHOU.
-    //    O .select() devolve as linhas realmente transicionadas ⇒ dois drains concorrentes (ou um
-    //    drain competindo com o push per-send) não duplicam envio: quem perdeu a corrida sai da lista.
+    // ── claim atômico: 'batching'/'queued' → 'sending', e só se envia o que o claim GANHOU. ──
     const origStatus = new Map<string, string>(valid.map((v: any) => [v.row.id as string, v.row.status as string]));
+    const origAttempts = new Map<string, number>(valid.map((v: any) => [v.row.id as string, Number(v.row.attempts ?? 0)]));
     const { data: claimedRows, error: claimErr } = await sb.from("email_outbox")
       .update({ status: "sending", updated_at: nowIso() })
       .in("id", valid.map((v: any) => v.row.id))
@@ -247,19 +375,29 @@ Deno.serve(async (req: Request) => {
     valid = valid.filter((v: any) => claimedIds.has(v.row.id));
     if (!valid.length) return j({ ok: true, note: "nada claimado (linha ja saiu ou outro drain levou)", lost });
     const validIds = valid.map((v: any) => v.row.id);
+    claimedForTelemetry = validIds;
 
-    // devolve ao status de ORIGEM ('batching' p/ campanha em lote, 'queued' p/ alvo manual) — voltar
-    // tudo p/ 'queued' faria o ob_tick reservar OUTRO token e contar o envio 2x no cap diário.
-    const requeue = async (ids: string[], msg: string) => {
+    // devolve ao status de ORIGEM. `attempts` incrementa SÓ no grupo 'batching' (ver cabeçalho).
+    const requeue = async (ids: string[], err: unknown, contexto?: string) => {
+      const msg = telemetry(err, contexto);
       const byStatus = new Map<string, string[]>();
       for (const id of ids) {
         const s = origStatus.get(id) ?? "queued";
         byStatus.set(s, [...(byStatus.get(s) ?? []), id]);
       }
       for (const [s, group] of byStatus) {
-        await sb.from("email_outbox")
-          .update({ status: s, error_message: msg.slice(0, 500), updated_at: nowIso() })
-          .in("id", group).eq("status", "sending");
+        if (s === "batching") {
+          for (const id of group) {
+            await sb.from("email_outbox")
+              .update({ status: s, error_message: msg,
+                        attempts: (origAttempts.get(id) ?? 0) + 1, updated_at: nowIso() })
+              .eq("id", id).eq("status", "sending");
+          }
+        } else {
+          await sb.from("email_outbox")
+            .update({ status: s, error_message: msg, updated_at: nowIso() })
+            .in("id", group).eq("status", "sending");
+        }
       }
     };
 
@@ -280,12 +418,13 @@ Deno.serve(async (req: Request) => {
 
     if (error) {
       if (isRetryable(error)) {
-        const m = (error?.message ?? String(error)).toString();
-        await requeue(validIds, `batch_transitorio: ${m}`);
-        return j({ ok: false, retryable: true, note: "requeued_sem_gastar_tentativa", count: validIds.length }, 429);
+        await requeue(validIds, error, "lote transitorio:");
+        return j({ ok: false, retryable: true, note: "requeued_sem_gastar_tentativa",
+                   count: validIds.length, classe: classify(error) }, 429);
       }
       // ── FALLBACK 1-a-1: batch atômico falhou por validação → isola a culpada, entrega as boas ──
       let sent = 0, failed = 0, requeued = 0;
+      const porClasse: Record<string, number> = {};
       for (const v of valid) {
         const { _meta, ...clean } = v.msg;
         let ok = false, lastErr: any = null;
@@ -296,11 +435,19 @@ Deno.serve(async (req: Request) => {
           await sleep(400 * a);
         }
         if (!ok) {
-          if (isRetryable(lastErr)) { await requeue([v.row.id], "fallback_transitorio"); requeued++; }
-          else { await sb.from("email_outbox").update({ status: "failed", error_message: `fallback: ${(lastErr?.message ?? lastErr)}`.slice(0, 500), updated_at: nowIso() }).eq("id", v.row.id).eq("status", "sending"); failed++; }
+          const c = classify(lastErr);
+          porClasse[c] = (porClasse[c] ?? 0) + 1;
+          if (isRetryable(lastErr)) { await requeue([v.row.id], lastErr, "fallback transitorio:"); requeued++; }
+          else {
+            await sb.from("email_outbox")
+              .update({ status: "failed", error_message: telemetry(lastErr, "fallback:"), updated_at: nowIso() })
+              .eq("id", v.row.id).eq("status", "sending");
+            failed++;
+          }
         }
       }
-      return j({ ok: true, mode: "fallback_per_message", sent, failed, requeued, lost, invalid_count: invalid.length });
+      return j({ ok: true, mode: "fallback_per_message", sent, failed, requeued, lost,
+                 invalid_count: invalid.length, por_classe: porClasse });
     }
 
     // ── sucesso: data.data = array de {id} NA MESMA ORDEM → mapeia por índice ──
@@ -308,7 +455,7 @@ Deno.serve(async (req: Request) => {
     let sent = 0, orphan = 0;
     for (let i = 0; i < valid.length; i++) {
       const v = valid[i], rid = ids[i]?.id;
-      if (!rid) { await requeue([v.row.id], `batch sem id no indice ${i}`); orphan++; continue; }
+      if (!rid) { await requeue([v.row.id], `lote devolveu resposta sem id no indice ${i}`, "orfa:"); orphan++; continue; }
       await markSent(v.row, v.lead, v.campaignId, rid, v.msg, 1);
       sent++;
     }
@@ -316,6 +463,11 @@ Deno.serve(async (req: Request) => {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("email-push-batch error:", msg);
-    return j({ ok: false, error: msg }, 500);
+    if (claimedForTelemetry.length) {
+      await sb.from("email_outbox")
+        .update({ error_message: telemetry(err, "dreno:"), updated_at: nowIso() })
+        .in("id", claimedForTelemetry).eq("status", "sending").is("resend_email_id", null);
+    }
+    return j({ ok: false, error: msg, classe: classify(err) }, 500);
   }
 });
