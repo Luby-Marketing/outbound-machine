@@ -30,6 +30,12 @@
 //     triagem paga que nunca seria usada);
 //   - v5: cache de triagem falha FECHADA quando o veredito nao tem modelo ou data.
 //
+// v6 (11/09) — trava de ANO VIGENTE, decidida depois do 1o dia da piloto:
+//   - post publicado antes de 1o de janeiro do ano corrente (no fuso da conta), ou
+//     sem data, nao e elegivel, nem como backfill. O corte vem da RPC
+//     ob_eng_post_min_posted_at, o mesmo dono que o tick usa no lote de reacao;
+//   - sem o corte a varredura nao roda (falha fechada, antes de chamar a Unipile).
+//
 // >>> A REGRA QUE MANDA EM TODO ESTE ARQUIVO
 // O RF-11 saiu do escopo do v1 em 2026-09-09: esta instancia da Unipile NAO TEM
 // rota de remocao de reacao (11 formas testadas na 3.6b, todas 404 de rota
@@ -232,6 +238,11 @@ export type PickOpts = {
   since: string | null;      // entrada do lead na rotina: daqui pra frente e "post novo"
   backfillRecent: number;    // Q3: quantos posts ANTERIORES a isso valem
   providerId: string | null;
+  // v6: trava de ANO VIGENTE. Post publicado antes deste instante, ou sem data, nao e
+  // elegivel, nem como backfill. Vem do banco (ob_eng_post_min_posted_at). Ausente =
+  // sem trava, o que so os testes das outras regras usam: o handler NUNCA chama sem
+  // ela e falha fechado se o banco nao responder.
+  minPostedAt?: string | null;
 };
 
 // Escolhe o que vale a pena olhar. Descarta ANTES de gastar LLM e antes de gravar
@@ -243,8 +254,11 @@ export type PickOpts = {
 // nunca serem avaliados — e como screened_out nao mexe em reactions_done, o lead
 // ficava travado nesse estado para sempre.
 export function pickPosts(posts: ScanPost[], opts: PickOpts) {
-  const skipped = { no_social_id: 0, repost: 0, cannot_react: 0, other_author: 0 };
+  const skipped = { no_social_id: 0, repost: 0, cannot_react: 0, other_author: 0, before_year: 0 };
   const usable: ScanPost[] = [];
+  const minMs = opts.minPostedAt != null ? Date.parse(opts.minPostedAt) : null;
+  // Falha fechada: um corte ilegivel nao pode virar "sem trava".
+  if (minMs !== null && !Number.isFinite(minMs)) throw new Error(`minPostedAt ilegivel: ${opts.minPostedAt}`);
 
   for (const p of posts) {
     // Sem social_id nao da para interagir com seguranca (contrato #13).
@@ -262,6 +276,12 @@ export function pickPosts(posts: ScanPost[], opts: PickOpts) {
     // em pagina de empresa). Sem isso, um id ausente derrubaria o lead inteiro.
     if (opts.providerId && p.author_id && p.author_id !== opts.providerId) {
       skipped.other_author++; continue;
+    }
+    // v6: trava de ANO VIGENTE, depois dos descartes que ja existiam (os contadores
+    // antigos seguem contando o mesmo). Sem data nao da para provar o ano: fica fora.
+    if (minMs !== null) {
+      const t = p.posted_at ? Date.parse(p.posted_at) : NaN;
+      if (!Number.isFinite(t) || t < minMs) { skipped.before_year++; continue; }
     }
     usable.push(p);
   }
@@ -345,15 +365,16 @@ export async function handler(req: Request): Promise<Response> {
     return r.data;
   };
 
-  // >>> TODA saida com alvo conhecido passa por aqui e libera o locked_at —
-  // inclusive erro e catch-all. Quem trava o alvo e o ob_eng_tick (6.0) antes de
-  // chamar; um caminho que esquecesse de destravar tiraria aquele lead da rotina
-  // em silencio, para sempre.
+  // >>> TODA saida COM ALVO CONHECIDO passa por aqui e libera o locked_at —
+  // inclusive erro, 409, 502 e o catch-all. Quem trava o alvo e o ob_eng_tick
+  // (6.0) antes de chamar; um caminho que esquecesse de destravar tiraria aquele
+  // lead da rotina em silencio, para sempre.
   //
-  // Mesmo assim a 6.0 TEM de manter um reclaim por tempo
-  // (`locked_at < now() - interval '15 minutes'`), como o li_tick e o
-  // claim_outbound_batch_v1 ja fazem: se esta edge morrer no meio (timeout de
-  // execucao, deploy, OOM), NENHUMA linha daqui roda — so o reclaim solta o lead.
+  // As guardas que rodam ANTES de ler o corpo (405, 403, 401, 500, 400) nao tem
+  // target_id — nao podem destravar. Por isso a 6.0 TEM de manter um reclaim por
+  // tempo (`locked_at < now() - interval '15 minutes'`), como o li_tick e o
+  // claim_outbound_batch_v1 ja fazem. Ele cobre tambem a edge morrer no meio
+  // (timeout, deploy, OOM), quando NENHUMA linha daqui roda.
   // Nao troque o reclaim por confianca nesta funcao.
   const unlock = async (patch: Record<string, unknown> = {}) => {
     if (dryRun) return;
@@ -397,7 +418,8 @@ export async function handler(req: Request): Promise<Response> {
     // RF-12: a conta pode ter saido da rotina entre a carga e agora. Ler posts por
     // uma conta que o usuario tirou queima quota de um perfil que ele removeu de
     // proposito. (Se a conta esta ativa em li_senders e assunto da HORA DE REAGIR
-    // — quem checa e o unipile-push, o ultimo ponto de corte antes do LinkedIn.)
+    // — quem checa e o unipile-push, o ultimo ponto de corte antes do LinkedIn.
+    // Contrato #32: nao duplique essa checagem aqui.)
     const acct: any = must(await sb.from("ob_eng_accounts")
       .select("is_active").eq("routine_id", routine_id)
       .eq("unipile_account_id", accountId).maybeSingle(), "ob_eng_accounts");
@@ -412,6 +434,18 @@ export async function handler(req: Request): Promise<Response> {
     if (remaining <= 0) {
       await unlock({ next_poll_at: nextPollAt("ok") });
       return j({ ok: true, noop: "lead_budget_exhausted", reactions_done: tgt.reactions_done });
+    }
+
+    // v6: trava de ANO VIGENTE. O corte vem do banco, no fuso da CONTA: um dono so
+    // (ob_eng_post_min_posted_at), o mesmo que o tick aplica no lote de reacao. Pedido
+    // ANTES de qualquer chamada a Unipile, e sem ele a varredura nao roda: must() estoura
+    // e o catch-all destrava com retry. Corte ausente virando "sem trava" seria curtir
+    // post de 2024 por causa de um soluco do PostgREST.
+    const minPostedAt = must(
+      await sb.rpc("ob_eng_post_min_posted_at", { p_account_id: accountId }),
+      "ob_eng_post_min_posted_at") as string | null;
+    if (!minPostedAt || !Number.isFinite(Date.parse(minPostedAt))) {
+      throw new Error(`ob_eng_post_min_posted_at: corte de ano ilegivel (${minPostedAt})`);
     }
 
     // ── 2. provider_id (cache em ob_eng_targets) ─────────────────────────────
@@ -515,6 +549,7 @@ export async function handler(req: Request): Promise<Response> {
       since,
       backfillRecent: rot.backfill_recent ?? 1,
       providerId,
+      minPostedAt,
     });
 
     if (posts.length === 0) {
@@ -528,10 +563,12 @@ export async function handler(req: Request): Promise<Response> {
     // ela ele fica identico, no RF-14, a um lead saudavel que ainda nao teve post
     // triado — e os contadores de descarte morrem no corpo HTTP, que o pg_net
     // descarta. O CHECK de error_reason aceita o prefixo `err:`.
+    // v6: vale tambem para quem so tem post de ANO ANTERIOR (skipped.before_year). Mesma
+    // sentinela de proposito: para quem opera e o mesmo fato, nada curtivel agora.
     if (picked.usable === 0) {
       await unlock({ error_reason: "err:sem post elegivel", next_poll_at: nextPollAt("ok") });
       return j({ ok: true, noop: "no_eligible_posts", posts_seen: posts.length,
-                 skipped: picked.skipped, pages });
+                 skipped: picked.skipped, pages, min_posted_at: minPostedAt });
     }
 
     // ── 4. O que ja passou por aqui ──────────────────────────────────────────
@@ -700,7 +737,7 @@ export async function handler(req: Request): Promise<Response> {
 
     return j({
       ok: true, dry_run: dryRun, provider_id: providerId,
-      posts_seen: posts.length, pages, usable: picked.usable,
+      posts_seen: posts.length, pages, usable: picked.usable, min_posted_at: minPostedAt,
       skipped: picked.skipped, remaining, ...out,
     });
   } catch (e) {

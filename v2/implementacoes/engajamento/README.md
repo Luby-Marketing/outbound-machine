@@ -1946,3 +1946,76 @@ O Security Advisor não aponta nenhuma função `ob_eng*`/`ob_engine_alert*`.
 - **O embed de ativação chegou ao Discord** às 06:33:28.
 - **A pausa não estendeu o prazo:** o `ends_at` continua em 14/09 04:35 UTC.
 - **Nada saiu entre a ativação e a janela de sexta (13:00 UTC):** a piloto seguia com 0 reações.
+
+## Trava de ano vigente (2026-09-11, depois do 1º dia da piloto)
+
+**122. "Publicação antiga" é publicação do ano corrente, e o corte tem um dono só.**
+
+No primeiro dia útil a piloto curtiu dois posts antigos: o da Anila, de março, e o da Ali, de junho. O único post da
+Esther era de 2024 e só não foi curtido porque o filtro de IA o reprovou. A Karime decidiu que "post antigo" é o do
+**ano vigente**. A regra passou a ser:
+- **O que vale:** só é elegível o post publicado a partir de 1º de janeiro do ano corrente, no fuso da **conta** que
+  reage. É a mesma escolha do #54 para a janela e o teto do dia.
+- **Sem data não passa**, porque não dá para provar o ano.
+- **"Publicações antigas" (`backfill_recent`) continua existindo**, mas só dentro do ano. O backfill não desce para
+  o ano anterior: quem só publicou em anos passados fica com `err:sem post elegivel` até postar algo novo.
+
+Um dono, dois consumidores (a lição do #53):
+- **`ob_eng_post_min_posted_at(conta)`** devolve o corte. `security definer`, `search_path` fixo, EXECUTE só para o
+  `service_role`, com fallback `America/New_York` igual ao do tick.
+- **A edge `ob-eng-scan-posts` v6** pede o corte **antes** de qualquer chamada à Unipile. Post de ano anterior não vira
+  candidato e não gasta triagem, e a resposta passa a trazer `skipped.before_year` e `min_posted_at`. **Falha
+  fechada:** sem o corte, ou com um corte ilegível, a varredura não roda (500, destrava com retry). Um soluço do
+  PostgREST não pode virar "sem trava".
+- **O lote de reação do `ob_eng_tick`** aplica o mesmo corte. É isso que cobre a virada do ano (candidato de
+  dezembro que ainda não saiu em 31/12) e o candidato gravado antes de a trava existir.
+
+A migration `ob_eng_ano_vigente_v1` foi recortada do `009_ob_eng_tick.sql` por script. A piloto foi pausada às
+17:10 UTC para aplicar a trava e rodar as suítes que recusam rotina `active`.
+
+Três achados deste passo:
+- **A edge publicada não era o arquivo.** Um diff mecânico (a v5 lida do `get_edge_function` contra o `git HEAD`)
+  mostrou dois blocos de **comentário** que só existiam em produção: o do `unlock` (409/502 e as guardas antes do
+  corpo) e a menção ao contrato #32. Publicar o arquivo como estava teria apagado esses comentários. Eles foram
+  levados para o arquivo antes da v6, e depois do deploy a v6 publicada foi conferida igual ao arquivo, byte a byte.
+  É a família do #110, agora do lado da edge.
+- **Prova de reversão.** Com o corte sabotado para "sem corte" só dentro da transação, depois de os candidatos
+  estarem montados, a 80 e a 82 do bloco 18 da 009 reprovaram: o post de ano anterior entrou no lote e saíram 2
+  reações. A sabotagem voltou atrás no `raise`, e o md5 da função em produção foi reconferido depois. A prova usou
+  o bloco 18 com setup mínimo, não o arquivo inteiro. Na edge, três mutantes (filtro removido, handler sem passar
+  o corte, corte nulo aceito) reprovaram a suíte unitária.
+- **A 015 ficou bloqueada por dado, não por código.** Às 16:45 UTC o time desativou as duas contas BR (Juliana Maruo
+  e Daniel Schnaider). A suíte recusa no SETUP, como foi desenhada para fazer. Para voltar a rodar, troque a
+  constante por uma conta BR ativa; o critério continua o mesmo.
+
+Limite conhecido: fixtures com `now() - N horas` (009, 010, 014) passam a reprovar nas primeiras horas de 1º de
+janeiro, porque o post "de ontem" vira do ano anterior. Falha alta, não verde falso. A suíte unitária da edge usa um
+corte fixo de propósito e não sofre disso.
+
+### Placar em 2026-09-11, trava de ano vigente (piloto pausada às 17:10 UTC)
+
+| Suíte | Placar | Observação |
+|---|---|---|
+| `009_ob_eng_tick.test.sql` | **83/83** | +6 (bloco 18: 78–83) |
+| `010_ob_eng_reserve_react.test.sql` | **12/12** | |
+| `011_ob_eng_ops.test.sql` | **98/98** | |
+| `012_ob_eng_alerts.test.sql` | **60/60** | |
+| `013_skill_engajamento.test.sql` | **31/31** | |
+| `014_e2e_engajamento.test.sql` | **45/45** | |
+| `015_roteiro_dados_reais.test.sql` | **bloqueada** | sem conta BR ativa desde 16:45 UTC |
+| `016_ob_eng_funcoes_blindagem.test.sql` | **10/10** | já cobre a `ob_eng_post_min_posted_at` |
+| `ob-eng-scan-posts.unit.test.mjs` | **67/67** | +7 (v6) |
+| `013_skill_engajamento.unit.test.mjs` | **56/56** | +1 (39i) |
+| arquivo = banco (#111) | **20/20** | + `ob_eng_post_min_posted_at` |
+| edge publicada = arquivo | **v6, 890 linhas** | diff mecânico pelo transcript |
+
+As suítes 001–008 não foram reexecutadas: nenhuma chama o tick nem a função nova. O Security Advisor não aponta
+nenhuma função do subsistema. O texto enviado ao banco foi conferido contra os arquivos pelo transcript.
+
+**A piloto foi religada às 17:53 UTC**, a pedido da Karime. Antes, uma simulação nova (17:53) confirmou o mesmo resumo:
+- 3 pessoas (Esther, Adam, Kristen);
+- perfil do Rodrigo com teto 5 e 2 reações já reservadas no dia;
+- alcance 3, sem avisos e sem alerta `eng_*`;
+- fim em 14/09 04:35 UTC.
+
+Na prática nada sai antes do fim: a janela da conta é seg–sex, e a piloto encerra antes da de segunda.

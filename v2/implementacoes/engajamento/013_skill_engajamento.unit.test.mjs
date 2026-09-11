@@ -438,6 +438,14 @@ t("39h publicacoes antigas e decisao do usuario, nao default silencioso", () => 
     "nao explica o que o valor decide");
 });
 
+t("39i trava de ano vigente: a skill diz que post de ano anterior nunca e curtido", () => {
+  // 2026-09-11: a edge e o tick recusam post de antes de 1o de janeiro
+  // (ob_eng_post_min_posted_at). Sem este texto a skill prometeria "1 publicacao antiga"
+  // a quem so publicou em anos anteriores, e a rotina ficaria parada sem explicacao.
+  has(SKILL, /ano corrente/i, "a Fase 3 nao diz que o limite e o ano corrente");
+  has(SKILL, /antes de 1º de janeiro[^\n]*nunca/i, "nao diz que post de ano anterior nunca e curtido");
+});
+
 // ── 10. Canarios: os dois detectores TEM de disparar em texto ruim ------------
 // Sem isto, um regex quebrado (ou um lookbehind bom demais) daria verde para
 // sempre - e o verde estaria medindo o proprio regex, nao a skill.
@@ -543,7 +551,7 @@ t("44 o limite do dia do status sai uma linha por perfil (BUG-05, RF-06)", () =>
 });
 
 // ── placar, com guarda de contagem (contrato #48) -----------------------------
-const ESPERADAS = 55;
+const ESPERADAS = 56;
 const total = pass + fails.length;
 console.log(`\n${pass}/${ESPERADAS} PASS`);
 if (total !== ESPERADAS) {

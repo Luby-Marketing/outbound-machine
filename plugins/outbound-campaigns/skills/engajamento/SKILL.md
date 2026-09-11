@@ -112,12 +112,12 @@ outra (bloco `CONTA-INDISPONIVEL`).
 | Duração | **7 dias** | "Por quantos dias a rotina fica ativa? Ela se encerra sozinha no fim." |
 | Máximo por pessoa | **3** | "No máximo quantas publicações por pessoa, no total?" |
 | Máximo por pessoa por dia | **1** | "E por dia, por pessoa? (1 é o natural — mais que isso chama atenção)" |
-| **Publicações antigas** | **1** | "No começo, além das publicações novas, eu curto **1 publicação que a pessoa já tinha postado** — é o que faz a rotina aparecer já no primeiro dia, mesmo com quem publica pouco. Quer assim, mais de uma, ou só as novas (0)?" |
+| **Publicações antigas** | **1** | "No começo, além das publicações novas, eu curto **1 publicação que a pessoa já tinha postado neste ano** — é o que faz a rotina aparecer já no primeiro dia, mesmo com quem publica pouco. Quer assim, mais de uma, ou só as novas (0)?" |
 | Filtro de conteúdo por IA | **ligado** | "Antes de curtir, eu leio a publicação e **pulo** o que for delicado (política, religião, luto, polêmica). Recomendo manter ligado — como a curtida não pode ser desfeita, esse é o único filtro antes de um ato público." |
 
 ⚠️ **"Publicações antigas" não é detalhe técnico.** Com o valor em 1 ou mais, a **primeira curtida pode cair
 num post de meses atrás** — visível para a pessoa, e permanente. Se o usuário não quiser isso, o valor é **0**.
-Nunca deixe essa decisão passar calada.
+Nunca deixe essa decisão passar calada. E o limite é o **ano corrente**: publicação de antes de 1º de janeiro **nunca** é curtida, nem como antiga — quem só publicou em anos anteriores fica sem curtida até postar algo novo.
 
 Se o usuário quiser desligar o filtro, **diga do que ele está abrindo mão** e confirme; não desligue calado.
 

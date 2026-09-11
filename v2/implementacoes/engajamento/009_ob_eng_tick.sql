@@ -2,9 +2,11 @@
 -- 009_ob_eng_tick.sql — Tarefa 6.0
 -- Projeto: nearsmart (pbvjsixlqnuzcnqahbxu)
 --
--- O MOTOR RECORRENTE do subsistema de engajamento. Duas funcoes:
+-- O MOTOR RECORRENTE do subsistema de engajamento. Quatro funcoes:
 --
 --   ob_eng_lead_suppression(uuid[])  -> quem NAO pode ser engajado, e por que
+--   ob_eng_targets_cap_sweep(...)    -> o teto TOTAL por lead, num lugar so (BUG-06)
+--   ob_eng_post_min_posted_at(conta) -> o corte de ano vigente, num lugar so
 --   ob_eng_tick(dry_run, batch, skip_window) -> a varredura recorrente
 --
 -- O tick faz, nesta ordem:
@@ -211,6 +213,45 @@ comment on function public.ob_eng_targets_cap_sweep(uuid[], boolean, integer) is
 
 revoke all on function public.ob_eng_targets_cap_sweep(uuid[], boolean, integer) from public, anon, authenticated;
 grant execute on function public.ob_eng_targets_cap_sweep(uuid[], boolean, integer) to service_role;
+
+-- -----------------------------------------------------------------------------
+-- 1c) ob_eng_post_min_posted_at — a trava de ANO VIGENTE, num lugar so
+-- -----------------------------------------------------------------------------
+-- Decisao da Karime em 2026-09-11, depois do primeiro dia da piloto: a rotina curtiu
+-- posts de marco e de junho, e o candidato de uma terceira pessoa era de 2024. Regra:
+-- so e elegivel post publicado a partir de 1o de janeiro do ano corrente. "Publicacoes
+-- antigas" (backfill_recent) continua valendo, mas so dentro do ano.
+--
+-- O ano e o do fuso da CONTA que reage (a mesma escolha do #54 para a janela e o teto
+-- do dia), com o fallback do tick (America/New_York) para conta sem mercado. A
+-- diferenca so aparece nas horas em volta da meia-noite de 31/12.
+--
+-- DOIS consumidores, UM dono (licao do #53): a edge ob-eng-scan-posts pede o corte
+-- antes de listar posts e nao grava candidato de ano anterior (nem gasta triagem com
+-- ele); o ob_eng_tick aplica o mesmo corte no lote de reacao, que e o que cobre a
+-- virada do ano (candidato de dezembro que nao saiu ate 31/12) e o candidato gravado
+-- antes de a trava existir.
+create or replace function public.ob_eng_post_min_posted_at(p_account_id text)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $fn$
+  select date_trunc('year', now() at time zone z.tz) at time zone z.tz
+    from (select coalesce(
+                   (select mc.business_tz
+                      from public.li_senders s
+                      join public.li_market_config mc on mc.market = lower(s.market)
+                     where s.unipile_account_id = p_account_id),
+                   'America/New_York') as tz) z;
+$fn$;
+
+comment on function public.ob_eng_post_min_posted_at(text) is
+'Trava de ANO VIGENTE (2026-09-11): devolve 1o de janeiro do ano corrente, meia-noite no fuso do mercado da conta (fallback America/New_York). Post publicado antes disso, ou sem data, nao e elegivel para reacao. Um dono so: chamada pela edge ob-eng-scan-posts antes de listar posts e pelo lote de reacao do ob_eng_tick.';
+
+revoke all on function public.ob_eng_post_min_posted_at(text) from public, anon, authenticated;
+grant execute on function public.ob_eng_post_min_posted_at(text) to service_role;
 
 -- -----------------------------------------------------------------------------
 -- 2) ob_eng_tick — o motor recorrente  (v3: teto DURO por reserva)
@@ -489,6 +530,12 @@ begin
        and (t.locked_at is null or t.locked_at < now() - c_reclaim)
        and t.reactions_done < r2.max_per_lead
        and (c.screen_safe = true or r2.screen_enabled = false)
+       -- Trava de ANO VIGENTE (2026-09-11): so post publicado a partir de 1o de janeiro,
+       -- no fuso da conta. A edge ja nao grava candidato de ano anterior; esta clausula
+       -- cobre a virada do ano e o candidato gravado antes da trava. posted_at NULL nao
+       -- passa (comparar com NULL nao e verdadeiro): sem data, nao da para provar o ano.
+       -- Dono do corte: ob_eng_post_min_posted_at, o mesmo que a edge chama.
+       and c.posted_at >= public.ob_eng_post_min_posted_at(t.assigned_account_id)
        and (
              led.status is null
           or (led.status = 'failed'

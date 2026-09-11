@@ -109,7 +109,7 @@ SELECT jsonb_pretty(public.ob_eng_create_routine(
   p_max_per_lead         => 3,
   p_max_per_lead_per_day => 1,
   p_screen_enabled       => true,                   -- filtro de conteúdo por IA
-  p_backfill_recent      => 1,                      -- publicações já existentes no início
+  p_backfill_recent      => 1,                      -- publicações já existentes no início (só do ano corrente)
   p_source_campaign_id   => '<uuid da campanha>'::uuid,  -- ou NULL (rotina independente)
   p_created_by           => '<nome da PESSOA responsável>',
   p_dry_run              => true));
