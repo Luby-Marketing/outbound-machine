@@ -31,7 +31,7 @@ Banco: `nearsmart` / `pbvjsixlqnuzcnqahbxu`.
 | `011_ob_eng_ops.sql` | **Tarefa 7.0**: criar, ativar, parar, editar e status — as RPCs que a skill chama |
 | `011_ob_eng_ops.test.sql` | 93 testes da 7.0 (rodam no próprio banco) |
 | `edge-functions/ob-eng-scan-posts/index.ts` | **Tarefa 4.0**: a edge de varredura + triagem |
-| `ob-eng-scan-posts.unit.test.mjs` | 59 testes unitários da edge (Node, mock de Unipile e LLM) |
+| `ob-eng-scan-posts.unit.test.mjs` | 60 testes unitários da edge (Node, mock de Unipile e LLM) |
 | `012_ob_eng_alerts.sql` / `012_ob_eng_alerts.test.sql` | **Tarefa 8.0**: detector com as condições `eng_*` e o ciclo de vida one-shot · 60 testes |
 | `ob-engine-alert.unit.test.mjs` | 32 testes unitários da edge de alertas (Node, webhook mockado) |
 | `013_skill_engajamento.*` | **Tarefa 9.0**: contrato da skill com as RPCs (31), texto da skill (49) e o roteiro conversacional |
@@ -1702,7 +1702,12 @@ CHECK (tamanho do resumo, `reacted_at`, conta, tipo, `undone`) e, com o id curto
 errada. Corrigida (todo `post_id` é `urn:li:activity:`): **68/68**. A regra que fica: quem acrescenta
 constraint reexecuta no mesmo dia as suítes das tarefas anteriores. E um `expect_fail` que só confere o
 SQLSTATE não distingue **qual** constraint disparou — quando alguém mexer num helper desses, vale conferir
-também o nome da constraint em `sqlerrm`.
+também o nome da constraint em `sqlerrm`. **E foi o que aconteceu:** o review da 10.0 achou a asserção 52
+passando pelo `reacted_complete_check` (status `undone` sem `reacted_at`) em vez do `undone_check` que ela diz
+testar. O `expect_fail` agora aceita o nome da constraint (`get stacked diagnostics … constraint_name`), as
+47–52 o conferem, e a 52 grava `status='failed'` para isolar o CHECK. Na mesma passada a 67 deixou de conferir
+"80 em todas as contas" — estado de dado, que a piloto desmentiu ao baixar uma conta para 5 — e passou a
+conferir o `default 80` e o `NOT NULL` da coluna, que é o que a 2.0 garante.
 
 **110. Pela terceira vez, o placar registrado não era o do arquivo.** A suíte da 8.0 dava **59/60** com o
 arquivo: o review mudou o texto do `eng_stale` para "balde de leitura morto (… ver eng_account_down)" (#94), e
@@ -1730,20 +1735,44 @@ de remoção manual real: a curtida viva da 3.0, com **perfil que curtiu = Karim
 Tudo o que a 9.0 escreveu (skill, comando, `plugin.json` 0.4.0) e todo este diretório estão **sem commit** na
 branch `feat/fase2a-reply-inbound`; o marketplace instala do GitHub (commit `19d4a2e`) e a instalação local
 está no **0.3.0** — `/engajamento` nem aparece entre as skills carregadas. Enquanto isso não for publicado, a
-conversa humana do roteiro também não tem como acontecer.
+conversa humana do roteiro também não tem como acontecer. **Resolvido em 2026-09-11:** commit `889af98`,
+PR #5, merge `9007f9e` em `main`. O que resta é cada máquina atualizar o marketplace e o plugin pelo `/plugin`.
+
+**114. A janela comercial tem uma cauda de minutos.** O tick decide com `hora < hour_end` (17:59) e o
+`pg_net` drena a chamada depois (#69); a curtida pode ser gravada às 18:0x. Não é defeito do tick, e medir a
+janela sem folga acusaria falso positivo na primeira tarde da piloto: a métrica 5.4 do `GO-LIVE.md` tem **15 min
+de tolerância no fim** (no início não precisa, antes de `hour_start` o tick não dispara). Se o negócio quiser
+corte seco às 18h, a mudança é de produto — o tick parar de decidir alguns minutos antes de `hour_end` — e
+fica fora da 10.0.
+
+**115. O fixture tem de ser alcançável pelo produtor, inclusive pela configuração.** O review da 10.0 achou a
+014 criando a rotina com `backfill_recent = 1` e gravando **duas** publicações antigas da Ana. A edge real
+(`pickPosts`: os posts novos + os N mais recentes anteriores à entrada do lead) teria guardado **uma**. As
+asserções passavam medindo um estado que a produção não produz — o #77 de novo, agora na configuração e não no
+formato. Corrigido: a rotina da 014 nasce com backfill 3, e a suíte Node da varredura ganhou o teste que fixa o
+comportamento com as mesmas publicações de 3h e 26h (backfill 1 → uma; 3 → duas). Na mesma revisão, duas
+asserções que passavam pelo motivo errado ficaram honestas: a 10 dependia da hora do dia (fora do horário comercial
+real, o tick saía cedo pelo `fora_da_janela` global e nunca testava a janela **da conta**) — agora uma conta
+sintética aberta e fora de rotina força o caminho por conta a qualquer hora, e o placar exige
+`skipped_window = 3`; e a 17 ganhou o lado positivo (com a reação da Ana recuada 24h, a 2ª publicação volta ao
+lote), para o zero ser da regra de 1 por pessoa por dia e não de outra coisa.
 
 ### O que a 10.0 não fez, e por quê
 
 - **A conversa humana dos 18 passos.** A 10.0 executou a metade de máquina contra dados reais (015); o texto
   está coberto pelo `.unit.test.mjs` (49/49). O que só a conversa pega — ativar sem "sim", reação indevida —
-  precisa de uma pessoa com a skill carregada, e a skill não está publicada (#113).
-- **A piloto.** O checklist está verde e o plano está no `GO-LIVE.md`; ativar é decisão da Karime.
+  precisa de uma pessoa com a skill carregada. A skill foi publicada no PR #5; a conversa segue pendente (B2).
+- **A piloto** não terminou dentro da 10.0. Foi autorizada pela Karime (perfil Rodrigo Gardin, 5 pessoas da
+  ICP3, 3 dias, teto da conta baixado para 5) e ficou montada e **parada**; a ativação espera confirmação, porque o
+  próprio Rodrigo criou pela skill uma rotina na mesma conta enquanto o review era corrigido (o teto é por conta,
+  #43). Os critérios para escalar e para parar estão no `GO-LIVE.md` §3.4, e o resultado entra neste README quando
+  ela encerrar.
 
 ## Rodar os testes da 10.0
 
 | Suíte | Placar em 2026-09-11 | Observação |
 |---|---|---|
-| `001_ob_eng_schema.test.sql` | **68/68** | corrigida (#109) |
+| `001_ob_eng_schema.test.sql` | **68/68** | corrigida (#109); no review, 47–52 conferem o nome da constraint e a 67 o default |
 | `004_005_executor.test.sql` | **61/61** | |
 | `006_007_scan_posts.test.sql` | **36/36** | |
 | `008_load_targets.test.sql` | **72/72** | mexe e devolve 2 colunas de `li_senders` reais |
@@ -1752,14 +1781,16 @@ conversa humana do roteiro também não tem como acontecer.
 | `011_ob_eng_ops.test.sql` | **93/93** | |
 | `012_ob_eng_alerts.test.sql` | **60/60** | corrigida (#110) |
 | `013_skill_engajamento.test.sql` | **31/31** | |
-| `014_e2e_engajamento.test.sql` | **45/45** | **nova** — toma o lock do tick |
-| `015_roteiro_dados_reais.test.sql` | **16/16** | **nova** — lê dados reais e desfaz tudo |
-| `ob-eng-scan-posts.unit.test.mjs` | **59/59** | Node |
+| `014_e2e_engajamento.test.sql` | **45/45** | **nova** — toma o lock do tick; reexecutada depois do review (#115) |
+| `015_roteiro_dados_reais.test.sql` | **16/16** | **nova** — lê dados reais e desfaz tudo; reexecutada depois do review |
+| `ob-eng-scan-posts.unit.test.mjs` | **60/60** | Node; +1 no review (backfill do `pickPosts`, #115) |
 | `ob-engine-alert.unit.test.mjs` | **32/32** | Node |
 | `013_skill_engajamento.unit.test.mjs` | **49/49** | Node |
 
 Todas rodadas **a partir do arquivo** (colado inteiro em `execute_sql`, ou `node <arquivo>`) e sem resíduo,
-conferido depois com consulta de fora da transação: 1 rotina (`paused`), 1 linha no ledger, 0 `undone`. As
+conferido depois com consulta de fora da transação: nenhuma rotina, conta, mercado ou lead de teste; as mesmas
+rotinas reais do início, todas `paused`; 1 linha no ledger;
+0 `undone`. As
 suítes 009–015 **recusam rodar com rotina `active`** (#60): depois do go-live, só com as rotinas pausadas.
 
 Arquivo = banco (#111) — local, com o script abaixo salvo como `drift.py` e rodado de dentro deste diretório:

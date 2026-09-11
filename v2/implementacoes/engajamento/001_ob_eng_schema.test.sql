@@ -31,19 +31,28 @@
 create temp table if not exists _eng_rep (n int, teste text, resultado text);
 truncate _eng_rep;
 
--- helper: o comando tem de ser rejeitado COM O SQLSTATE ESPERADO
-create or replace function pg_temp.expect_fail(p_n int, p_name text, p_sql text, p_state text)
+-- helper: o comando tem de ser rejeitado COM O SQLSTATE ESPERADO e, quando p_constraint
+-- vem preenchido, pela CONSTRAINT esperada. 23514 e o mesmo SQLSTATE para todo CHECK: sem o
+-- nome, um CHECK disparando no lugar de outro passa por verde (review da 10.0, M2; #109).
+-- O drop evita a sobrecarga ambigua se a sessao ainda tiver a versao de 4 argumentos.
+drop function if exists pg_temp.expect_fail(int, text, text, text);
+create or replace function pg_temp.expect_fail(p_n int, p_name text, p_sql text, p_state text,
+                                               p_constraint text default null)
 returns void language plpgsql as $f$
+declare v_con text;
 begin
   begin
     execute p_sql;
     insert into _eng_rep values (p_n, p_name, 'FALHOU - aceitou o que deveria rejeitar');
   exception when others then
+    get stacked diagnostics v_con = constraint_name;
     insert into _eng_rep values (p_n, p_name,
-      case when sqlstate = p_state
-           then 'OK - rejeitado ' || sqlstate
-           else 'FALHOU - esperava SQLSTATE ' || p_state || ', veio ' || sqlstate
-                || ' (' || left(sqlerrm, 45) || ')' end);
+      case when sqlstate <> p_state
+           then 'FALHOU - esperava SQLSTATE ' || p_state || ', veio ' || sqlstate
+                || ' (' || left(sqlerrm, 45) || ')'
+           when p_constraint is not null and v_con is distinct from p_constraint
+           then 'FALHOU - esperava ' || p_constraint || ', disparou ' || coalesce(v_con, '?')
+           else 'OK - rejeitado ' || sqlstate || coalesce(' ' || v_con, '') end);
   end;
 end $f$;
 
@@ -250,39 +259,42 @@ begin
     format($q$insert into public.ob_eng_actions
              (routine_id, target_id, lead_id, post_id, status, post_summary)
              values (%L, %L, %L, 'urn:li:activity:eng2_post_len', 'screened_out', repeat('x', 300))$q$,
-           v_rot, v_t1, v_l1), '23514');
+           v_rot, v_t1, v_l1), '23514', 'ob_eng_actions_post_summary_len_check');
 
   -- C2: ledger incompleto quebra o teto diario e o undo
   perform pg_temp.expect_fail(48, 'CHECK reacted exige reacted_at',
     format($q$insert into public.ob_eng_actions
              (routine_id, target_id, lead_id, unipile_account_id, post_id, reaction_type, status)
              values (%L, %L, %L, %L, 'urn:li:activity:eng2_post_sem_data', 'linkedin_like', 'reacted')$q$,
-           v_rot, v_t1, v_l1, v_acc_a), '23514');
+           v_rot, v_t1, v_l1, v_acc_a), '23514', 'ob_eng_actions_reacted_complete_check');
 
   perform pg_temp.expect_fail(49, 'CHECK reacted exige a conta que reagiu (senao nao da p/ desfazer)',
     format($q$insert into public.ob_eng_actions
              (routine_id, target_id, lead_id, post_id, reaction_type, status, reacted_at)
              values (%L, %L, %L, 'urn:li:activity:eng2_post_sem_conta', 'linkedin_like', 'reacted', now())$q$,
-           v_rot, v_t1, v_l1), '23514');
+           v_rot, v_t1, v_l1), '23514', 'ob_eng_actions_reacted_complete_check');
 
   perform pg_temp.expect_fail(50, 'CHECK reacted exige reaction_type',
     format($q$insert into public.ob_eng_actions
              (routine_id, target_id, lead_id, unipile_account_id, post_id, status, reacted_at)
              values (%L, %L, %L, %L, 'urn:li:activity:eng2_post_sem_tipo', 'reacted', now())$q$,
-           v_rot, v_t1, v_l1, v_acc_a), '23514');
+           v_rot, v_t1, v_l1, v_acc_a), '23514', 'ob_eng_actions_reacted_complete_check');
 
   perform pg_temp.expect_fail(51, 'CHECK undone exige undone_at',
     format($q$insert into public.ob_eng_actions
              (routine_id, target_id, lead_id, unipile_account_id, post_id,
               reaction_type, status, reacted_at)
              values (%L, %L, %L, %L, 'urn:li:activity:eng2_post_undo', 'linkedin_like', 'undone', now())$q$,
-           v_rot, v_t1, v_l1, v_acc_a), '23514');
+           v_rot, v_t1, v_l1, v_acc_a), '23514', 'ob_eng_actions_undone_complete_check');
 
+  -- status 'failed' de proposito: com 'undone' quem dispara e o reacted_complete (falta
+  -- reacted_at, conta e tipo), e esta asercao passava sem nunca exercitar o undone_check
+  -- (review da 10.0, M2). Com 'failed' as outras duas CHECKs de status saem do caminho.
   perform pg_temp.expect_fail(52, 'CHECK undone_at exige reacted_at',
     format($q$insert into public.ob_eng_actions
              (routine_id, target_id, lead_id, post_id, status, undone_at)
-             values (%L, %L, %L, 'urn:li:activity:eng2_post_undo2', 'undone', now())$q$,
-           v_rot, v_t1, v_l1), '23514');
+             values (%L, %L, %L, 'urn:li:activity:eng2_post_undo2', 'failed', now())$q$,
+           v_rot, v_t1, v_l1), '23514', 'ob_eng_actions_undone_check');
 
   -- M5: sentinelas de error_reason viraram contrato
   perform pg_temp.expect_fail(53, 'CHECK error_reason barra sentinela inventada',
@@ -362,10 +374,13 @@ begin
                                  'FALHOU - ' || left(sqlerrm, 70));
   end;
 
-  perform pg_temp.chk(67, 'li_senders.daily_react_cap = 80 em todas as linhas',
-    (select count(*) filter (where daily_react_cap = 80)::text || '/' || count(*)::text
-       from public.li_senders),
-    (select count(*)::text || '/' || count(*)::text from public.li_senders));
+  -- o que a 2.0 garante e o DEFAULT e o NOT NULL da coluna. O valor de cada conta e decisao
+  -- operacional (a piloto da 10.0 baixou uma para 5): conferir "80 em todas" amarrava a suite
+  -- a um estado de dados (review da 10.0, M3).
+  perform pg_temp.chk(67, 'li_senders.daily_react_cap: NOT NULL default 80 (o valor por conta e operacional)',
+    (select column_default || '/' || is_nullable from information_schema.columns
+      where table_schema = 'public' and table_name = 'li_senders' and column_name = 'daily_react_cap'),
+    '80/NO');
 
   -- ------------------------------------------------------------------ limpeza
   delete from public.ob_eng_actions  where routine_id = v_rot;
