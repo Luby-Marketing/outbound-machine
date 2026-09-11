@@ -1,4 +1,15 @@
 -- Sistema de alertas de SAÚDE DO MOTOR ob_* (heartbeat do motor) — 28/07/2026.
+--
+-- ██ NÃO REAPLIQUE ESTE ARQUIVO. ██ (aviso de 2026-09-10, tarefa 8.0 do engajamento)
+--    O `create or replace function public.ob_engine_alerts()` abaixo é o detector de
+--    **9 condições** de 29/07. O detector VIVO tem **13**: o `batch_stuck` entrou
+--    depois e as três do engajamento (`eng_account_down`, `eng_error`, `eng_stale`) na
+--    8.0. Reaplicar este arquivo **apaga as quatro em silêncio** — é uma função sql de
+--    um `union all` só, não há como acrescentar sem reescrever o corpo inteiro.
+--    A definição viva está em `engajamento/012_ob_eng_alerts.sql`, que carrega o
+--    detector COMPLETO. Use aquele arquivo; deste, leia só as tabelas
+--    `ob_alert_state`/`ob_alert_log` e o histórico de por que cada condição existe.
+--
 -- ⚠️ ATUALIZAÇÃO 29/07: o reconcile foi UNIFICADO com o do warm-up — `ob_engine_alert_reconcile()`
 --    virou wrapper de `ob_alert_reconcile('engine')` (genérico, escopado por `source`). Ver
 --    `ob_alert_reconcile_unified.sql`. A definição standalone do reconcile abaixo é HISTÓRICA.
