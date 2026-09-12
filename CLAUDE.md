@@ -10,18 +10,20 @@ Supabase project**: `nearsmart` / `pbvjsixlqnuzcnqahbxu` (us-east-2). Postgres s
 `pg_cron` + Deno Edge Functions. There is no UI (`v2/implementacoes/README.md` describes a Next.js UI that
 was never built).
 
-The repo holds three things:
+The repo holds four things:
 1. **Documentation & architecture** (`v2/`) — the design record and operating runbooks.
 2. **Copies of what was deployed** (`v2/implementacoes/**/*.sql`, `**/edge-functions/*.ts`) — snapshots, not a
    deploy pipeline.
 3. **A Claude Code plugin** (`plugins/outbound-campaigns/`) — the tool the marketing team uses to operate the
    engine in plain Portuguese, without writing SQL.
+4. **The plan behind each feature** (`v2/implementacoes/<feature>/tasks/` + its `create_*`/`execute_*`
+   prompts) — the PRD, tech spec and task breakdown that produced it, next to the code it specifies.
 
 **The database is the source of truth, not this repo.** SQL files here record what was applied; the live
 schema may have drifted. Verify against the database (`list_tables`, `execute_sql`) before trusting a `.sql`
 file or a doc table.
 
-Not a git repository. Working language of all docs, skills, and user interaction is **pt-BR**.
+Working language of all docs, skills, and user interaction is **pt-BR**.
 
 ## The one boundary that organizes everything: Máquina × Campanhas
 
@@ -41,6 +43,7 @@ it is **campanha**. If it holds for any campaign → **máquina**. A new campaig
 |---|---|
 | Engine state, migrations, edge functions, crons, secrets | `v2/implementacoes/INDEX.md` — **the entry point** |
 | Doc map / which folder a new doc belongs in | `v2/README.md` |
+| **A feature's plan** (PRD, tech spec, tasks) and the prompts that write one | `v2/implementacoes/engajamento/` — `tasks/prd-*/` + `create_*.md`/`execute_*.md` (the model to copy) |
 | Engine contract: object graph, table columns, **step-type contract**, gotchas | `plugins/outbound-campaigns/skills/motor-outbound-base/references/contrato-motor.md` |
 | The exact SQL for each phase of creating/loading/launching a campaign | `.../motor-outbound-base/references/sql-receitas.md` |
 | Copy variables per channel/mode, **language**, landing pages | `.../motor-outbound-base/references/copy-guia.md` |

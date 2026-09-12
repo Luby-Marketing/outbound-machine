@@ -35,6 +35,7 @@
 | `implementacoes/README.md` | UI (Next.js) — **futuro**, não construída |
 | `implementacoes/fase1/` · `fase2/` · `fase2d/` | Migrations `.sql` + edge functions + handoffs, por fase |
 | `implementacoes/enriquecimento/` 🆕 | **`ob-enrich-leads`** — enriquecimento de audiência via Apollo (edge + as 2 RPCs). Decisão e armadilhas em `implementacoes/PLANO-ob-enrich-leads.md` |
+| **`implementacoes/engajamento/`** 🆕 | **Rotina de Engajamento no LinkedIn** (`ob_eng_*`, curtir/reagir) — **a feature inteira numa pasta**: `tasks/prd-engajamento-linkedin/` (PRD, techspec, as 10 tarefas, reviews, QA, bugs), `tasks/prd-comentarios-linkedin/` (o PRD da **v2**, não construída), os `create_*`/`execute_*` que produzem uma feature, as migrations, as edges, as suítes 001–016, o `GO-LIVE.md`, o `CLAUDE.md` e o `README.md` com o registro vivo dos contratos. |
 | `ARQUITETURA-v2-unipile-canal-linkedin.md` | O motor **LinkedIn** (`li_*`, Unipile) — executor reusado pelo `ob_*` |
 | `ARQUITETURA-v3-outbound-email.md` | O canal **e-mail** (`ob_*`, Resend + IMAP) |
 | `PLANO-FASE2-merge-linkedin.md` | O merge do LinkedIn no `ob_*` (dual-tick, ponte, reconciliação) |
@@ -61,7 +62,15 @@ O que tem lá: `RUNBOOK-talent-pool-live.md` (operação canônica — os 3 cron
 
 ## ➕ Regra going-forward (quando criar doc novo)
 
-- **Mexeu no MOTOR** (novo canal, feature, hardening, migration que muda o `ob_tick`/senders/budget)
+- **Feature NOVA do motor** (um subsistema com PRD próprio, como o engajamento) → **uma pasta por feature**
+  em `implementacoes/<feature>/`, com o plano em `tasks/prd-<feature>/` **ao lado** das migrations, edges e
+  suítes. Use `implementacoes/engajamento/` como modelo — inclusive os `create_*.md` / `execute_*.md`, que
+  são genéricos. **O plano não mora em repositório separado** — foi assim até 2026-09-11 (o
+  `profile_engagement`, sem git) e custou meses de spec sem versão nem backup.
+  > As pastas `fase1/ fase2/ fase2d/` são **cronológicas**, de antes desta regra. Ficam como estão — são
+  > arquivo histórico, e há ~69 links apontando para elas. O mapa feature → arquivos está no
+  > `implementacoes/INDEX.md`.
+- **Mexeu no MOTOR** (novo canal, hardening, migration que muda o `ob_tick`/senders/budget)
   → doc/migration nas pastas da **Máquina** (`v2/` ou `implementacoes/`).
 - **Campanha NOVA** (e-mail, BR, outra oferta…) → **repositório novo**, com o seu próprio RUNBOOK
   e `CREDENCIAIS.md`. Não misturar config de campanha na doc do motor.
