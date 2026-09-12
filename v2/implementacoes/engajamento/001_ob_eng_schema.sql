@@ -3,7 +3,7 @@
 -- Subsistema ob_eng_*: 4 tabelas + coluna de pacing + indices + view de saude.
 --
 -- Projeto: nearsmart / pbvjsixlqnuzcnqahbxu
--- Spec:    spec/techspec.md
+-- Spec:    tasks/prd-engajamento-linkedin/techspec.md
 --          secao "Modelos de dados" + "Sequenciamento do desenvolvimento" (item 1)
 --
 -- Migration ADITIVA: so cria objetos novos + 1 coluna com default em li_senders

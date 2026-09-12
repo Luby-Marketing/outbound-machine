@@ -33,7 +33,7 @@ Nenhum desses achados desfaz o desenho. O desenho está certo — inclusive a de
 
 | Arquivo | Status | Problemas |
 |---|---|---|
-| `../edge-functions/ob-eng-scan-posts/index.ts` | ❌ Crítico | 1C + 5M + 6m |
+| `../../edge-functions/ob-eng-scan-posts/index.ts` | ❌ Crítico | 1C + 5M + 6m |
 | `.../engajamento/006_ob_eng_post_candidates.sql` | ✅ OK | 0 |
 | `.../engajamento/007_eng_screen_prompt.sql` | ✅ OK | 0 |
 | `.../engajamento/006_007_scan_posts.test.sql` | ❌ Crítico | 1C + 1M |

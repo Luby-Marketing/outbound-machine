@@ -33,12 +33,12 @@ A 10.0 entregou o E2E de sistema (`014_e2e_engajamento.test.sql`), a metade de m
 
 | Arquivo | Status | Problemas |
 |---------|--------|-----------|
-| `../014_e2e_engajamento.test.sql` | ⚠️ Problemas | 5 (1 major, 4 minor) |
-| `../015_roteiro_dados_reais.test.sql` | ⚠️ Problemas | 3 (minor) |
-| `../GO-LIVE.md` | ⚠️ Problemas | 7 (2 major, 1 parte do M3, 4 minor) |
-| `../001_ob_eng_schema.test.sql` | ⚠️ Problemas | 2 (major) |
-| `../012_ob_eng_alerts.test.sql` | ✅ OK | 0 |
-| `../README.md` | ⚠️ Problemas | 1 (parte do M3) |
+| `../../014_e2e_engajamento.test.sql` | ⚠️ Problemas | 5 (1 major, 4 minor) |
+| `../../015_roteiro_dados_reais.test.sql` | ⚠️ Problemas | 3 (minor) |
+| `../../GO-LIVE.md` | ⚠️ Problemas | 7 (2 major, 1 parte do M3, 4 minor) |
+| `../../001_ob_eng_schema.test.sql` | ⚠️ Problemas | 2 (major) |
+| `../../012_ob_eng_alerts.test.sql` | ✅ OK | 0 |
+| `../../README.md` | ⚠️ Problemas | 1 (parte do M3) |
 | `10_task.md` | ⚠️ Problemas | 1 (minor) |
 | `profile_engagement/CLAUDE.md` | ✅ OK | 0 |
 

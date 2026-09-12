@@ -30,7 +30,7 @@ ao banco foi conferido contra os arquivos pelo transcript da sessão: 13 de 13 i
 
 ## BUG-01 — Suíte de texto da skill falha em checkout Windows
 
-- **Onde:** `../013_skill_engajamento.unit.test.mjs`, linhas 30, 73 e 89–92.
+- **Onde:** `../../013_skill_engajamento.unit.test.mjs`, linhas 30, 73 e 89–92.
 - **O que acontece:** nesta máquina a suíte dá **47/49**, e o registro da 10.0 diz 49/49. As duas falhas são as asserções 01 e 04:
   - 01: "SKILL.md tem frontmatter com name: engajamento" → `frontmatter ausente ou com outro nome`;
   - 04: "o comando /engajamento existe, com frontmatter completo" → `sem description`.
@@ -116,7 +116,7 @@ ao banco foi conferido contra os arquivos pelo transcript da sessão: 13 de 13 i
 
 ## BUG-03 — As receitas contradizem a regra "estender não é o sim"
 
-- **Onde:** `../../../../plugins/outbound-campaigns/skills/engajamento/references/receitas-engajamento.md`.
+- **Onde:** `../../../../../plugins/outbound-campaigns/skills/engajamento/references/receitas-engajamento.md`.
   - §4, linha 185: `rotina_encerrada` "(ofereça estender a duração **e reativar**)".
   - §5, linha 219: `duracao_vencida` "(ofereça aumentar a duração no §8 **e ativar em seguida**)".
 - **Conflito:** o `SKILL.md` (linhas 157–160) e o bloco `RECUSAS` do `mensagens-engajamento.md` (linha 92) dizem

@@ -25,8 +25,8 @@ Edge Functions (Deno). Não há UI.
 | Alertas de saúde do motor / webhook de recebimento | [`v2/implementacoes/fase2/ALERTAS-MOTOR-RUNBOOK.md`](v2/implementacoes/fase2/ALERTAS-MOTOR-RUNBOOK.md) |
 | **Todas as credenciais necessárias** — nomes e onde moram | [`CREDENCIAIS.md`](CREDENCIAIS.md) |
 | Convenções para agentes de IA trabalhando no repo | [`CLAUDE.md`](CLAUDE.md) |
-| **Especificar e construir uma feature nova** (PRD → techspec → tarefas → execução) | [`processo/README.md`](processo/README.md) |
-| A rotina de engajamento no LinkedIn (`ob_eng_*`) — plano e código | [`v2/implementacoes/engajamento/`](v2/implementacoes/engajamento/) |
+| A rotina de engajamento no LinkedIn (`ob_eng_*`) — **plano e código na mesma pasta** | [`v2/implementacoes/engajamento/`](v2/implementacoes/engajamento/) |
+| **Especificar e construir uma feature nova** (PRD → techspec → tarefas → execução) | os `create_*.md` / `execute_*.md` em [`v2/implementacoes/engajamento/`](v2/implementacoes/engajamento/) — copie o modelo |
 
 ## Estrutura
 
@@ -35,10 +35,12 @@ v2/                          arquitetura, manuais e planos do motor
 v2/implementacoes/           o que foi de fato aplicado (migrations .sql + edge functions .ts)
   ├── fase1/ fase2/ fase2d/  por FASE (histórico) — e-mail, LinkedIn, copy por IA
   ├── enriquecimento/        ob-enrich-leads (Apollo)
-  ├── engajamento/           por FEATURE — rotina de curtir/reagir: spec/ + .sql + edges + suítes
-  ├── comentarios/           por FEATURE — comentar (v2): só spec/, não construído
+  ├── engajamento/           por FEATURE — a rotina de curtir/reagir INTEIRA:
+  │     ├── tasks/prd-engajamento-linkedin/   PRD, techspec, as 10 tarefas, reviews, QA, bugs
+  │     ├── tasks/prd-comentarios-linkedin/   o PRD da v2 (comentar) — não construída
+  │     ├── create_*.md · execute_*.md        os prompts que produzem uma feature
+  │     └── *.sql · edge-functions/ · suítes · GO-LIVE.md · README.md
   └── 00{1..6}_*.sql         ⚠️ rascunho ORIGINAL, SUPERADO — não leia como atual
-processo/                    os prompts que produzem uma feature: PRD → techspec → tarefas → execução
 plugins/outbound-campaigns/  plugin do Claude Code que o time de marketing usa para operar o motor
 ```
 

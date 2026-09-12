@@ -39,7 +39,7 @@ Fechar a feature com o **E2E de sistema** — o roteiro conversacional pela skil
 
 ## Detalhes de implementação
 
-Ver `techspec.md` § "Abordagem de testes → integração/E2E", § "Sequenciamento" (item 8) e § "Dependências técnicas" (segredos/contas/cron). Seguir `../../../../v2/implementacoes/smoke-tests.md` e o padrão de go-live "tudo desligado → ativar controlado". **Não reproduzir a implementação.**
+Ver `techspec.md` § "Abordagem de testes → integração/E2E", § "Sequenciamento" (item 8) e § "Dependências técnicas" (segredos/contas/cron). Seguir `../../../../../v2/implementacoes/smoke-tests.md` e o padrão de go-live "tudo desligado → ativar controlado". **Não reproduzir a implementação.**
 
 ## Critérios de sucesso
 
@@ -60,11 +60,11 @@ Ver `techspec.md` § "Abordagem de testes → integração/E2E", § "Sequenciame
 - **Nenhum defeito de produto** apareceu no E2E nem no roteiro com dados reais. Os achados foram de **teste** (duas suítes que o schema e o review tinham ultrapassado) e de **publicação** (a skill não chega ao time).
 - **Bloqueios para o time usar** (`GO-LIVE.md`, seção 2): **todos fechados em 2026-09-11** — B1 plugin publicado (PR #5; falta cada máquina atualizar) · B2 conversa humana feita · B3 edge de sonda apagada · B4 curtida de teste mantida no ar por decisão da Karime.
 - **Review (`10_task_review.md`, MUDANÇAS SOLICITADAS):** os 5 maiores e os 12 menores foram tratados. Nenhum era defeito de produto: fixture que a edge real não produziria (M1, 014 com backfill 1), asserção passando pela constraint errada (M2) ou por estado de dado (M3), e duas consultas do `GO-LIVE.md` que dariam falso positivo (M4, janela sem a cauda do `pg_net`) ou falso negativo (M5, pausa manual sem evento). Placares reexecutados dos arquivos: 001 **68/68**, 014 **45/45**, 015 **16/16**, varredura **60/60**.
-- **Registro:** contratos #108–#115 e a tabela de placares no `../README.md`.
+- **Registro:** contratos #108–#115 e a tabela de placares no `../../README.md`.
 
 ## Arquivos relevantes
 
-- `../../../../v2/implementacoes/smoke-tests.md` — base do roteiro de validação.
+- `../../../../../v2/implementacoes/smoke-tests.md` — base do roteiro de validação.
 - `techspec.md` § "Abordagem de testes" / "Dependências técnicas" / "Sequenciamento".
 - Depende de **todas** as tarefas anteriores (1.0–9.0).
 - Supabase `nearsmart`: `ob_eng_*`, `ob_eng_health`, `li_senders`, cron escalonado, Vault/Edge Secrets.

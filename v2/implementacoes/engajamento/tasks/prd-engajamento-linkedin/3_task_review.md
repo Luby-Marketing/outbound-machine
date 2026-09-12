@@ -33,12 +33,12 @@ Nenhum dos três exige redesenho: são 3 a 8 linhas cada, no arquivo que já lê
 
 | Arquivo | Status | Problemas |
 |---------|--------|-----------|
-| `../../../../v2/implementacoes/fase2/unipile-push.index.ts` | ⚠️ Problemas | 3 críticos, 3 major, 3 minor |
-| `../../../../v2/implementacoes/fase2/edge-functions/unipile-push/index.ts` | ✅ OK | 0 (espelho byte-idêntico, conferido com `diff`) |
-| `../004_ob_eng_events.sql` | ✅ OK | 0 |
-| `../005_ob_eng_record_action.sql` | ⚠️ Problemas | 2 major |
-| `../004_005_executor.test.sql` | ⚠️ Problemas | 1 major (lacunas) |
-| `../README.md` | ⚠️ Problemas | 1 major (contradição #11 × #17/#20) |
+| `../../../../../v2/implementacoes/fase2/unipile-push.index.ts` | ⚠️ Problemas | 3 críticos, 3 major, 3 minor |
+| `../../../../../v2/implementacoes/fase2/edge-functions/unipile-push/index.ts` | ✅ OK | 0 (espelho byte-idêntico, conferido com `diff`) |
+| `../../004_ob_eng_events.sql` | ✅ OK | 0 |
+| `../../005_ob_eng_record_action.sql` | ⚠️ Problemas | 2 major |
+| `../../004_005_executor.test.sql` | ⚠️ Problemas | 1 major (lacunas) |
+| `../../README.md` | ⚠️ Problemas | 1 major (contradição #11 × #17/#20) |
 | `3_task.md` | ⚠️ Problemas | 2 minor (bookkeeping) |
 
 ### Verificação contra o banco vivo (fonte de verdade)

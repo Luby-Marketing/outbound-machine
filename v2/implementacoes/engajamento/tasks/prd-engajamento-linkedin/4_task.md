@@ -33,7 +33,7 @@ Criar a edge `ob-eng-scan-posts`, evolução da `li-screen-post`: dado um lead d
 
 ## Detalhes de implementação
 
-Ver `techspec.md` § "Visão dos componentes" (`ob-eng-scan-posts`), § "Endpoints da API" e § "Pontos de integração" (OpenRouter, `classifyLiError`). Evoluir `../../mnt/user-data/outputs/outbound-machine/edge-functions/li-screen-post/index.ts` (confirmar caminho exato no build). **Não reproduzir a implementação.**
+Ver `techspec.md` § "Visão dos componentes" (`ob-eng-scan-posts`), § "Endpoints da API" e § "Pontos de integração" (OpenRouter, `classifyLiError`). Evoluir `../../../mnt/user-data/outputs/outbound-machine/edge-functions/li-screen-post/index.ts` (confirmar caminho exato no build). **Não reproduzir a implementação.**
 
 ## Critérios de sucesso
 
@@ -50,7 +50,7 @@ Ver `techspec.md` § "Visão dos componentes" (`ob-eng-scan-posts`), § "Endpoin
 
 ## Arquivos relevantes
 
-- `../../mnt/user-data/outputs/outbound-machine/edge-functions/li-screen-post/index.ts` — **evoluir** para `ob-eng-scan-posts`.
+- `../../../mnt/user-data/outputs/outbound-machine/edge-functions/li-screen-post/index.ts` — **evoluir** para `ob-eng-scan-posts`.
 - Tabela `ob_eng_actions` (Tarefa 2.0) — origem do filtro de já-reagidos e destino de `screened_out`.
 - `techspec.md` § "Endpoints da API" / "Pontos de integração" — contrato Unipile/OpenRouter.
 
@@ -62,7 +62,7 @@ Ver `techspec.md` § "Visão dos componentes" (`ob-eng-scan-posts`), § "Endpoin
 **Concluída, com as duas rodadas de review aplicadas.** Edge `ob-eng-scan-posts` **v5** no ar em `nearsmart`
 (`verify_jwt=false`, gate `x-li-secret`). Nada a invoca ainda — o cron é da 6.0.
 
-Entregue em `../`:
+Entregue em `../../`:
 `006_ob_eng_post_candidates.sql` · `007_eng_screen_prompt.sql` · `006_007_scan_posts.test.sql` ·
 `edge-functions/ob-eng-scan-posts/index.ts` · `ob-eng-scan-posts.unit.test.mjs`.
 Migrations: `ob_eng_post_candidates_v1`, `eng_screen_post_prompt_v1`, `eng_screen_post_model_gpt4omini`.

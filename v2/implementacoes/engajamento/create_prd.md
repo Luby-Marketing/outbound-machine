@@ -158,6 +158,6 @@ o usuário deve conseguir definir qual tipo de engajamento ele quer, curtir, rea
 o acesso do usuário a funcionalidade sera via plugin. o plugin já é existente, ele conecta outras funcionalidades de outbound, como campanhas com send conection e envio de mensagem.
 hoje todas as funcionalidades rodam no supabase projeto nearsmart
 
-documentação sobre a parte de outbound e plugin você encontra aqui ..
+documentação sobre a parte de outbound e plugin você encontra aqui ..\..\..
 </prompt_base>
 ```

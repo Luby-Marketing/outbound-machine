@@ -7,7 +7,7 @@ Notas acumuladas entre reviews. Conciso de propósito.
 
 ## Onde ficam as coisas
 
-- **Spec (este repo)**: `../../v2/implementacoes/engajamento/spec/` → `prd.md`, `techspec.md`, `tasks.md`,
+- **Spec (este repo)**: `../../v2/implementacoes/engajamento/tasks/prd-engajamento-linkedin/` → `prd.md`, `techspec.md`, `tasks.md`,
   `N_task.md`, e as reviews `N_task_review.md` (mesmo diretório).
 - **Código (outro repo)**: `../../v2/implementacoes/`. Este repo é
   spec-only por decisão — nunca procurar código aqui.

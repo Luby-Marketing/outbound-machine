@@ -35,7 +35,7 @@ Estender o **pipeline de alertas do motor já existente** (não criar cron/edge 
 
 ## Detalhes de implementação
 
-Ver `techspec.md` § "Componentes modificados" (`ob_engine_alerts()` + `ob-engine-alert`) e § "Monitoramento e observabilidade" (duas faixas). Estender `../../../../v2/implementacoes/fase2/ob_engine_alerts.sql` e `.../fase2/ob-engine-alert.index.ts`; seguir `.../fase2/ALERTAS-MOTOR-RUNBOOK.md`. **Não reproduzir a implementação.**
+Ver `techspec.md` § "Componentes modificados" (`ob_engine_alerts()` + `ob-engine-alert`) e § "Monitoramento e observabilidade" (duas faixas). Estender `../../../../../v2/implementacoes/fase2/ob_engine_alerts.sql` e `.../fase2/ob-engine-alert.index.ts`; seguir `.../fase2/ALERTAS-MOTOR-RUNBOOK.md`. **Não reproduzir a implementação.**
 
 ## Critérios de sucesso
 
@@ -53,13 +53,13 @@ Ver `techspec.md` § "Componentes modificados" (`ob_engine_alerts()` + `ob-engin
 
 ## Arquivos relevantes
 
-- `../012_ob_eng_alerts.sql` — **onde as condições `eng_*` e a
+- `../../012_ob_eng_alerts.sql` — **onde as condições `eng_*` e a
   faixa de ciclo de vida realmente ficaram.** O enunciado mandava estender o `fase2/ob_engine_alerts.sql`,
   mas o detector é uma função sql de um `union all` só: não há como acrescentar sem reescrever o corpo
   inteiro, então a definição viva passou a ser esta — e o arquivo de 29/07 ganhou um aviso em bloco,
   porque **reaplicá-lo apagaria as 3 condições novas e o `batch_stuck`**.
 - `.../fase2/ob_engine_alerts.sql` — histórico das 9 condições originais. ⚠️ **não reaplique.**
-- `../../../../v2/implementacoes/fase2/ob-engine-alert.index.ts` — **modificado** (modo de evento,
+- `../../../../../v2/implementacoes/fase2/ob-engine-alert.index.ts` — **modificado** (modo de evento,
   varredura de retentativa, `try/catch` + timeout no fetch, desfazer parcial). Edge **v7** no ar.
 - `.../engajamento/009_ob_eng_tick.sql` — **patch de uma linha**: o INSERT próprio em `ob_alert_log`
   virou chamada ao `ob_eng_lifecycle_log` (um escritor só).

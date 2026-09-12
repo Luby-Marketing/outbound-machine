@@ -53,7 +53,7 @@ DDL completa em `techspec.md` § "Modelos de dados" e § "Sequenciamento do dese
 
 **Resultado (2026-09-09): 68/68 asserções PASS**, sem resíduo (`ob_leads` voltou a 24.142,
 as 4 tabelas com 0 linhas). Suíte em
-`../001_ob_eng_schema.test.sql` — roda no
+`../../001_ob_eng_schema.test.sql` — roda no
 próprio banco, com cenário sintético criado e apagado no fim (inclusive se abortar).
 
 Cobre: defaults · os 3 UNIQUE · todos os CHECK · as FKs simples e compostas · `ends_at`
@@ -66,7 +66,7 @@ Testes negativos são presos ao **SQLSTATE** esperado (23505/23503/23514) — ca
 
 - Migrations **aplicadas** em `nearsmart`: `ob_eng_schema_v1` · `ob_eng_health_view` ·
   `ob_eng_hardening_v1` · `ob_eng_ends_at_trigger_fix` · `ob_eng_health_view_v2`.
-  Snapshot em `../`:
+  Snapshot em `../../`:
   `001_ob_eng_schema.sql` · `002_ob_eng_health_view.sql` · `003_ob_eng_hardening.sql` ·
   `001_ob_eng_schema.test.sql` · `README.md`.
 - `techspec.md` § "Modelos de dados" — fonte da DDL.

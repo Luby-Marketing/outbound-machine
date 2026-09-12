@@ -43,9 +43,9 @@ Nada foi alterado: só leitura e um `ob_eng_tick(true, 50, false)` em dry-run.
 
 | Arquivo | Status | Problemas |
 |---|---|---|
-| `../009_ob_eng_tick.sql` | ❌ Crítico | 2 críticos, 4 major, 6 minor |
-| `../009_ob_eng_tick.test.sql` | ⚠️ Problemas | 2 major (lacunas / asserção não discriminante) |
-| `../README.md` (contratos #49–#60) | ⚠️ Problemas | 2 major (afirmação sem lastro), 1 minor |
+| `../../009_ob_eng_tick.sql` | ❌ Crítico | 2 críticos, 4 major, 6 minor |
+| `../../009_ob_eng_tick.test.sql` | ⚠️ Problemas | 2 major (lacunas / asserção não discriminante) |
+| `../../README.md` (contratos #49–#60) | ⚠️ Problemas | 2 major (afirmação sem lastro), 1 minor |
 | `public.ob_eng_lead_suppression` (banco) | ✅ OK | 0 — md5 idêntico ao snapshot (`d0c3490c82a99f7a6dfbe4d64c8d4a15`) |
 | `public.ob_eng_tick` (banco) | ⚠️ Problemas | drift de comentário vs. snapshot (M-6) |
 | `cron.job` jobid 59 | ✅ OK | minuto/frequência corretos; ver ressalva de dimensionamento em C-1 |

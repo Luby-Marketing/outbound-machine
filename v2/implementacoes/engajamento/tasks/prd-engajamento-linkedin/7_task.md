@@ -56,4 +56,4 @@ Ver `techspec.md` § "Principais interfaces" (`ob_eng_status`), § "Abordagem de
 - RPCs `ob_eng_stop` / `ob_eng_edit_*` / `ob_eng_status` — **novas**.
 - Depende de: ledger/health (2.0), `ob_eng_load_targets` (5.0).
 - `.../motor-outbound-base/references/sql-receitas.md` e `status-campanha-outbound` (report).
-- `../README.md` — contratos #1 (ledger sagrado), #15 (sem rota de remoção) e #16 (escrita só via `ob_eng_record_action`).
+- `../../README.md` — contratos #1 (ledger sagrado), #15 (sem rota de remoção) e #16 (escrita só via `ob_eng_record_action`).

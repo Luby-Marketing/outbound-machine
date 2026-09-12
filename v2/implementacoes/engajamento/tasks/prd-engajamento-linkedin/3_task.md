@@ -42,7 +42,7 @@ Estender a edge `unipile-push` (Deno, arquivo único) com a ação de escrita **
 
 ## Detalhes de implementação
 
-Contrato e endpoints em `techspec.md` § "Principais interfaces", § "Endpoints da API" e § "Pontos de integração". Modificar `../../../../v2/implementacoes/fase2/unipile-push.index.ts` (reúso de `classifyLiError`). **Não reproduzir a implementação** — seguir a spec e o padrão das ações existentes.
+Contrato e endpoints em `techspec.md` § "Principais interfaces", § "Endpoints da API" e § "Pontos de integração". Modificar `../../../../../v2/implementacoes/fase2/unipile-push.index.ts` (reúso de `classifyLiError`). **Não reproduzir a implementação** — seguir a spec e o padrão das ações existentes.
 
 ## Critérios de sucesso
 
@@ -61,8 +61,8 @@ Contrato e endpoints em `techspec.md` § "Principais interfaces", § "Endpoints 
 
 ## Arquivos relevantes
 
-- `../../../../v2/implementacoes/fase2/unipile-push.index.ts` — **modificar** (ações `react`/`unreact`, `classifyLiError`).
-- `../../../../v2/implementacoes/deno.json` — pins de import compartilhados.
+- `../../../../../v2/implementacoes/fase2/unipile-push.index.ts` — **modificar** (ações `react`/`unreact`, `classifyLiError`).
+- `../../../../../v2/implementacoes/deno.json` — pins de import compartilhados.
 - Tabela `ob_eng_actions` (Tarefa 2.0) — destino do ledger.
 - `techspec.md` § "Principais interfaces" / "Pontos de integração" — contrato.
 

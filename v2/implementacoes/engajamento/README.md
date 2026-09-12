@@ -8,12 +8,14 @@ recorrente (reagir aos posts novos do lead por N dias, teto por lead, idempotên
 > reação** (contrato #15). **Toda reação é irreversível pela API** — a remoção é manual, a partir do
 > ledger. Nada aqui pode escrever `undone` nem prometer reversão.
 
-Plano/spec: [`spec/`](spec/) (PRD, techspec, tarefas, reviews, QA, bugs). Convenções da feature: [`CLAUDE.md`](CLAUDE.md).
+Plano/spec: [`tasks/prd-engajamento-linkedin/`](tasks/prd-engajamento-linkedin/) (PRD, techspec, tarefas, reviews, QA, bugs). Convenções da feature: [`CLAUDE.md`](CLAUDE.md).
 Banco: `nearsmart` / `pbvjsixlqnuzcnqahbxu`.
 
 | Arquivo | O que é |
 |---|---|
-| [`spec/`](spec/) | **O plano** — PRD (RF-01…RF-17), techspec, as 10 tarefas, os reviews, o QA e os bugs. Veio do repo `profile_engagement` em 2026-09-11 |
+| [`tasks/prd-engajamento-linkedin/`](tasks/prd-engajamento-linkedin/) | **O plano** — PRD (RF-01…RF-17), techspec, as 10 tarefas, os reviews, o QA e os bugs. Veio do repo `profile_engagement` em 2026-09-11 |
+| [`tasks/prd-comentarios-linkedin/prd.md`](tasks/prd-comentarios-linkedin/prd.md) | A **v2** — comentar publicações (RF-18+). **Só PRD, não construída.** |
+| `create_*.md` · `execute_*.md` | Os prompts que produzem e executam uma feature: PRD → techspec → tarefas → execução → review → QA → bugfix |
 | [`CLAUDE.md`](CLAUDE.md) | Convenções desta feature: fonte da verdade, divergências da techspec, invariantes `ob_eng_*`, não-negociáveis, lições |
 | `001_ob_eng_schema.sql` | 4 tabelas + `li_senders.daily_react_cap` + índices + triggers + RLS |
 | `002_ob_eng_health_view.sql` | View `ob_eng_health` (RF-14) |

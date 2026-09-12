@@ -10,26 +10,26 @@ LinkedIn (v1: curtir/reagir)**: a recurring routine that reacts to a lead's own 
 up before or during outbound.
 
 Until **2026-09-11** the plan lived in a separate, ungitted folder (`C:/dev/Tasks/profile_engagement`) while
-the code lived here. That split is over: the spec moved into `spec/` and the old folder was deleted. Paths
-inside `spec/` were rewritten to relative ones; the prose was left as written, so those files still read as
-the historical record they are — including the passages that describe the two-repo arrangement that no
-longer exists.
+the code lived here. That split is over: that folder's whole contents — `tasks/`, the authoring prompts, this
+file — moved in here unchanged, and the folder was deleted. Only **paths** were rewritten to relative ones;
+the prose was left as written, so these files still read as the historical record they are — including the
+passages describing the two-repo arrangement that no longer exists.
 
 The design record and the work plan:
 
 | Path | What it is |
 |---|---|
-| `spec/prd.md` | The **PRD** — RF-01…RF-17, scope, out-of-scope |
-| `spec/techspec.md` | The **tech spec** — schema, RPCs, edges, sequencing |
-| `spec/tasks.md` | Task index 1.0–10.0 + RF→task coverage map |
-| `spec/N_task.md` | One file per task: requirements, subtasks, tests |
-| `spec/*_task_review.md`, `spec/qa_report.md`, `spec/bugs.md` | Review artefacts, the QA of 2026-09-11 and the bugs it filed |
-| `./README.md` | **The running record** — what exists in the database and the contracts each task established |
-| `./GO-LIVE.md` | Go-live checklist, evidence, pilot plan, emergency stop |
+| `tasks/prd-engajamento-linkedin/prd.md` | The **PRD** — RF-01…RF-17, scope, out-of-scope |
+| `tasks/prd-engajamento-linkedin/techspec.md` | The **tech spec** — schema, RPCs, edges, sequencing |
+| `tasks/prd-engajamento-linkedin/tasks.md` | Task index 1.0–10.0 + RF→task coverage map |
+| `tasks/prd-engajamento-linkedin/N_task.md` | One file per task: requirements, subtasks, tests |
+| `tasks/prd-engajamento-linkedin/*_task_review.md`, `qa_report.md`, `bugs.md` | Review artefacts, the QA of 2026-09-11 and the bugs it filed |
+| [`tasks/prd-comentarios-linkedin/prd.md`](tasks/prd-comentarios-linkedin/prd.md) | The **v2** (comentar, RF-18+) — specced, not built |
+| `create_prd.md`, `create_techspec.md`, `create_tasks.md`, `execute_task.md`, `execute_review.md`, `execute_qa.md`, `execute_bugfix.md` | The authoring/execution prompts that produced and drive the above |
+| [`../../../.claude/agents/task-reviewer.md`](../../../.claude/agents/task-reviewer.md) | Review agent run at the end of each task. **Lives at the repo root**, not here — Claude Code only discovers agents in the project root's `.claude/` |
+| [`./README.md`](README.md) | **The running record** — what exists in the database and the contracts each task established |
+| [`./GO-LIVE.md`](GO-LIVE.md) | Go-live checklist, evidence, pilot plan, emergency stop |
 | `./*.sql`, `./edge-functions/`, `./*.test.sql`, `./*.unit.test.mjs` | The implementation snapshots and their suites (001–016) |
-| [`../../../processo/`](../../../processo/) | The authoring/execution prompts that produced and drive the above (generic to any feature) |
-| [`../../../.claude/agents/task-reviewer.md`](../../../.claude/agents/task-reviewer.md) | Review agent run at the end of each task |
-| [`../comentarios/spec/prd.md`](../comentarios/spec/prd.md) | The **v2** (comentar, RF-18+) — specced, not built |
 
 **Partly built.** As of 2026-09-11 tasks 1.0–9.0 are done and live in the database: the four `ob_eng_*`
 tables plus `ob_eng_events`/`ob_eng_post_candidates`, the `ob_eng_health` view, `ob_eng_record_action`,
@@ -209,9 +209,9 @@ Other conventions:
 
 | Need | Read |
 |---|---|
-| What the feature must do, and what is out of scope | `spec/prd.md` |
-| Schema, RPC signatures, endpoints, build order | `spec/techspec.md` (**check the drift table above first**) |
-| What to build next, and in what order | `spec/tasks.md` → `N_task.md` |
+| What the feature must do, and what is out of scope | `tasks/prd-engajamento-linkedin/prd.md` |
+| Schema, RPC signatures, endpoints, build order | `tasks/prd-engajamento-linkedin/techspec.md` (**check the drift table above first**) |
+| What to build next, and in what order | `tasks/prd-engajamento-linkedin/tasks.md` → `N_task.md` |
 | **Engine contract: tables, columns, touch types, gotchas** | `../../../plugins/outbound-campaigns/skills/motor-outbound-base/references/contrato-motor.md` |
 | The exact SQL patterns to mirror (load, window, logging) | `.../motor-outbound-base/references/sql-receitas.md` |
 | **How to talk to the user — the pt-BR UX rule** | `.../motor-outbound-base/references/como-falar-com-usuario.md` |
@@ -236,13 +236,13 @@ task 8.0) · [`../fase2/ob-engine-alert.index.ts`](../fase2/ob-engine-alert.inde
 ## How the two pieces relate
 
 ```
-outbound-machine/  (this repo)                    Supabase nearsmart
-────────────────────────────────────────          (pbvjsixlqnuzcnqahbxu)
-v2/implementacoes/engajamento/                    ──────────────────────
-  spec/     the PLAN — PRD · techspec · tasks  →  what actually runs
-  *.sql     migration snapshots                →  tables · RPCs · crons
-  edge-functions/                              →  edge functions · Vault
-plugins/outbound-campaigns/  the team-facing skills   ★ SOURCE OF TRUTH
+outbound-machine/  (this repo)                      Supabase nearsmart
+──────────────────────────────────────────          (pbvjsixlqnuzcnqahbxu)
+v2/implementacoes/engajamento/   ← this folder      ──────────────────────
+  tasks/prd-*/   the PLAN — PRD · techspec · tasks  →  what actually runs
+  create_*.md · execute_*.md   the prompts          →  tables · RPCs · crons
+  *.sql · edge-functions/      the snapshots        →  edge functions · Vault
+plugins/outbound-campaigns/   the team-facing skills   ★ SOURCE OF TRUTH
 ```
 
 The repo plans and records; the database is where it actually lives. The plugin is loaded from the repo root
@@ -250,17 +250,17 @@ The repo plans and records; the database is where it actually lives. The plugin 
 `motor-outbound-base`, `criar-campanha-outbound`, `adicionar-leads-campanha`, `status-campanha-outbound`,
 `bloqueio-empresas`, `engajamento`.
 
-**Why the feature lives in this repo** (decided 2026-09-09 for the code, 2026-09-11 for the spec): the
+**Why the feature lives in this repo** (decided 2026-09-09 for the code, 2026-09-11 for the plan): the
 engagement routine is generic, reusable engine capability — *máquina*, not *campanha*. The repo's golden rule
 ([`../../README.md`](../../README.md)) is that a **new repo is for a single running campaign**, not for engine
 features; an engine feature's docs belong in the Máquina folders. Practically, the skill also *cannot* live
 anywhere else: it has to sit beside the other plugin skills to load `motor-outbound-base`, and the plugin is
 published from this repo root.
 
-**Going forward, one folder per feature**: `v2/implementacoes/<feature>/` holds `spec/` (PRD, techspec,
-tasks) next to the migrations, edges and suites. `engajamento/` and `comentarios/` are the first two. The
-older `fase1/ fase2/ fase2d/` folders are **chronological** — snapshots of what shipped when — and stay as
-they are; [`../INDEX.md`](../INDEX.md) maps feature → files for those.
+**Going forward, one folder per feature**: `v2/implementacoes/<feature>/` holds `tasks/prd-<feature>/` (PRD,
+tech spec, task files) and the authoring prompts next to the migrations, edges and suites. The older
+`fase1/ fase2/ fase2d/` folders are **chronological** — snapshots of what shipped when — and stay as they
+are; [`../INDEX.md`](../INDEX.md) maps feature → files for those.
 
 ## Live systems — do not disturb casually
 

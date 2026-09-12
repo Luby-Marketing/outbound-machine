@@ -74,15 +74,15 @@ histórico**; as pastas **por feature** são a regra going-forward — plano (`s
 
 | Feature / assunto | Arquivos |
 |---|---|
-| **Rotina de Engajamento LinkedIn** (`ob_eng_*`, curtir/reagir) | **`engajamento/`** — `spec/` (PRD, techspec, 10 tarefas, reviews, QA, bugs), `001`–`016`, `edge-functions/ob-eng-scan-posts/`, `GO-LIVE.md`, `CLAUDE.md`, `README.md` (registro vivo dos contratos) |
-| **Comentários no LinkedIn** (v2 do engajamento, RF-18+) | **`comentarios/`** — só `spec/prd.md`. **Não construído.** |
+| **Rotina de Engajamento LinkedIn** (`ob_eng_*`, curtir/reagir) | **`engajamento/`** — `tasks/prd-engajamento-linkedin/` (PRD, techspec, 10 tarefas, reviews, QA, bugs), `001`–`016`, `edge-functions/ob-eng-scan-posts/`, `GO-LIVE.md`, `CLAUDE.md`, `README.md` (registro vivo dos contratos) |
+| **Comentários no LinkedIn** (v2 do engajamento, RF-18+) | **`engajamento/tasks/prd-comentarios-linkedin/prd.md`** — só o PRD. **Não construído.** |
 | **Enriquecimento via Apollo** (`ob-enrich-leads`) | `enriquecimento/` + `PLANO-ob-enrich-leads.md` |
 | Canal e-mail (`ob_*`, Resend + IMAP) | `fase1/` · `fase2/` · `../ARQUITETURA-v3-outbound-email.md` |
 | Canal LinkedIn (`li_*`, Unipile) + merge no `ob_*` | `fase2/` · `../ARQUITETURA-v2-unipile-canal-linkedin.md` · `../PLANO-FASE2-merge-linkedin.md` |
 | Alertas de saúde do motor (`ob_engine_alerts`, Discord) | `fase2/ob_engine_alerts.sql` · `fase2/ob-engine-alert.index.ts` · `fase2/ALERTAS-MOTOR-RUNBOOK.md` · **detector vivo em `engajamento/012_ob_eng_alerts.sql`** (13 condições, um `union all` só) |
 | IA de copy do e-mail | `fase2d/` + `fase2d/HANDOFF-2d.md` |
 | Lista de bloqueio de empresas (`block_company`) | `fase2/` (6 migrations) + `../../plugins/tarefas/bloqueio-empresas/` (as 18 tarefas) |
-| **Como especificar e construir uma feature nova** | **`../../processo/`** — PRD → techspec → tarefas → execução → review → QA → bugfix |
+| **Como especificar e construir uma feature nova** | **`engajamento/create_*.md` e `engajamento/execute_*.md`** — PRD → techspec → tarefas → execução → review → QA → bugfix. Genéricos; `engajamento/` é o modelo a copiar |
 
 ---
 

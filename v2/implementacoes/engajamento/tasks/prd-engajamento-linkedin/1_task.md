@@ -32,7 +32,7 @@ Criar o `CLAUDE.md` na raiz de `C:/dev/Tasks/profile_engagement/`, que hoje não
 
 ## Detalhes de implementação
 
-Espelhar a estrutura de `../../../../CLAUDE.md` (seções "What this repository is", "Where to start reading", "Working conventions", "Live systems", "Lessons encoded"). O conteúdo técnico de referência já está em `techspec.md` (§ Arquitetura do sistema, § Considerações técnicas, § Arquivos relevantes e dependentes) e no `prd.md` (§ Restrições técnicas). **Não** reproduzir SQL nem implementação — este é um documento de orientação.
+Espelhar a estrutura de `../../../../../CLAUDE.md` (seções "What this repository is", "Where to start reading", "Working conventions", "Live systems", "Lessons encoded"). O conteúdo técnico de referência já está em `techspec.md` (§ Arquitetura do sistema, § Considerações técnicas, § Arquivos relevantes e dependentes) e no `prd.md` (§ Restrições técnicas). **Não** reproduzir SQL nem implementação — este é um documento de orientação.
 
 > Como é um entregável de **documentação**, "testes" = **verificação automatizável de veracidade** (todo caminho/tabela/comando citado existe e roda), não testes de código.
 
@@ -52,6 +52,6 @@ Espelhar a estrutura de `../../../../CLAUDE.md` (seções "What this repository 
 ## Arquivos relevantes
 
 - `C:/dev/Tasks/profile_engagement/CLAUDE.md` — **novo** (entregável).
-- `../../../../CLAUDE.md` — modelo de estilo/estrutura.
+- `../../../../../CLAUDE.md` — modelo de estilo/estrutura.
 - `prd.md`, `.../techspec.md` — fonte do conteúdo.
 - `outbound-campaigns/skills/motor-outbound-base/references/contrato-motor.md`, `.../como-falar-com-usuario.md` — âncoras a citar.

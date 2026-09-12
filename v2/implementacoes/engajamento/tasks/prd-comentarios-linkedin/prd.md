@@ -1,7 +1,7 @@
 # Documento de Requisitos do Produto (PRD)
 ## Comentários no LinkedIn — v2 da Rotina de Engajamento
 
-> **Nota de escopo:** este PRD cobre a **v2** — **comentar publicações de leads**. O **v1 (curtir/reagir)** tem PRD próprio em `../../engajamento/spec/prd.md` e **continua valendo integralmente**: alvo, contas, rodízio, janela, supressões, parar, editar, status e pt-BR não se repetem aqui. Os requisitos **começam em RF-18**, continuando a numeração do v1 (que vai até RF-17), para não quebrar o mapa RF→tarefa.
+> **Nota de escopo:** este PRD cobre a **v2** — **comentar publicações de leads**. O **v1 (curtir/reagir)** tem PRD próprio em `../prd-engajamento-linkedin/prd.md` e **continua valendo integralmente**: alvo, contas, rodízio, janela, supressões, parar, editar, status e pt-BR não se repetem aqui. Os requisitos **começam em RF-18**, continuando a numeração do v1 (que vai até RF-17), para não quebrar o mapa RF→tarefa.
 
 ## Visão Geral
 
