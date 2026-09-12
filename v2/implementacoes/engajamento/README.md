@@ -8,11 +8,13 @@ recorrente (reagir aos posts novos do lead por N dias, teto por lead, idempotên
 > reação** (contrato #15). **Toda reação é irreversível pela API** — a remoção é manual, a partir do
 > ledger. Nada aqui pode escrever `undone` nem prometer reversão.
 
-Plano/spec: `profile_engagement/tasks/prd-engajamento-linkedin/` (PRD, techspec, tasks).
+Plano/spec: [`spec/`](spec/) (PRD, techspec, tarefas, reviews, QA, bugs). Convenções da feature: [`CLAUDE.md`](CLAUDE.md).
 Banco: `nearsmart` / `pbvjsixlqnuzcnqahbxu`.
 
 | Arquivo | O que é |
 |---|---|
+| [`spec/`](spec/) | **O plano** — PRD (RF-01…RF-17), techspec, as 10 tarefas, os reviews, o QA e os bugs. Veio do repo `profile_engagement` em 2026-09-11 |
+| [`CLAUDE.md`](CLAUDE.md) | Convenções desta feature: fonte da verdade, divergências da techspec, invariantes `ob_eng_*`, não-negociáveis, lições |
 | `001_ob_eng_schema.sql` | 4 tabelas + `li_senders.daily_react_cap` + índices + triggers + RLS |
 | `002_ob_eng_health_view.sql` | View `ob_eng_health` (RF-14) |
 | `003_ob_eng_hardening.sql` | **Obrigatório**: grants, completude do ledger, FKs compostas, `ends_at` derivado |
@@ -281,7 +283,7 @@ existe `ob_eng_events`. Não tente "espelhar em `ob_activities`" — vai bater e
 
 Cole `004_005_executor.test.sql` inteiro em `execute_sql`. **61/61 PASS** em 2026-09-09, sem resíduo.
 A parte HTTP não roda daqui (precisa do segredo e da rede) — o roteiro dela está em
-`profile_engagement/tasks/prd-engajamento-linkedin/3_task.md`.
+`spec/3_task.md`.
 
 
 ---
@@ -290,7 +292,7 @@ A parte HTTP não roda daqui (precisa do segredo e da rede) — o roteiro dela e
 
 O teste real de 2026-09-09 (tarefa 3.6b) provou que **não há rota de remoção de reação** na API v1
 da instância `api50.unipile.com:18017` (detalhe no contrato #15 e em
-`profile_engagement/tasks/prd-engajamento-linkedin/3_task.md`). **Decisão de produto tomada no mesmo
+`spec/3_task.md`). **Decisão de produto tomada no mesmo
 dia: o requisito saiu do v1** — PRD, techspec e `tasks.md` já refletem isso.
 
 O que isso muda para as próximas tarefas:
@@ -1823,7 +1825,7 @@ select p.proname,
 
 ## Correções do QA de 2026-09-11 (bugfix)
 
-O QA da feature (`profile_engagement/tasks/prd-engajamento-linkedin/qa_report.md`) aprovou com ressalvas e
+O QA da feature (`spec/qa_report.md`) aprovou com ressalvas e
 registrou cinco bugs baixos em `bugs.md`. Os cinco foram corrigidos no mesmo dia, cada um com teste que **reprova
 quando a correção é revertida** (a prova de cada um está no `bugs.md`). Mudou:
 - **no banco**, uma migration: `ob_eng_alerts_v3_notifiable_hardening`;

@@ -25,15 +25,20 @@ Edge Functions (Deno). Não há UI.
 | Alertas de saúde do motor / webhook de recebimento | [`v2/implementacoes/fase2/ALERTAS-MOTOR-RUNBOOK.md`](v2/implementacoes/fase2/ALERTAS-MOTOR-RUNBOOK.md) |
 | **Todas as credenciais necessárias** — nomes e onde moram | [`CREDENCIAIS.md`](CREDENCIAIS.md) |
 | Convenções para agentes de IA trabalhando no repo | [`CLAUDE.md`](CLAUDE.md) |
+| **Especificar e construir uma feature nova** (PRD → techspec → tarefas → execução) | [`processo/README.md`](processo/README.md) |
+| A rotina de engajamento no LinkedIn (`ob_eng_*`) — plano e código | [`v2/implementacoes/engajamento/`](v2/implementacoes/engajamento/) |
 
 ## Estrutura
 
 ```
 v2/                          arquitetura, manuais e planos do motor
-v2/implementacoes/           o que foi de fato aplicado (migrations .sql + edge functions .ts), por fase
-  ├── fase1/ fase2/ fase2d/  e-mail, LinkedIn, copy por IA
+v2/implementacoes/           o que foi de fato aplicado (migrations .sql + edge functions .ts)
+  ├── fase1/ fase2/ fase2d/  por FASE (histórico) — e-mail, LinkedIn, copy por IA
   ├── enriquecimento/        ob-enrich-leads (Apollo)
+  ├── engajamento/           por FEATURE — rotina de curtir/reagir: spec/ + .sql + edges + suítes
+  ├── comentarios/           por FEATURE — comentar (v2): só spec/, não construído
   └── 00{1..6}_*.sql         ⚠️ rascunho ORIGINAL, SUPERADO — não leia como atual
+processo/                    os prompts que produzem uma feature: PRD → techspec → tarefas → execução
 plugins/outbound-campaigns/  plugin do Claude Code que o time de marketing usa para operar o motor
 ```
 
