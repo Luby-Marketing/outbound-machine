@@ -40,3 +40,7 @@ desktop.ini
 .idea/
 .vscode/
 
+
+# Bytecode do Python (os runners de mutante sao scripts, nao pacote)
+__pycache__/
+*.pyc

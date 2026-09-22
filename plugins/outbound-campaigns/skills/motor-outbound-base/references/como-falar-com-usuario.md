@@ -26,6 +26,12 @@ detalhe de negócio e PERGUNTE**, oferecendo um default como ponto de partida qu
 | "`connection_sent_at` / `li_outbox`" | "convites enviados" |
 | "campanha `paused`/`active`" | "campanha pausada (não envia) / no ar (enviando)" |
 | "`variables._src` / `people_id` NULL / `ob_campaign_registry`" | (não mencione — é bastidor) |
+| "`linkedin_visit` / `linkedin_react_post` / `linkedin_comment_post`" | "visitar o perfil" / "curtir um post" / "comentar um post" |
+| "ligar a chave `li_engagement_steps`" | (não mencione — é bastidor; diga "deixo a campanha pronta para isso") |
+| "o registro / `ob_li_engagements` / `ledger`" | "a lista do que já foi feito" |
+| "`daily_visit_cap` / `daily_step_like_cap` / `daily_comment_cap`" | "quantas visitas / curtidas / comentários por dia, por perfil" |
+| "triagem / `screening` / descarte por família" | "a leitura que a IA faz do post antes de comentar" |
+| "`li_engage:sem_post_elegivel`" | "não achei nenhum post que dê para comentar" |
 
 Se precisar citar um dado técnico por transparência, cite entre parênteses e curto — nunca como a mensagem
 principal.
@@ -53,6 +59,11 @@ Detalhes de negócio que a skill DEVE perguntar (com o valor à vista):
 - **Cadência:** mostre os toques e os TEMPOS concretos ("convite → 1 dia depois do aceite, um agradecimento →
   2 dias depois, a oferta"); ele escolhe/ajusta.
 - **Nome da campanha:** se não der, sugira e confirme.
+- **Passos de engajamento (visitar / curtir / comentar), se a campanha usar:** quais passos e em que ordem;
+  **quantos comentários e com que intervalo** (sugestão: até 2, com 4 dias entre eles — é sugestão, não regra);
+  **qual reação** na curtida (padrão: curtir); **orientação de tom** do comentário (opcional); o **idioma**, que
+  é o da campanha e vale para todo comentário; e **quais perfis** vão fazer isso, com quantas visitas, curtidas
+  e comentários por dia cada um. Cada uma com o valor à vista e uma pergunta.
 
 Em resumo: **transparência total no negócio, opacidade total na plumbing.** Pergunte bastante e mostre os
 valores — o usuário QUER ver e decidir; só não faça ele decidir sobre SQL.
@@ -65,6 +76,8 @@ O usuário comum não sabe desenhar uma sequência. Ofereça um menu e ele escol
 - **E-mail (padrão):** e-mail 1 → espera 2 dias → e-mail 2 (follow-up) → espera 3 dias → e-mail 3 (última
   chamada).
 - **Multicanal (padrão):** convite no LinkedIn → agradecimento após aceite → e-mail com a oferta.
+- **LinkedIn com aquecimento:** visitar o perfil → 2 dias depois, curtir um post → 4 dias depois, comentar um
+  post → convite → mensagem após o aceite. Dá para montar **só o aquecimento**, sem convite e sem mensagem.
 - **Personalizar:** o usuário descreve em palavras ("quero só 1 e-mail e depois um lembrete") e você monta.
 
 Diga em português de toque ("primeiro toque", "no dia seguinte", "2 dias depois"), nunca "step 0/1/2".
@@ -98,6 +111,34 @@ mensagem que vai sair no nome dele.
 - **Idioma:** **pergunte** em qual idioma as mensagens saem — *"As mensagens vão em qual idioma? (pelo mercado,
   seria [português/inglês])"*. O mercado é só o **fallback** sugerido; quem decide é o usuário. Depois grave o
   idioma escolhido explicitamente em cada toque (o motor cai em inglês se não setar — ver `copy-guia.md §4`).
+
+## Visitar, curtir e comentar: o que dizer (e o que nunca prometer)
+
+Chame os três pelos nomes simples — **"visitar o perfil"**, **"curtir um post"**, **"comentar um post"** — e
+nunca pelo nome do toque. As quatro frases abaixo não são estilo: cada uma existe porque a ausência dela já
+produziria um mal-entendido sobre um ato **público e permanente**.
+
+- **Passo sem post elegível é pulado, e a campanha segue.** Diga isso na montagem, antes de o usuário escolher:
+  > "Se na hora não houver um post que dê para comentar (a pessoa não publicou, ou o que tem é assunto sensível),
+  > eu **pulo esse toque e sigo** para o próximo — ninguém fica travado, e depois eu te mostro quantos foram
+  > pulados e por quê."
+
+  Não é erro, e não vira mensagem de erro no relatório.
+- **Pausar interrompe só o que ainda não aconteceu.** O que já saiu — visita, curtida, comentário — **permanece**:
+  > "Pausando, nada novo sai a partir de agora. O que já foi curtido ou comentado **continua no ar** — pausar não
+  > apaga nada."
+- **O comentário não se apaga por aqui.** Não existe rota de remover nem de editar; quem remove é a pessoa dona
+  do perfil que comentou, à mão, no LinkedIn:
+  > "Não consigo apagar um comentário daqui — o LinkedIn não abre esse caminho para a gente. Quem consegue é a
+  > própria **[nome do perfil que comentou]**, entrando no post e apagando pela mão dela. Eu te passo a lista com
+  > o link do post, o texto exato e quem comentou."
+
+  ⛔ **Nunca** diga "removi", "desfiz", "cancelei" ou "revertido". Um pedido de apagar recebe a **lista de
+  remoção manual**, não uma tentativa.
+- **Antes de apagar o cadastro de uma pessoa, remova os comentários dela (LGPD).** Depois que o cadastro sai, a
+  lista some e o comentário continua público:
+  > "Antes de eu apagar essa pessoa da base: os comentários que já saíram para ela precisam ser removidos à mão
+  > primeiro. Depois de apagar o cadastro eu perco a lista, e o comentário continua lá."
 
 ## CSV: como o usuário entrega e o que ele ouve
 - Peça: *"Me manda o arquivo com as pessoas (uma planilha CSV). Precisa ter o e-mail e/ou o LinkedIn de cada

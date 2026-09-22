@@ -56,6 +56,16 @@ com um default como ponto de partida. Vale para TODAS as skills do plugin.
    **entrada de leads** (criar campanha / adicionar leads) e ao **bloquear uma empresa** (varredura de quem já
    está matriculado). Quem já estava dentro antes de a empresa ser bloqueada **continua recebendo** até alguém
    rodar a varredura. O gerador offline `scripts/csv_to_ob_leads.py` **não confere nada disso**.
+7. **Visitar, curtir e comentar são passos da cadência desde 17/09 — e só em campanha NOVA.** Eles só executam
+   com a chave `li_engagement_steps` ligada, e o banco só deixa ligá-la com a campanha **pausada** e **sem
+   ninguém carregado** (e com `language` em todo passo de comentário que já exista). Ordem: criar pausada →
+   sequência com os passos e o **idioma** → ligar a chave → carregar os leads → status e prévia → resumo →
+   "sim" → ativar (`sql-receitas.md §3b`). Carregar antes **fecha a porta para sempre** naquela campanha; e
+   um passo de comentário criado **depois** de a chave ligar não é conferido por ninguém, então
+   `resumo_ativacao.comentarios_sem_idioma` tem de ser **zero** antes de ativar. **O comentário é
+   irreversível** (não há rota de apagar; só a pessoa dona do perfil remove, à mão) e o resumo do RF-42 antes
+   de ativar é obrigatório. Desligar a chave numa campanha no ar **não para: pula** os passos e avança a
+   matrícula.
 
 ## O que este plugin NÃO faz
 Não mexe na campanha **Talent Pool** ao vivo (tem RUNBOOK próprio). Não faz e-mail marketing em massa

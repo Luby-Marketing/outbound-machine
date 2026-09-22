@@ -37,6 +37,15 @@
 -- -----------------------------------------------------------------------------
 -- 1) ob_eng_lead_suppression — RF-09 em runtime
 -- -----------------------------------------------------------------------------
+-- >>> CORPO SUPERADO em 2026-09-16 (tarefa 3.0 de prd-comentarios-linkedin). O
+-- corpo vivo e a referencia da conferencia arquivo = banco (#111) passaram a ser
+-- os de 022_ob_eng_lead_suppression_opt_out.sql: o predicado de opt-out (a coluna
+-- opt_out da base, a CTE sup e a CTE parou) virou uma chamada a ob_lead_opt_out
+-- (021), o dono unico das quatro fontes. Bloqueio, resposta, prioridade, assinatura
+-- e grants nao mudaram, e o resultado e o mesmo para todo lead (suite 022). Este
+-- corpo fica como registro do que a 6.0 aplicou. Banco novo: este arquivo, depois
+-- a 021, depois a 022.
+--
 -- Os MESMOS predicados que a 5.0 aplica na carga (contrato #35), reaplicados no
 -- tick porque o mundo muda entre carregar e reagir: a pessoa responde, pede
 -- descadastro, ou a empresa dela entra na lista de bloqueio depois do load.

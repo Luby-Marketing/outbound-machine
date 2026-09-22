@@ -67,13 +67,13 @@ select name, created_at::date from vault.secrets order by name;
 | Nome | Serviço | Quem usa |
 |---|---|---|
 | `OB_PUSH_SECRET` | interno | `email-push` · `email-push-batch` · `email-reply-check` · `ob-ingest-leads` · `ob-enrich-leads` · `gen-email-copy` |
-| `LI_PUSH_SECRET` | interno | `unipile-push` · `unipile-accounts` · `unipile-admin` · `unipile-accept-reconcile` · `ob-profile-insights` · `warmup-send` · `warmup-alert` · `ob-engine-alert` |
+| `LI_PUSH_SECRET` | interno | `unipile-push` · `unipile-accounts` · `unipile-admin` · `unipile-accept-reconcile` · `ob-profile-insights` · `warmup-send` · `warmup-alert` · `ob-engine-alert` · `ob-eng-scan-posts` · `ob-li-engage` |
 | `RESEND_API_KEY` | **Resend** | `email-push` · `email-push-batch` · `email-inbound` · `warmup-send` |
 | `RESEND_WEBHOOK_SECRET` | **Resend** | `resend-webhook` · `email-inbound` — valida a assinatura do webhook de eventos |
 | `RESEND_INBOUND_SECRET` | **Resend** | `email-inbound` — valida o webhook de **recebimento** |
-| `UNIPILE_API_KEY` | **Unipile** | as 4 `unipile-*` · `ob-profile-insights` |
+| `UNIPILE_API_KEY` | **Unipile** | as 4 `unipile-*` · `ob-profile-insights` · `ob-eng-scan-posts` · `ob-li-engage` |
 | `UNIPILE_DSN` | **Unipile** | idem — é o host da sua instância, vem junto com a chave |
-| `OPENROUTER_API_KEY` | **OpenRouter** | `gen-li-copy` · `gen-email-copy` · `ob-profile-insights` · `unipile-admin` — é o que paga a copy por IA |
+| `OPENROUTER_API_KEY` | **OpenRouter** | `gen-li-copy` · `gen-email-copy` · `ob-profile-insights` · `unipile-admin` · `ob-eng-scan-posts` (triagem de curtida) · `ob-li-engage` (as duas triagens, o redator e o juiz do comentário; sempre com `data_collection:"deny"`). É o que paga a IA |
 | `APOLLO_API_KEY` | **Apollo.io** | `ob-enrich-leads` |
 | `DISCORD_WEBHOOK_URL` | **Discord** | `ob-engine-alert` · `warmup-alert` — canal de alertas |
 | `DISCORD_WEBHOOK_URL_US` | **Discord** | `email-inbound` · `unipile-admin` — canal do mercado US |

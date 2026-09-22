@@ -8,7 +8,7 @@ sem tocar em SQL na mão.
 
 | Comando | Skill | O que faz |
 |---|---|---|
-| `/campanha-nova` | `criar-campanha-outbound` | Cria uma campanha do zero: campanha (paused) → senders → cadência → copy → leads (CSV) → load → revisão → **go-live**. |
+| `/campanha-nova` | `criar-campanha-outbound` | Cria uma campanha do zero: campanha (paused) → senders → cadência (inclusive **visitar o perfil, curtir e comentar**) → copy → leads (CSV) → load → revisão → **go-live**. |
 | `/campanha-leads` | `adicionar-leads-campanha` | Adiciona um lote novo de leads (CSV) a uma campanha existente. Avisa se a campanha está `active` (envia já). |
 | `/campanha-status` | `status-campanha-outbound` | Report de andamento (só leitura): funil real por canal, enrollments, erros, taxas. |
 | `/bloqueio` | `bloqueio-empresas` | Mantém a lista de empresas que **não** devem ser prospectadas: bloquear · liberar · consultar. Ao bloquear, varre quem daquela empresa já está em campanha e oferece parar. |
@@ -27,6 +27,19 @@ Ela pode existir **sozinha**, sem e-mail e sem convite.
 > isso com todas as letras, diz quantas reações permanecem no ar quando você para, e responde a um pedido de
 > desfazer com a **lista de publicações para remoção manual** (com o perfil que curtiu — só ele consegue
 > descurtir). Empresa bloqueada, opt-out e quem já respondeu ficam de fora **sempre**, sem rota de exceção.
+
+### Sobre visitar, curtir e comentar na cadência (desde a v0.5)
+Além da rotina do `/engajamento`, os três viraram **toques de uma campanha**: visitar o perfil, curtir um post
+e comentar um post entram na sequência ao lado de convite e mensagem, montados no `/campanha-nova`. Dá para
+fazer uma campanha **só de aquecimento**. O `/campanha-status` mostra o volume de cada um junto do resto, a
+lista dos comentários publicados, os toques pulados e as respostas.
+
+> ⚠️ **O comentário é público e permanente.** Não existe apagar nem editar pela integração — só a pessoa dona do
+> perfil que comentou remove, à mão, no LinkedIn. Por isso: eles entram **só em campanha nova** (montados antes
+> de as pessoas entrarem), cada post passa por uma leitura da IA antes (luto, demissão, política e polêmica
+> ficam de fora), o texto é conferido antes de sair, os limites são baixos (30 visitas / 15 curtidas / **8
+> comentários** por perfil por dia) e a campanha **só vai ao ar depois de um resumo com exemplos reais e um
+> "sim" explícito**. Pausar interrompe o futuro — **não apaga** o que já saiu.
 
 ### Sobre a lista de bloqueio
 A conferência acontece **sozinha** quando entram leads (nas duas skills de entrada): se alguém da lista aparecer

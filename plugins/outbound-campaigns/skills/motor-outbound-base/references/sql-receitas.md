@@ -147,6 +147,106 @@ INSERT INTO ob_steps (sequence_id, sort_order, type, content) VALUES
 
 ---
 
+## §3b — Passos de engajamento: visitar, curtir e comentar
+
+⛔ **SIGA ESTA ORDEM.** O banco não confere "ordem": ele confere **três coisas no instante em que a chave é
+ligada** — campanha `paused`, **zero matrícula** e `language` em todo passo de comentário **que já existir**.
+Duas consequências, e as duas doem:
+1. **Carregar os leads antes fecha a porta para sempre.** A chave não volta mais nessa campanha, e a correção é
+   montar outra do zero. Esta é a trava de verdade.
+2. **Ligar a chave cedo demais não é barrado, e é aí que mora a armadilha:** ligar numa campanha **sem
+   sequência** passa, e um passo de comentário criado **depois** nunca é conferido pelo trigger. Ele não
+   comentaria nunca (`li_engage:sem_idioma`) e sumiria do resumo. Por isso a conferência do item (c) —
+   `resumo_ativacao.comentarios_sem_idioma` **igual a zero** — é obrigatória antes de ativar, toda vez que a
+   sequência mudar depois que a chave ligou.
+
+```
+§1 criar pausada → §2 remetentes → §3/§3b sequência com os passos e o idioma → §3b (b) LIGAR A CHAVE
+  → §6 carregar leads → §3b (c) status e prévia → resumo do RF-42 → "sim" do usuário → §7 ativar
+```
+
+### (a) Os passos, na sequência do §3
+
+```sql
+INSERT INTO ob_steps (sequence_id, sort_order, type, content) VALUES
+ ('<SEQ_ID>', 0, 'linkedin_visit',        '{}'),
+ ('<SEQ_ID>', 1, 'wait',                  '{"days":2}'),
+ ('<SEQ_ID>', 2, 'linkedin_react_post',   '{"reaction_type":"linkedin_like"}'),
+ ('<SEQ_ID>', 3, 'wait',                  '{"days":4}'),
+ ('<SEQ_ID>', 4, 'linkedin_comment_post', '{"language":"pt-BR","tone_hint":"<orientação de tom, opcional>"}'),
+ ('<SEQ_ID>', 5, 'end',                   '{}');
+```
+> `language` é **obrigatório em TODO passo de comentário** e é o idioma da campanha (o mesmo que você grava nos
+> demais toques). Sem ele a chave nem liga, e em execução o passo seria pulado. `tone_hint` é opcional.
+> Reações aceitas: `linkedin_like` (default), `linkedin_celebrate`, `linkedin_support`, `linkedin_love`,
+> `linkedin_insightful`, `linkedin_funny`.
+
+### (b) Ligar a chave — **antes** de carregar os leads
+
+```sql
+UPDATE ob_campaigns SET li_engagement_steps = true WHERE id = '<CAMPAIGN_ID>';
+```
+As três recusas do banco (todas `22023`), e o que dizer ao usuário:
+
+| Recusa do banco | O que aconteceu | O que fazer |
+|---|---|---|
+| `so pode ser ligada com a campanha pausada` | a campanha já está no ar | não ligue: os passos novos entram só em campanha nova |
+| `so pode ser ligada em campanha sem leads carregados` | as pessoas já entraram | monte uma campanha nova e carregue nela |
+| `passo(s) de comentario sem idioma definido` | faltou o idioma em algum passo | grave o idioma nos passos e tente de novo |
+
+### (c) Status e prévia (só leitura; nada é publicado)
+
+```sql
+SELECT ob_li_engagement_status('<CAMPAIGN_ID>');
+```
+Devolve `volume`, `comentarios_publicados` (a lista de remoção manual), `pode_ter_sido_publicado`,
+`pulados_por_motivo`, `descartes_por_familia`, `falhas_por_motivo`, `respostas`, `cotas`, `metricas` e
+`resumo_ativacao`. O segundo argumento (opcional) filtra por lead.
+
+⛔ **Duas leituras obrigatórias antes de ativar**, as duas em `resumo_ativacao`:
+- **`comentarios_sem_idioma` = 0.** Diferente de zero, aquele passo nunca comenta — e o trigger não pega isso
+  quando o passo nasceu depois da chave (limite conhecido, item 2 acima).
+- **`chave_ligada` = true** e **`campanha_pausada` = true.** Chave desligada = os passos são **pulados** com a
+  matrícula avançando; campanha já ativa = não havia por que passar por aqui.
+
+E o teto de cada perfil sai de `cotas[]` (`visita.teto`, `curtida.teto`, `comentario.teto`): é **da conta**,
+vale para **todas as campanhas** dela e pode ter sido baixado. Nunca repita os padrões de cor.
+
+**Exemplos reais de comentário** para o resumo do RF-42 — escreve nada e publica nada:
+
+```bash
+# o segredo sai do Vault (via MCP):
+#   select decrypted_secret from vault.decrypted_secrets where name='LI_PUSH_SECRET' limit 1;
+curl -s -X POST https://pbvjsixlqnuzcnqahbxu.supabase.co/functions/v1/ob-li-engage \
+  -H "x-li-secret: $SECRET" -H 'Content-Type: application/json' \
+  -d '{"action":"preview","campaign_id":"<CAMPAIGN_ID>","limit":3}'
+```
+- `limit` vai de **1 a 3**; a prévia tenta no máximo **10 pessoas**, varrendo até 100 matrículas.
+- Volta com `exemplos[]` (`lead_nome`, `empresa`, `conta_nome`, `post_url`, `publicado_em`, `idioma`,
+  `comentario`), `completo`, `motivo_parada`, `leads_tentados`, `ignorados[]` e `contas_sem_leitura[]`.
+- `motivo_parada` explica por que veio menos exemplo do que o pedido. São **oito**, e todos têm tradução:
+  `limite_atingido` (veio tudo), `orcamento_de_tempo` (a prévia tem ~2 min; peça de novo),
+  `balde_de_leitura_vazio` (a conta está lendo para os convites no ar; tente mais tarde),
+  `barreira_indisponivel` (a IA que lê o post não respondeu agora — **nada foi decidido nem gravado**; tente de
+  novo), `maximo_de_leads_tentados`, `leads_esgotados`, `matriculas_varridas` (a varredura de 100 matrículas
+  acabou antes das pessoas), `erro_de_configuracao` (`ok:false`, HTTP 502 — é problema nosso, não do lead).
+- `ignorados[]` diz, **por pessoa**, por que ela nem foi tentada (sem LinkedIn, pediu para parar, conta
+  inativa, sem leitura disponível…). Some-os na fala em vez de listar um a um.
+- Recusas: **401** segredo errado · **404** campanha inexistente · **409** campanha sem passo de comentário ou
+  com passo sem idioma (`step_ids` diz quais).
+
+### (d) Parada de emergência
+
+```sql
+-- para a campanha inteira (o gesto normal)
+UPDATE ob_campaigns SET status='paused' WHERE id='<CAMPAIGN_ID>';
+-- para só os comentários daquela conta, em TODAS as campanhas (não expira)
+UPDATE li_senders SET daily_comment_cap = 0 WHERE unipile_account_id = '<unipile_account_id>';
+```
+⛔ **Não desligue a chave de uma campanha no ar** para parar: isso **pula** os passos e avança a matrícula.
+
+---
+
 ## §4 — Copy
 
 ### §4a — Reusar: listar o que existe e está ativo
@@ -253,6 +353,8 @@ SELECT ob_tick(true, 50, false);
 --    do gen-li-copy no histórico do projeto). NÃO gere copy contra leads reais fora do fluxo.
 
 -- GO-LIVE (só após confirmação explícita do usuário):
+-- ⛔ Campanha com visitar/curtir/comentar: o "sim" só vale DEPOIS do resumo do RF-42 (§3b (c) + a Fase 7b da
+--    skill de criar). Ativar sem ele é publicar ato irreversível sem consentimento informado.
 UPDATE ob_campaigns SET status='active' WHERE id='<CAMPAIGN_ID>';
 
 -- Pausa de emergência a qualquer momento:

@@ -4,7 +4,11 @@ description: >-
   Mostra o ANDAMENTO / report de status de uma campanha da Outbound Machine (motor ob_*, Supabase nearsmart
   pbvjsixlqnuzcnqahbxu). USE quando o usuário quiser ver como uma campanha está indo — "status da campanha X",
   "como está a campanha", "relatório da campanha", "quantos aceitaram / responderam / abriram", "andamento do
-  outbound", "me dá um report". SÓ LEITURA (não altera nada). Para criar use criar-campanha-outbound; para
+  outbound", "me dá um report". Mostra também os toques de aquecimento no LinkedIn — visitar o perfil, curtir e
+  comentar — junto de convite e mensagem: volume por tipo, comentários publicados com o texto (a lista de
+  remoção manual), pulados e descartes por família, respostas aos comentários e limite por perfil ("quais posts
+  a gente comentou", "quem respondeu o comentário", "quero apagar um comentário").
+  SÓ LEITURA (não altera nada). Para criar use criar-campanha-outbound; para
   adicionar leads use adicionar-leads-campanha. Só motor ob_* do nearsmart.
 ---
 
@@ -56,6 +60,10 @@ SELECT jobname, active FROM cron.job WHERE command LIKE '%ob_tick%';
 ```
 > `opened` de e-mail é inflado por scanners — trate como sinal fraco; priorize entregue/clique/resposta/bounce.
 
+**Se a campanha tiver toques de visitar / curtir / comentar** (os tipos `linkedin_visit`, `linkedin_react_post`
+ou `linkedin_comment_post` na sequência), colete também o status deles — uma chamada só,
+`sql-receitas.md §3b (c)`. Ela é só leitura e devolve tudo o que os blocos da seção 4 precisam.
+
 ### 3. Apresentar o report (em português de marketing)
 Monte um relatório legível com **taxas**, não só contagens, e uma interpretação curta. Exemplo de tom:
 
@@ -69,3 +77,117 @@ Monte um relatório legível com **taxas**, não só contagens, e uma interpreta
 - **Alertas** (diga só se houver, em português): bounce alto (>2–3%), muitos erros/expirados, o motor parado
   (tick desligado), ou tudo parado **fora do horário comercial** (isso é normal — explique, não alarme).
 - Se uma métrica vier vazia, diga que **ainda não há dados** (campanha recém-criada / sem envio) — não invente.
+
+### 4. Visitar, curtir e comentar (só se a campanha tiver esses toques)
+
+Os toques de aquecimento aparecem **junto de convite e mensagem**, no mesmo relatório, nunca num anexo à parte.
+Regras de apresentação, válidas para os seis blocos: **toda tabela tem cabeçalho com nome**, os números e os
+estados são **rotulados por escrito** e **nada depende de cor** (o "🟢/🔴" pode existir, mas sempre ao lado da
+palavra). Zero é zero; ausência de dado é *"ainda não há dados"*.
+
+**`ENGAJAMENTO-VOLUME`** — o que saiu, por tipo de toque (de `volume`):
+
+> | Toque | Feitos | Pessoas alcançadas | Na fila | Pulados | Descartados | Falhas |
+> |---|---|---|---|---|---|---|
+> | Visitar o perfil | {visita.concluidos} | {visita.leads_alcancados} | {visita.na_fila} | {visita.passos_pulados} | {visita.descartados} | {visita.falhas} |
+> | Curtir um post | {curtida.concluidos} | … | … | … | … | … |
+> | Comentar um post | {comentario.concluidos} | … | … | … | … | … |
+
+**`COMENTARIOS-PUBLICADOS`** — a lista completa, **que é também a lista de remoção manual** (de
+`comentarios_publicados`; sem limite, um item por comentário). Apresente sempre com esse nome e com o **perfil
+que comentou** — só ele consegue remover:
+
+> | Pessoa | Empresa | Post | Comentário publicado | Quem comentou | Quando | Respondeu? |
+> |---|---|---|---|---|---|---|
+> | {lead_nome} | {empresa} | {post_url} | "{texto}" | {conta_nome} | {comentado_em} | {lead_respondeu_em} |
+>
+> Para remover qualquer um: é **à mão**, pela pessoa da coluna "Quem comentou", entrando no post. Não existe
+> remoção por aqui.
+
+- `sumiu_em` preenchido = o comentário **não está mais no post** (alguém removeu, ou o post saiu do ar). Diga
+  isso na linha e **mantenha o item na lista**.
+- Se a campanha ainda não comentou ninguém, diga *"nenhum comentário publicado até agora"* — não imprima a
+  tabela vazia.
+
+**`PODE-TER-SAIDO`** — de `pode_ter_sido_publicado`. São comentários em que **não se sabe** se saíram. Nunca
+trate como erro nem como publicado:
+
+> | Pessoa | Post | Situação | Desde | O que fazer |
+> |---|---|---|---|---|
+> | {lead_nome} | {post_url} | {situacao} | {desde} | conferir no post antes de tentar de novo |
+
+Traduza `situacao`: `incerto` = "não sei se saiu; o sistema está conferindo sozinho" · `em_voo` = "saiu para
+publicação e ainda não voltou resposta" · `devolvida_pela_conta` = "o perfil recusou na hora (limite do dia,
+normalmente) e a tentativa voltou para a fila".
+
+**`PULADOS-E-DESCARTES`** — os toques que não aconteceram, **agrupados por família**, e sem cara de erro (de
+`pulados_por_motivo` e `descartes_por_familia`):
+
+> | Família | Quantos | O que significa |
+> |---|---|---|
+> | Pediu para não receber | {total} | a pessoa pediu para parar — nenhum toque sai para ela |
+> | Assunto sensível | {total} | luto, demissão, política, polêmica ou fora do mundo B2B: não comentamos |
+> | Post não avaliável | {total} | só imagem/vídeo, texto curto demais ou idioma não identificado |
+> | Contexto do post | {total} | vaga de emprego, repost sem texto próprio, comentários desabilitados, post com mais de 60 dias |
+> | Texto reprovado | {total} | a IA escreveu, mas o texto não passou na conferência — nada foi publicado |
+>
+> **Isto não é erro:** quando não há post que dê para comentar, o toque é pulado e a campanha segue para o
+> próximo. Convite e mensagem daquela pessoa continuam normalmente.
+
+As cinco famílias vêm em `familia` como `opt_out`, `tema_sensivel`, `nao_avaliavel`, `contexto_post` e
+`validacao` — traduza sempre; nunca imprima o nome técnico. `falhas_por_motivo` com `sem_efeito` alto significa
+post que sumiu ou não aceita comentário: diga "o post saiu do ar", não "falhou".
+
+**`RESPOSTAS-AOS-COMENTARIOS`** — de `respostas`:
+
+> | Medida | Valor |
+> |---|---|
+> | Pessoas que responderam ao nosso comentário | {leads} |
+> | Respostas no total | {total} |
+> | Ainda em acompanhamento | {em_acompanhamento} |
+>
+> Cada resposta **avisa no canal do time** quando acontece. ⛔ **Resposta a comentário não é resposta da
+> campanha:** a sequência daquela pessoa **continua** (convite e mensagem seguem), e ninguém responde o
+> comentário pela ferramenta.
+
+Se `avisos_pendentes` > 0 há mais de uma hora, diga que **o aviso ainda não saiu** (e que já existe alerta
+automático para isso). O **texto da resposta não fica guardado** — se o usuário pedir, explique que é preciso
+abrir o post.
+
+**`COTAS-POR-PERFIL`** — quanto cada perfil já usou hoje, por tipo (de `cotas`). O limite é **por perfil, por
+dia e vale para todas as campanhas juntas**:
+
+> | Perfil | Visitas hoje | Curtidas hoje | Comentários hoje | Janela | Situação |
+> |---|---|---|---|---|---|
+> | {conta_nome} | {visita.usado}/{visita.teto} | {curtida.usado}/{curtida.teto} | {comentario.usado}/{comentario.teto} | {janela_aberta_agora} | {ativa} |
+
+- `janela_aberta_agora = false` fora do horário do mercado daquele perfil **é normal** — diga "fora do horário
+  comercial dele ({fuso}), volta a rodar amanhã", não "parado".
+- `ativa = false` é um perfil desconectado: aí sim avise, porque nada sai por ele.
+- Cota no teto ("8/8") não é erro: *"o limite do dia foi atingido; o resto continua amanhã"*.
+
+**Métricas** (de `metricas`), com a conta à vista, não só a porcentagem:
+> "**{pct}%** das pessoas comentadas responderam ({leads_com_resposta} de {leads_comentados})."
+> "A IA analisou {posts_analisados} posts e aprovou {aprovados_na_triagem} ({pct}%)."
+
+Quando `pct` vier vazio, diga *"ainda não dá para calcular"* — **não escreva 0%**.
+
+### 5. Recusas honestas (a saída vem na mesma frase)
+
+- **"Apaga esse comentário."** / **"Desfaz."**
+  > "A remoção automática não existe: o LinkedIn não abre esse caminho para a gente, nem para apagar nem para
+  > editar. Quem consegue é a pessoa dona do perfil que comentou, à mão, entrando no post. Segue a lista com o
+  > link, o texto e quem comentou."
+
+  Entregue o bloco `COMENTARIOS-PUBLICADOS` na sequência. ⛔ Nunca diga "removi", "desfiz", "cancelei",
+  "revertido" — e não trate o pedido como erro.
+- **"Pausa a campanha para tirar os comentários."**
+  > "Posso pausar, e aí nada novo sai. Mas o que já foi curtido e comentado **continua no ar** — pausar não
+  > apaga nada."
+- **"Acrescenta o comentar nessa campanha que já está rodando."**
+  > "Nessa não dá: o motor só aceita esses toques em campanha nova, montada antes de as pessoas entrarem. Quer
+  > que eu crie uma campanha nova com eles e leve essa mesma lista?"
+
+  Ofereça `/campanha-nova`. Esta skill **só lê** — não cria, não edita e não ativa nada.
+- **"Antes de apagar essa pessoa da base…"** — lembre da remoção manual primeiro: depois que o cadastro sai,
+  a lista some e o comentário continua público.

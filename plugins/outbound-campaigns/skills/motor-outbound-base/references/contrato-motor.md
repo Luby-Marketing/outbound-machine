@@ -77,6 +77,11 @@ Direto do `CASE r_step.type` do `ob_tick`. **Só estes funcionam:**
 | `linkedin_invite` | `{"note_mode":"none"}` | LinkedIn | **SÓ `none`.** 1º grau pula sozinho. Nota personalizada NÃO suportada (vira skip silencioso). |
 | `linkedin_message` | `{"days":N,"prompt_id":"...","skip_if_first_degree":true?,"stop_on_reply":false?,"language":"..."?,"profile_analysis":true?}` | LinkedIn | `days` conta do ACEITE. `skip_if_first_degree` pula p/ quem já é 1º grau. `stop_on_reply:false` = responder não interrompe. `profile_analysis:true` liga a **análise de perfil** (ver abaixo). |
 | `linkedin_inmail` | igual a message | LinkedIn | Pula o gate de aceite. |
+| `end` | `{}` | — | Fecha o enrollment (`completed`). Sempre o último. |
+| `linkedin_visit` | `{}` | LinkedIn | **Implementado (17/09), só com a chave ligada.** Abre o perfil de forma visível ao lead e não faz mais nada. |
+| `linkedin_react_post` | `{"reaction_type":"linkedin_like"}` | LinkedIn | **Implementado, só com a chave ligada.** Reações aceitas: `linkedin_like` = curtir (default), `linkedin_celebrate` = parabenizar, `linkedin_support` = apoiar, `linkedin_love` = amei, `linkedin_insightful` = "isso é esclarecedor", `linkedin_funny` = engraçado. Outro valor = passo pulado (`li_engage:reacao_invalida`). |
+| `linkedin_comment_post` | `{"language":"pt-BR","tone_hint":"…"}` | LinkedIn | **Implementado, só com a chave ligada.** `language` é **OBRIGATÓRIO** e não tem fallback; `tone_hint` é opcional (até 280 caracteres) e nunca revoga as regras do texto. |
+| `linkedin_reply_comment` | — | LinkedIn | **NÃO implementado** — o motor faz skip seguro (`linkedin_step_deferred`), com a chave ligada ou desligada. Não use. |
 
 ### Análise de perfil do prospect (`profile_analysis`) — só LinkedIn IA
 Toque de IA com `"profile_analysis":true` no `content`: **antes** de gerar a copy, o `ob_tick` dispara a edge
@@ -88,8 +93,18 @@ A copy consome o digest **só se o prompt citar `{profile_insights}`** (ver `cop
 `ob_li_reserve_read`, não canibaliza envios). **Opcional, default OFF** — sem a flag, nada muda. Fonte do spike:
 `with_sections` (about/experiência/skills) foi IGNORADO no nosso `/api/v1` ⇒ o "histórico" vem do Apollo; deep
 sections do Unipile = melhoria futura. **E-mail = task futura** (o token e o cache já ficam prontos p/ o `gen-email-copy`).
-| `end` | `{}` | — | Fecha o enrollment (`completed`). Sempre o último. |
-| `linkedin_visit` / `linkedin_react_post` / `linkedin_comment_post` / `linkedin_reply_comment` | — | LinkedIn | **NÃO implementados** — o motor faz skip seguro. Não use. |
+
+### Passos de engajamento: visitar, curtir e comentar (desde 17/09)
+Os três entram na cadência ao lado de convite e mensagem, **na ordem que o usuário montar**, e valem as regras
+dos demais toques de LinkedIn (janela da conta, conta fixa na inscrição, parar ao responder, pausa). É permitida
+de propósito a **campanha só de engajamento**, sem convite nem mensagem. Quantos passos de cada tipo e o
+intervalo entre eles vêm da sequência — não há trava por lead.
+
+⚠️ **A chave `ob_campaigns.li_engagement_steps` liga os três NESTA campanha.** Nasce `false` em toda campanha.
+Sem ela, o motor pula os três em silêncio (`linkedin_step_deferred`) — exatamente como antes de 17/09.
+
+Ver `sql-receitas.md §3b` para **a ordem de montagem** e para o que o banco confere (e o que ele **não**
+confere) ao ligar a chave.
 
 ## Gotchas do motor (o "porquê" dos princípios)
 
@@ -102,14 +117,17 @@ sections do Unipile = melhoria futura. **E-mail = task futura** (o token e o cac
    > ⚙️ **Desde 24/07 o tick aceita filtro de canal:** `ob_tick(p_dry_run, p_batch_size, p_skip_window, p_channels text[])`.
    > `p_channels` NULL (default) = todos os canais — é o que o cron atual faz, e por isso **campanha nova
    > continua funcionando sem tocar em cron nenhum**.
-   > 🔴 **MAS o cron atual roda a cada 10 min, e o ritmo de cada remetente de e-mail também é ~10 min
-   > (token bucket, `send_refill_per_hour`).** Quando os dois períodos são iguais, o saldo que reabre logo
-   > depois do tick espera o ciclo inteiro ⇒ **o remetente rende cerca de METADE**. Para campanha de e-mail
-   > com VOLUME, criar um cron dedicado e mais frequente:
-   > `SELECT cron.schedule('ob_tick_email','*/2 * * * 1-5', $$SELECT public.ob_tick(false,200,false,ARRAY['email'])$$);`
-   > ⚠️ **Nunca só aumentar a frequência do cron global** para acelerar e-mail: `li_senders.burst_per_tick`
-   > é contado **POR EXECUÇÃO**, então isso multiplica o ritmo de convites do LinkedIn ao vivo em silêncio.
-   > O filtro por canal existe exatamente para separar os dois ritmos.
+   > 🔴 **Quando o período do cron é igual ao ritmo do remetente, o remetente rende cerca de METADE**: o saldo
+   > que reabre logo depois do tick espera o ciclo inteiro. Foi por isso que o e-mail ganhou cron próprio.
+   > **Hoje (conferido em 2026-09-22) os dois crons rodam `*/2 * * * 1-5`:** `ob_tick_email` (lote 200) e
+   > `ob_tick_linkedin` (lote 100). O do LinkedIn rodava `5,15,25,35,45,55` até **2026-09-18 20:32 UTC**; o
+   > valor novo foi aceito em 22/09.
+   > ⚠️ **Mudar a cadência de um tick global muda o ritmo de TODAS as campanhas daquele canal.**
+   > `li_senders.burst_per_tick` é contado **POR EXECUÇÃO**, e o espaçamento por conta dos passos de
+   > engajamento também: o teto de ritmo é `max(espaçamento, período do cron)`, então com o cron em `*/2` a
+   > **visita** (3 min) e a **curtida** (5 min) chegam ao próprio limite, e só o **comentário** (15 min) segue
+   > preso ao espaçamento. O **volume diário não muda** em nenhum dos três — quem limita são os tetos 30/15/8.
+   > O filtro por canal existe exatamente para separar os dois ritmos; use-o em vez de acelerar o tick global.
 3. **Janela tem 2 regimes.** Step de e-mail usa a janela da CAMPANHA (`ob_in_window`). Step de LinkedIn usa
    a janela do MERCADO do sender (`ob_li_in_window` → `li_market_config`; só `us` e `br` existem). Fora da
    janela = no-op reagendado (esperado, não é bug).
@@ -131,3 +149,35 @@ sections do Unipile = melhoria futura. **E-mail = task futura** (o token e o cac
    throttled). A verdade de envio LinkedIn está em `li_outbox.connection_sent_at`.
 6. **Copy de lead sem `people`:** desde `gen-li-copy` v25 e `gen-email-copy`, os dois canais leem `ob_leads`
    direto (campos + `variables`) quando `people_id` é NULL. Template e IA funcionam no caminho CSV.
+7. **A chave dos passos de engajamento só liga em campanha PAUSADA e SEM NINGUÉM CARREGADO.** O banco recusa
+   (erro `22023`) ligar `li_engagement_steps` em campanha que não está `paused`, em campanha que já tem gente
+   carregada, ou com algum passo de comentário **que já exista** sem `content.language`. Por isso a ordem é
+   **criar pausada → montar a sequência com o idioma → ligar a chave → só então carregar os leads**
+   (`sql-receitas.md §3b`). Carregar antes obriga a começar uma campanha nova: os passos novos entram **só em
+   campanhas novas** (RF-19).
+   ⚠️ **As três condições são conferidas NO INSTANTE do `update` — não é uma trava de ordem.** Ligar a chave
+   numa campanha ainda **sem sequência** passa, e um passo de comentário criado **depois** nunca volta a passar
+   pelo trigger: ele seria pulado para sempre (`li_engage:sem_idioma`) e sumiria do resumo. A segunda camada é
+   conferir `resumo_ativacao.comentarios_sem_idioma = 0` antes de ativar — as duas são previstas pelo RF-38, e
+   nenhuma sozinha basta.
+8. **Desligar a chave numa campanha no ar NÃO é parar — é PULAR.** Com a chave desligada o motor pula cada passo
+   de engajamento e **avança a matrícula** para o próximo toque, sem refazer o que foi pulado. Para parar de
+   verdade: pausar a campanha, ou zerar o teto daquela ação na conta (`daily_comment_cap = 0`), que é a alavanca
+   manual e não expira.
+9. **Os tetos são por CONTA e por DIA, globais entre campanhas, e separados de tudo que já existia:** visita
+   **30**, curtida **15**, comentário **8** (`li_senders.daily_visit_cap` / `daily_step_like_cap` /
+   `daily_comment_cap`). Nenhum deles gasta convite, mensagem ou a cota de reação da rotina de engajamento.
+   No teto o passo **espera** e **nunca troca de conta**.
+   ⚠️ **O LinkedIn soma as curtidas da conta**, as da rotina e as da campanha: 80 + 15 = **95/dia**, logo abaixo
+   do limite prático de ~100 registrado no v1. Subir qualquer um dos dois consome essa margem.
+10. **O comentário é IRREVERSÍVEL.** A API v1 da Unipile, nesta instância, não apaga nem edita comentário. Só a
+   pessoa dona da conta que comentou consegue remover, à mão, pelo LinkedIn. A lista do que foi publicado
+   (publicação, texto exato, conta e data) é a **lista de remoção manual** e sai no status
+   (`ob_li_engagement_status` → `comentarios_publicados`). **LGPD:** a remoção manual acontece **antes** de
+   apagar o cadastro do lead — depois disso o registro some e o comentário continua público.
+11. **Passo que não pode acontecer é PULADO com o motivo, e a cadência segue** — sem post elegível, perfil não
+   encontrado, lead que pediu para parar, passo de comentário sem idioma. Não é erro, e convite e mensagem
+   daquele lead seguem normalmente.
+12. **O idioma do comentário vem do passo, nunca do post nem do mercado da conta.** Diferente da mensagem de
+   LinkedIn, **não há fallback**: sem `content.language` o comentário não sai (`li_engage:sem_idioma`). O post
+   pode estar em outra língua — o comentário sai no idioma da campanha assim mesmo.

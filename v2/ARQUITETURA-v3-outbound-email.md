@@ -143,7 +143,7 @@ plpgsql, `SECURITY DEFINER`, só `service_role`. **Default `dry_run=true`** (pro
 - **wait**: agenda `next_run` via `ob_next_sending_day(days, …)` (dias ÚTEIS na janela) → `waiting`.
 - **condition**: avalia (`ob_evaluate_condition`) e desvia (`ob_branch_step`).
 - **end / sem step**: `completed`.
-- **linkedin_***: executados pelo `ob_tick` (Fase 2 — invite/message/inmail; ver `PLANO-FASE2-merge-linkedin.md`). `linkedin_visit` + engajamento social seguem em skip seguro (fase futura).
+- **linkedin_***: executados pelo `ob_tick` (Fase 2 — invite/message/inmail; ver `PLANO-FASE2-merge-linkedin.md`). ⚠️ **Desde 17/09/2026, `linkedin_visit`, `linkedin_react_post` e `linkedin_comment_post` são executados de verdade** — mas **só em campanha com `ob_campaigns.li_engagement_steps = true`** (a chave nasce `false` em toda campanha, inclusive nas antigas, e segue `false` em todas até a piloto). Sem a chave, o skip seguro continua sendo o que acontece. `linkedin_reply_comment` segue em skip seguro sempre. Ver `implementacoes/engajamento/tasks/prd-comentarios-linkedin/` e o contrato dos toques em `plugins/outbound-campaigns/skills/motor-outbound-base/references/contrato-motor.md`.
 - **guard de sender órfão**: sender desativado COM enrollments atribuídos → enrollment estaciona em `paused_sender` (auto-resume quando o sender volta).
 - Retorna jsonb: `dispatched/advanced/waiting/skipped/skipped_cap/deferred_interval/no_secret/out_of_window/completed/errors/secret_present`. ⚠️ `dispatched` conta LOOKUP no LinkedIn, não envio.
 

@@ -152,12 +152,4 @@ Os detalhes de implementação serão tratados na Especificação Técnica.]
 
 ---
 
-<prompt_base>
-implemente uma rotina de engajamento no linkedin. vamos usar apis do unipile para isso.
-o usuário deve conseguir definir qual tipo de engajamento ele quer, curtir, reagir, comentar publicações ou mais de um, definir por quanto tempo o engajamento deve permanecer, conseguir remover o engajamento antes que o tempo escolhido seja percorrido, assim como ver o status do engajamento.
-o acesso do usuário a funcionalidade sera via plugin. o plugin já é existente, ele conecta outras funcionalidades de outbound, como campanhas com send conection e envio de mensagem.
-hoje todas as funcionalidades rodam no supabase projeto nearsmart
-
-documentação sobre a parte de outbound e plugin você encontra aqui ..\..\..
-</prompt_base>
 ```

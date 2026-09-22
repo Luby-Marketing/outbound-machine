@@ -1,145 +1,170 @@
 # Documento de Requisitos do Produto (PRD)
-## Comentários no LinkedIn — v2 da Rotina de Engajamento
+## Visitar, curtir e comentar como passos da cadência de campanha
 
-> **Nota de escopo:** este PRD cobre a **v2** — **comentar publicações de leads**. O **v1 (curtir/reagir)** tem PRD próprio em `../prd-engajamento-linkedin/prd.md` e **continua valendo integralmente**: alvo, contas, rodízio, janela, supressões, parar, editar, status e pt-BR não se repetem aqui. Os requisitos **começam em RF-18**, continuando a numeração do v1 (que vai até RF-17), para não quebrar o mapa RF→tarefa.
+> **Nota de escopo:** reescrito em 2026-09-13 numa nova direção: **visitar perfil, curtir e comentar publicações passam a ser passos da cadência de campanha**. A **rotina do v1** (`../prd-engajamento-linkedin/prd.md`) **continua como está**. Requisitos a partir do **RF-18** (o RF-11 segue reservado).
+>
+> **Reversão de decisão:** este PRD **reverte a decisão do v1** de não usar passos de engajamento na cadência. Esses passos hoje são **ignorados em silêncio** pelo motor, daí a conferência do RF-44.
+>
+> **Ajustes de 2026-09-14, depois da Especificação Técnica:** o comentário sai no **idioma definido na montagem da campanha**, não no idioma do post (RF-36 e RF-38); a janela das metas e dos passos é a **da conta** (Objetivos e RF-20); a visita em modo privado **só gera aviso**, sem trava por conta (RF-42 e Restrições).
 
 ## Visão Geral
 
-A rotina do v1 entrega **presença**: o nome do remetente aparece nas notificações do lead pela reação. Presença cria familiaridade, mas não cria conversa. **Comentar é o toque orgânico de maior sinal do LinkedIn** — é público, aparece para a rede do lead e é a única ação de engajamento que o lead pode responder.
+A cadência de campanha no LinkedIn tem hoje convite e mensagem, e o aquecimento (curtir) vive numa rotina à parte, que não sabe em que ponto da cadência o lead está.
 
-É também a de maior risco, por dois motivos que mandam neste documento:
+Esta feature leva **visitar perfil**, **curtir** e **comentar publicação** para dentro da cadência, ao lado de convite e mensagem, montados na criação da campanha, sem SQL. Exemplo: *visitar perfil → esperar 2 dias → comentar → esperar 2 dias → convite → se aceitar, mensagem*.
 
-1. **Comentário publicado é permanente.** A instância Unipile do motor **não expõe rota de apagar nem de editar comentário** — a mesma limitação que tirou o desfazer do v1. O que sair, sai para valer, no post do lead, assinado por uma pessoa real da Luby.
-2. **O LinkedIn pune comentário mais do que curtida.** Estimativas de mercado apontam restrição temporária a partir de ~30/dia, e a mesma conta ainda envia convite e mensagem do outbound.
-
-A v2 adiciona **comentar** como um **modo da rotina que já existe**, na mesma skill `/engajamento`, em pt-BR e sem SQL. Não é processo paralelo: mesma rotina, mesma fila, mesma janela, mesmas supressões e mesmo status — com uma ação a mais, uma triagem de IA na frente e um teto próprio, deliberadamente baixo.
+Comentar é o passo de **maior risco**: é **permanente** (a API v1 da Unipile não apaga nem edita), sai assinado por uma pessoa real da Luby, e o LinkedIn **pune comentário em volume** em contas que também rodam o outbound ao vivo. Daí triagem, validação do texto, teto próprio e piloto.
 
 ## Objetivos
 
-**Métrica principal:** **resposta do lead na thread** — proporção de leads comentados que responderam ao nosso comentário. É o que separa comentário de curtida: curtida é presença, comentário é conversa.
+**Métrica principal:** taxa de resposta do lead ao nosso comentário.
 
-Metas mensuráveis (alvos iniciais, a calibrar com dado real):
+Metas iniciais, a calibrar:
 
-- **≥ 8%** dos leads comentados respondem à thread.
-- **0 contas** restringidas ou bloqueadas atribuíveis a comentário.
-- **100%** dos comentários dentro do teto diário por conta, da janela comercial e das regras de conteúdo (RF-28).
-- **0 comentários** em publicação com impedimento duro.
-- **Aproveitamento da triagem entre 40% e 80%** dos posts analisados. Fora dessa faixa, ou os critérios estão frouxos, ou apertados a ponto de a rotina não entregar.
-- **100% de rastreabilidade:** todo comentário fica registrado com a publicação, o **texto exato** e a conta. Sem isso não há remoção manual nem auditoria.
+- **≥ 8%** dos leads comentados respondem ao comentário.
+- **0 contas** restringidas atribuíveis aos passos novos, e **100%** deles dentro do teto por conta e da **janela da conta** (o horário comercial do mercado da conta, como nos demais passos de LinkedIn).
+- **0 comentários** em publicação com impedimento duro, e **100%** dos publicados aderentes ao RF-36.
+- **Aproveitamento da triagem de comentário entre 40% e 80%** dos posts analisados.
+- **100% de rastreabilidade:** toda visita, curtida e comentário com lead, conta, horário e, quando houver, publicação e texto; todo passo pulado com o motivo.
+- **0 passos novos executados** em campanha criada antes desta feature.
 
-**Meta de negócio:** transformar engajamento em conversa — elevar aceite de convite e resposta de mensagem nos leads comentados, contra os que só receberam reação (medição formal de *uplift* fica para fase posterior, como no v1).
+**Meta de negócio:** elevar aceite de convite e resposta de mensagem nas campanhas que usam os passos novos.
 
 ## Histórias de Usuário
 
-**Primária:** operador de growth/marketing (não-técnico), o mesmo do v1.
-**Secundárias:** líder de growth; e o **dono da conta** (Talent Specialist), que no v2 deixa de ser quem "curte" e passa a ser **quem assina um texto público**.
+**Primária:** operador de growth/marketing (não-técnico). **Secundárias:** líder de growth e **dono da conta** (Talent Specialist), que passa a **assinar texto público** e **aparecer como visitante**.
 
-- Como **operador**, quero escolher na criação se a rotina vai **só reagir, só comentar, ou reagir e comentar**, para calibrar a intensidade por audiência.
-- Como **operador**, quero que a IA **descarte sozinha** os posts em que um comentário seria constrangedor, e quero **ver esses descartes com o motivo**, para não ler post a post e ainda confiar no critério.
-- Como **operador**, quero **ver antes de ativar** exemplos reais do comentário que a rotina vai publicar, para não descobrir o tom depois que ele virou público.
-- Como **operador**, quero **saber na hora quando um lead responde** nosso comentário, para entrar na conversa enquanto está quente.
-- Como **dono da conta**, quero um **teto bem abaixo do limite do LinkedIn** e **separado** do de convites e mensagens, para o engajamento não comer a cota que sustenta o outbound.
-- Como **dono da conta**, quero que **nada saia no meu nome** em post de luto, demissão, política, religião ou processo judicial.
-- Como **líder de growth**, quero o comentário **no mesmo status e relatório** dos demais toques, para ler um número só.
+- Como **operador**, quero **montar a sequência com visita, curtida e comentário**, com ou sem convite e mensagem, para prospects ou clientes ativos.
+- Como **operador**, quero que a IA **descarte posts impróprios** e que passo sem post elegível **seja pulado com o motivo**.
+- Como **operador**, quero **ver exemplos reais do comentário antes de ativar** e **ser avisado quando o lead responde**.
+- Como **dono da conta**, quero **tetos baixos em cotas próprias** e **nada no meu nome** em post de luto, demissão, política ou polêmica.
+- Como **líder de growth**, quero os passos novos **no status da campanha**, junto de convite e mensagem.
 
-**Casos de borda:** post sem texto; idioma não identificado; comentários desabilitados; repost sem texto próprio; lead que já recebeu os 2 comentários; conta no teto do dia; comentário que depois se mostra inadequado (não há como apagar); lead que responde semanas depois.
+**Casos de borda:** lead sem publicações (visita acontece, curtida e comentário pulados); nenhum post elegível; perfil não encontrado; conta no teto; lead com opt-out; cliente ativo mantido na entrada; conta em modo privado; comentário inadequado já publicado.
 
 ## Principais funcionalidades
 
-Cinco blocos. Tudo o que o v1 define (RF-01 a RF-17) continua valendo e não é repetido.
+### 1. Os passos na cadência
 
-### Modo e alcance
+**RF-18** — A cadência de campanha ganha três passos de LinkedIn: **visitar perfil**, **curtir publicação** e **comentar publicação**, combináveis livremente com convite, mensagem, espera e fim, **na ordem que o usuário montar**. **Quantos passos de cada tipo e o intervalo entre eles** vêm da sequência, sem trava por lead. É permitida, de propósito, **campanha só de engajamento**, sem convite nem mensagem.
 
-**RF-18** — Na criação, a rotina define seu **modo de engajamento**: `só reagir` (comportamento do v1, padrão), `só comentar` ou `reagir e comentar`. O modo é editável na rotina em andamento e vale daqui pra frente.
+**RF-19** — Os passos novos entram **só em campanhas novas**, montados na criação; **nenhuma sequência no ar muda**.
 
-**RF-19** — A rotina comenta apenas em **publicações autorais do lead**, **um comentário por publicação**, e **a mesma conta nunca comenta duas vezes na mesma publicação**.
+**RF-20** — Valem as regras dos demais passos de LinkedIn: janela de envio **da conta**, conta fixada na entrada do lead, parar ao responder, pausa e encerramento.
 
-**RF-20** — Um mesmo lead recebe no máximo **2 comentários na rotina inteira**, com **intervalo mínimo de 7 dias** entre eles.
+**RF-21** — **Cotas próprias por conta**, globais entre campanhas: **visita, 30 por dia**; **curtida, 15 por dia**; **comentário, 8 por dia**. Nenhum passo novo gasta convite, mensagem ou a **cota de reação da rotina de engajamento**. No teto, o passo **espera** e **nunca troca de conta**.
 
-**RF-21** — Teto diário de comentários **por conta**, padrão **5**, em **cota separada** das reações, convites e mensagens: nenhuma consome a cota da outra. No teto, a rotina **adia** e **nunca troca de conta** para contornar o limite (a conta por lead é fixa — RF-06).
+**RF-22** — Passo que não pode acontecer é **pulado com o motivo registrado**, e a cadência **segue para o próximo passo**, sem erro: sem publicação elegível, perfil não encontrado ou lead com opt-out (RF-32). Convite e mensagem daquele lead seguem como hoje.
 
-**RF-22** — No modo `reagir e comentar`, o comentário **acompanha a reação na mesma publicação**: onde a rotina comenta, ela também reage.
+### 2. Visitar perfil
 
-### Triagem: o que pode e o que não pode receber comentário
+**RF-23** — Abre o perfil do lead pela conta da campanha, **de forma visível ao lead**, e **não faz mais nada**.
 
-**RF-23** — Antes de comentar, a **IA analisa a publicação e decide se ela é comentável**. Sem análise não há comentário.
+**RF-24** — A visita não depende de publicações nem passa pela triagem.
 
-**RF-24** — **Impedimentos**, em quatro famílias, classificadas em **duras** e **leves**:
+### 3. Curtir publicação
+
+**RF-25** — Curte a **publicação autoral elegível mais recente que aquela conta ainda não curtiu**, em nenhuma campanha ou rotina, com a reação escolhida no passo (padrão **like**, ou outra reação do v1). Segue a **triagem de curtida e a trava de ano vigente do v1** (RF-05).
+
+**RF-26** — **Cada ação só evita repetir a si mesma**: a conta nunca curte nem comenta duas vezes a mesma publicação, mas **pode curtir e comentar a mesma publicação**.
+
+### 4. Comentar publicação
+
+**RF-27** — Comenta a **publicação autoral elegível mais recente que aquela conta ainda não comentou**, em nenhuma campanha, dentro da trava de ano vigente (RF-05), publicada **há no máximo 60 dias** e aprovada na triagem. Nova tentativa após falha **nunca** gera um segundo comentário na mesma publicação.
+
+**RF-28** — Ao montar a sequência, a skill **sugere como padrão até 2 comentários, com 4 dias entre eles**, sem impor: quantidade e intervalo são decisão do usuário (RF-18).
+
+**RF-29** — Aprovado na triagem e na validação, o comentário é **publicado automaticamente**, sem aprovação humana.
+
+### 5. Triagem
+
+**RF-30** — Antes de comentar, a **IA analisa a publicação e decide se ela é comentável**. Sem análise, sem comentário.
+
+**RF-31** — **Na dúvida, não comenta.** Triagem sem decisão confiante vale como impedimento leve.
+
+**RF-32** — **Impedimentos**, em quatro famílias:
 
 | Família | O que é | Classe |
 |---|---|---|
-| **Tema sensível** | política, religião, saúde e doença, luto e falecimento, demissão e layoff, tragédia, processo judicial, denúncia, polêmica, desabafo pessoal | **duro** |
-| **Regras do motor** | empresa bloqueada, lead que já respondeu, opt-out ou pedido de parada — as mesmas supressões que o outbound aplica hoje | **duro** |
-| **Conteúdo não avaliável** | post só com imagem ou vídeo, texto curto demais para ter insight, idioma não identificado, conteúdo ambíguo | **leve** |
-| **Contexto do post** | não é autoral do lead (repost puro), post de página de empresa, comentários desabilitados pelo autor, publicação antiga demais | **leve** |
+| **Opt-out** | pedido de parada, descadastro ou não contatar, pelas mesmas fontes da rotina de engajamento | **duro, no lead** |
+| **Tema sensível** | política e eleições; guerra e geopolítica; religião; discriminação; morte, luto, tragédia e doença grave; demissão, layoff e conflito trabalhista; saúde mental; processo judicial e denúncia; crítica a empresas; polêmica; pedido de emprego e desabafo pessoal; **assunto fora do universo B2B** | **duro, no post** |
+| **Conteúdo não avaliável** | só imagem ou vídeo, texto curto demais para um comentário específico, idioma não identificado, conteúdo ambíguo | **leve** |
+| **Contexto do post** | divulgação de vaga de emprego, repost sem texto próprio, comentários desabilitados, publicação com mais de 60 dias | **leve** |
 
-**RF-25** — **Impedimento duro barra qualquer toque** na publicação, inclusive a reação. **Impedimento leve descarta só o comentário** e libera a reação, quando a rotina estiver em modo que reage.
+**Empresa bloqueada** e **lead que já respondeu** não barram passo: o bloqueio é decidido na entrada dos leads, onde o usuário pode manter clientes ativos, e a resposta segue a regra da campanha (RF-20).
 
-**RF-26** — Toda publicação descartada é **registrada com o motivo** e aparece no status **agrupada por família**. **Descartar não é erro** (herda o RF-15): a rotina segue.
+**RF-33** — Efeito: **duro no lead** pula a visita, a curtida e o comentário daquele lead, e a cadência segue (RF-22); **duro no post** impede curtida e comentário naquela publicação; **leve** impede só o comentário.
 
-**RF-27** — **Na dúvida, não comenta.** Triagem sem decisão confiante trata a publicação como impedimento leve.
+**RF-34** — **A triagem de curtida do v1 nunca é afrouxada**: o que ela reprova continua reprovado.
 
-### Conteúdo do comentário
+**RF-35** — Todo descarte fica **registrado com motivo** e aparece no status **agrupado por família**, sem erro.
 
-**RF-28** — O comentário **valoriza o insight ou a ideia do autor** e obedece, sem exceção:
+### 6. Conteúdo do comentário
 
+**RF-36** — O comentário é **leve**, **valoriza o insight ou a ideia do autor** e obedece, sem exceção:
 - **uma ou duas frases**;
-- **específico ao conteúdo do post** — elogio genérico é reprovado;
-- **sem pitch, sem link, sem CTA, sem menção à Luby** ou a serviços;
+- **específico ao conteúdo do post** (elogio genérico é reprovado);
+- **sem pitch, link, CTA, menção à Luby** ou a serviços;
 - **sem emoji e sem hashtag**;
 - **sem travessão (em dash) e sem meia-risca (en dash)**;
-- **no mesmo idioma do post**.
+- **no idioma definido para o passo na montagem da campanha**, como nos demais toques, **mesmo quando a publicação está em outra língua**.
 
-**RF-29** — O comentário passa por **validação automática contra o RF-28 antes de ir ao ar**. Reprovou, não publica: o motivo é registrado e a publicação é descartada. A validação é **obrigatória** — não existe caminho de publicação que a contorne.
+**RF-37** — Todo comentário passa por **validação automática contra o RF-36 antes de ir ao ar**. Reprovado, **não publica**: registra o motivo e tenta a próxima publicação elegível, ou o passo é pulado (RF-22). Nada contorna a validação.
 
-**RF-30** — O **tom padrão vem do motor** e atende qualquer rotina. Na criação, o usuário pode acrescentar uma **orientação de tom opcional**, em linguagem simples. Nunca é obrigatória e **nunca revoga o RF-28**.
+**RF-38** — O **idioma do comentário** é o da campanha, decidido pelo usuário na criação, como já acontece com os demais toques; sem idioma definido, **o comentário não sai**. O **tom padrão vem do motor**; ao montar o passo, o usuário pode dar uma **orientação de tom opcional**, que **nunca revoga o RF-36**.
 
-### Thread: detectar, não responder
+### 7. Resposta, irreversibilidade e visibilidade
 
-**RF-31** — Depois de comentar, a rotina **acompanha a própria thread** e registra quando o **lead responde** ao nosso comentário.
+**RF-39** — O sistema **acompanha a thread de cada comentário por 14 dias** e registra quando o **lead responde**.
 
-**RF-32** — A resposta do lead **gera notificação no Discord**, na mesma faixa das respostas do outbound, e aparece no status. A rotina **não responde automaticamente** — responder é do operador, à mão.
+**RF-40** — A resposta **avisa no Discord**, no canal das respostas do outbound, e aparece no status. **Nunca é respondida** e **não conta como resposta para a campanha**, que segue.
 
-### Operação e visibilidade
+**RF-41** — **Comentário é irreversível.** O status entrega a **lista dos comentários publicados** (publicação, texto exato, conta e data), que é a **lista de remoção manual**.
 
-**RF-33** — Comentar entra na **mesma rotina, fila e limites** do engajamento: mesma janela comercial, mesma conta fixa por lead, mesmas supressões, mesmo parar, editar e encerrar por duração. **Não existe processo paralelo.**
+**RF-42** — Antes de ativar, o resumo de confirmação mostra os passos novos e seus tetos, avisa que a **visita é visível** (mas **não identifica a conta** se ela navega em modo privado) e que o **comentário é irreversível**, e traz **exemplos reais de comentário** sobre publicações dos leads carregados, no idioma da campanha, **sem publicar**.
 
-**RF-34** — **Comentário é irreversível.** O resumo de confirmação diz isso com todas as letras antes de ativar, e o status entrega a lista dos comentários publicados (publicação, texto e conta), que serve de **lista de remoção manual**.
+**RF-43** — Status e relatório da campanha mostram visita, curtida e comentário **junto de convite e mensagem**: volume por tipo, comentários com texto, passos pulados e descartes por motivo, respostas a comentários e uso da cota por conta **por tipo de ação**.
 
-**RF-35** — O resumo de confirmação de uma rotina que comenta mostra, além do RF-16, **exemplos reais do comentário** gerados sobre publicações dos leads-alvo, para o usuário ver a voz antes de ativar.
+### 8. Entrada em produção
 
-**RF-36** — Status e relatório mostram o comentário **junto dos demais toques**: quantos, em quais publicações, o texto publicado, descartes por motivo, respostas de leads e uso do teto por conta. Rotina ligada a uma campanha aparece **também no relatório dela**.
+**RF-44** — **Antes de ligar os passos novos**, todas as sequências são conferidas em busca de passos de visita, curtida, comentário ou resposta a comentário, que o motor hoje **aceita e ignora em silêncio**; ligados, executariam sem decisão de ninguém, então cada ocorrência exige decisão explícita. *(Em 2026-09-13, nenhuma; reconferir no dia.)*
+
+**RF-45** — O **piloto** roda numa **campanha nova, criada pausada**, com o **teto de comentário da conta reduzido a 5 por dia**, e só é ativado depois do resumo do RF-42 e de um "sim" explícito. **Nenhuma campanha no ar muda.**
 
 ## Experiência do usuário
 
-**Superfície:** a mesma skill `/engajamento` do plugin, em pt-BR, para um usuário não-técnico. Vale a regra de ouro do motor — **esconder a máquina, nunca esconder uma decisão de negócio**.
+**Superfície:** plugin `outbound-campaigns`, em pt-BR, para usuário não-técnico: montagem em `/campanha-nova`, acompanhamento em `/campanha-status`; `/engajamento` não muda. Regra de ouro: **esconder a máquina, nunca esconder uma decisão de negócio**.
 
-**Criação:** depois de alvo e contas, entra uma pergunta nova — **o que essa rotina faz**. Escolhendo comentar, o resumo de confirmação ganha três blocos: o **teto** com a comparação honesta ("5 por conta por dia, contra 80 de reação"), o **aviso de irreversibilidade** e os **exemplos de comentário** (RF-35). Só então a pergunta de ativação.
+**Montar e ativar:** passos com nomes simples ("visitar o perfil", "curtir um post", "comentar um post"), cada decisão com padrão sugerido (quantidade, espera, reação, tom); o idioma do comentário é o da campanha, perguntado na criação como já é feito. A skill avisa que passo sem post elegível é pulado, cria a campanha pausada e mostra o resumo do RF-42 antes do "sim".
 
-**Durante:** "status do engajamento X" traz o comentário no mesmo relatório do v1. Quando o lead responde, sai notificação no Discord, no mesmo canal e formato das respostas do outbound. **Editar e parar** são iguais ao v1: parar interrompe **apenas ações futuras**, os comentários publicados **permanecem**, e a interface diz isso.
+**Parar:** pausar interrompe **só ações futuras**; o que foi feito **permanece**, e a interface diz isso; quem pedir para apagar um comentário recebe a lista do RF-41.
 
-**UI/UX e acessibilidade:** linguagem de marketing, zero jargão; toda decisão de negócio com padrão sugerido e pergunta explícita; erros claros e acionáveis. Saída **textual e estruturada**, legível em terminal, **sem depender de cor** para transmitir significado, com números e estados rotulados. O texto exato de cada comentário publicado é sempre recuperável no status — é o que permite auditar o que foi dito em nome de uma pessoa real.
+**Acessibilidade:** zero jargão, erros acionáveis, saída **textual e estruturada**, **sem depender de cor**, com números e estados rotulados.
 
 ## Restrições técnicas de alto nível
 
-- **Integrações obrigatórias:** LinkedIn via **Unipile**; dados e orquestração no **Supabase (projeto nearsmart)**; operação pela skill `/engajamento` do plugin `outbound-campaigns` existente — **sem plugin novo e sem comando novo**.
-- **Não existe apagar nem editar comentário.** A API do provedor cria comentário, responde em thread e lista comentários; **não remove**. Mesma limitação que tirou o desfazer do v1, e aqui mais séria: comentário é público e assinado.
-- **Detecção de resposta é por verificação periódica.** Não há evento de novo comentário; a resposta do lead é descoberta consultando a thread, com latência de minutos a horas.
-- **Limite do provedor:** o LinkedIn não publica limite oficial. Estimativas de mercado apontam 20 a 35/dia para contas de menor confiança e restrição temporária perto de 30/dia. O teto do produto fica **muito abaixo** de propósito e em **cota separada**.
-- **Contas compartilhadas com o outbound ao vivo:** são as mesmas contas que rodam campanhas com prospects reais. Uma rotina de comentário que se comporte mal restringe uma conta que está vendendo.
-- **Custo de IA por publicação:** cada post analisado consome uma chamada de modelo e cada comentário consome outra. O teto por conta e a análise única por publicação seguram o custo.
-- **LGPD:** guardar o mínimo — identificador da publicação, **texto publicado**, conta, horário e motivo do descarte. O texto do **nosso comentário precisa** ser guardado (é o que publicamos em nome de alguém); o do post do lead, não.
+- **Integrações obrigatórias:** **API v1 da Unipile**; **Supabase (projeto nearsmart)**, no motor de campanhas existente; skills existentes, **sem plugin nem comando novos**.
+- **A API v1 documenta** criar e listar comentários, **visita notificada** e reação; **não** documenta apagar nem editar comentário.
+- **Premissa a provar antes de construir:** comentar, ler a thread e visita notificada precisam ser confirmados **na instância real**. O teste de comentário é permanente e usa **somente os perfis de teste controlado informados pelo usuário na Especificação Técnica**.
+- **Contas compartilhadas com o outbound ao vivo:** os passos novos **não podem acelerar** o envio do LinkedIn nem o ritmo de convites e mensagens. Sem limite oficial; estimativas apontam restrição de comentário perto de 30/dia.
+- **O LinkedIn soma as curtidas da conta**, de rotina e de campanha: com os tetos atuais, **95 por dia** (80 + 15), abaixo do limite prático de ~100 registrado no v1. Subir qualquer teto consome essa margem.
+- **Visita em modo privado** não identifica o visitante, e a API não informa esse modo: o resumo de confirmação (RF-42) **avisa** o usuário, **sem trava** por conta.
+- **Resposta ao comentário** chega com atraso de minutos a horas (verificação periódica).
+- **Bloqueio só na entrada**, em todos os passos: empresa bloqueada depois disso só sai pela varredura do `/bloqueio`. Na hora do passo, o opt-out dos passos novos usa mais fontes que o de convite e mensagem.
+- **LGPD:** guardar o mínimo, incluindo o **texto do nosso comentário**; do post do lead, só o necessário à triagem. Remoção manual de comentário acontece **antes** de apagar um lead.
 
 *Detalhes de implementação (esquema, funções, agendamento, endpoints) serão tratados na Especificação Técnica.*
 
 ## Fora do escopo
 
-- **Responder automaticamente** a comentários, nem ao lead nem a terceiros, e **comentar em threads de terceiros**. A v2 **detecta e avisa**; responder é do operador. É o principal corte frente ao pedido original, decidido em 2026-09-09.
-- **Apagar ou editar comentário publicado** pelo produto — não há rota no provedor. O substituto é a lista de remoção manual do RF-34.
-- **Aprovação humana comentário a comentário.** Decidido: a rotina publica automaticamente, com a triagem (RF-23 a RF-27) e a validação de conteúdo (RF-29) como rede de segurança, e os exemplos do RF-35 como calibragem antes de ativar.
-- **Comentar em posts que não são de leads da rotina** — feed, hashtag, tema, páginas de empresa ou perfis de busca aberta.
-- **Comentar com imagem, link, menção (@) ou enquete.**
-- **Medição formal de *uplift*** entre leads comentados e não comentados.
-- **Iniciar o v2 antes do v1 estar em produção.** Decidido em 2026-09-09: comentar reusa a varredura, o tick, os alertas e a skill do v1 — construir em paralelo é escrever a mesma varredura duas vezes.
+- **Mudanças na rotina do v1**, inclusive **limite somado** de toques entre campanha e rotina.
+- **Passos novos em campanhas existentes** ou edição de sequências já criadas.
+- **Tirar o lead da campanha** por impedimento num passo novo, e **conferir bloqueio na hora de qualquer passo**.
+- **Travas por lead** de quantidade ou intervalo, dentro ou entre campanhas: quem define é a sequência.
+- **Responder comentários** e comentar em threads de terceiros.
+- **Apagar ou editar comentário**, **aprovação humana** comentário a comentário e **visita silenciosa**.
+- **Condições novas** na cadência baseadas nos passos novos.
+- **Comentário com imagem, link, menção (@) ou enquete**, e reagir a comentários.
+- **Medição formal de *uplift***.
 
 *(Nota: riscos técnicos de implementação serão detalhados na Especificação Técnica.)*

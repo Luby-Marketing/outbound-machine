@@ -740,7 +740,9 @@ públicos permanentes. A asserção 06 da suíte (3 candidatos, cap 2 ⇒ **exat
 isso; ela só funciona porque cada bloco da suíte isola **uma** rotina — com duas ativas só daria para
 afirmar `>= 1`, e `>= 1` não pega um bug de disparar 3 onde o teto é 2.
 
-**53. A supressão de runtime é uma FUNÇÃO só (`ob_eng_lead_suppression`), não uma cópia.** Duas cópias
+**53. A supressão de runtime é uma FUNÇÃO só (`ob_eng_lead_suppression`), não uma cópia.** *(Desde a 3.0 de
+`prd-comentarios-linkedin`, o opt-out dela vem do dono único `ob_lead_opt_out` — ver #131. Bloqueio, resposta e
+prioridade continuam nela, e a `ob_eng_load_targets` continua com a cópia inline.)* Duas cópias
 do mesmo critério divergem — foi exatamente assim que o opt-out da 5.0 ficou com **uma** fonte contra
 três de "já respondeu" e 6 pessoas reais passariam (contrato #35). A função encoda os mesmos
 predicados, na mesma prioridade (bloqueio > opt-out > respondeu). As asserções **55-58 e 72-76**
@@ -2023,3 +2025,1499 @@ nenhuma função do subsistema. O texto enviado ao banco foi conferido contra os
 - fim em 14/09 04:35 UTC.
 
 Na prática nada sai antes do fim: a janela da conta é seg–sex, e a piloto encerra antes da de segunda.
+
+---
+
+## Contratos acrescentados pela tarefa 1.0 de `prd-comentarios-linkedin` (prova de premissa, 2026-09-15)
+
+A feature seguinte (visitar, curtir e comentar como passos da cadência) só podia ser construída se a instância dedicada
+tivesse o que o #15 mostrou faltar para o desfazer. A prova rodou numa edge de sonda temporária contra a instância real,
+nos dois sentidos entre as contas da Karime e do Rodrigo. A evidência completa, com HTTP, ids, horários e a lista de atos
+públicos, está em `tasks/prd-comentarios-linkedin/1_task.md`.
+
+**123. Nesta instância, comentar, listar comentários, listar respostas e visitar com notificação existem, e os ids se
+casam.** Diferente do #15, aqui a documentação bateu com a instância.
+- **Comentar.** `POST /api/v1/posts/{social_id}/comments` (multipart) devolve `201 {object:"CommentSent", comment_id}`.
+  O `comment_id` é o mesmo `id` do item em `GET …/comments`.
+- **Autor.** `author_details.id` é o `provider_id` (`ACo…`) de quem comentou, igual ao `li_senders.provider_id`. É essa
+  igualdade que a pré-conferência, o `reconcile` e a `watch` usam. Como foi provada:
+  - cada conta leu o próprio comentário;
+  - no caso da `watch`, a resposta da Karime, lida pela conta do Rodrigo, veio com o id dela;
+  - o id do Rodrigo, lido pela conta da Karime, veio igual no `author.id` dos posts e na visita. Não use `author_details.network_distance`: veio `DISTANCE_3` até para
+  primeiro grau.
+- **Respostas.** `GET …/comments?comment_id=` lista as respostas com `thread_id` igual ao id do pai. A resposta de outra
+  pessoa apareceu na **primeira consulta, até 89 s** depois de escrita, e o `reply_counter` do pai subiu para 1. Sem
+  resposta, vem `items=[]` e `total_items=null`.
+- **Visita.** `GET /users/{public_identifier}?notify=true` devolve `provider_id` e `network_distance`, e a visita
+  apareceu em "Quem viu seu perfil" de quem foi visitado.
+
+**124. O `social_id` não é só `urn:li:activity:`.** Os quatro posts autorais da Karime no formato novo (os dois de 2026 e
+outros dois antigos) e alguns reposts vêm como `urn:li:ugcPost:…`. Que isso venha de post com mídia é hipótese: a sonda
+não capturou `attachments`.
+- **O `id` pode diferir.** Nos `ugcPost` autorais, o `id` do post (`7429868624682651648`) é diferente do número do
+  `social_id` (`7429868623978020864`), e a URL de compartilhamento mostra o `id` (`activity-7429868624682651648`). Nos
+  reposts `ugcPost`, coincidiu.
+- **Consequência.** Derivar o `social_id` do `id` ou da URL dá o post errado. O #13 continua valendo, e fica mais forte:
+  use sempre o `social_id` da resposta.
+- **O que aceita `ugcPost`.** `GET /posts/{urn:li:ugcPost:…}`, a listagem de comentários e o POST de comentário
+  responderam `200`/`201`. A CHECK `like 'urn:li:%'` já aceita os dois formatos; um validador que exija `activity` recusa
+  post legítimo.
+
+**125. O 422 se classifica pelo `type`, nunca só pelo status.** Comentar num post inexistente devolve
+`422 {type:"errors/invalid_post", title:"Post cannot be found"}`. A spec tratava "422" como limite e mandava adiar, o que
+deixaria o passo adiando para sempre sobre um post que não existe.
+
+| Resposta | Significa | O que fazer |
+|---|---|---|
+| `422 errors/invalid_post` | o post não existe ou não é acessível | falha do post: tenta o próximo |
+| `404 errors/resource_not_found` (listar ou ler post) | recurso ausente | falha do post |
+| `404 {message:"Cannot GET …"}`, **sem** `type` | a rota não existe (armadilha do #15) | erro de configuração, grita |
+
+A classificação por post fica numa função própria, fora do `classifyLiError`, para a equivalência com a `unipile-push`
+continuar valendo. O `type` do 422 de limite **nunca foi observado**. Quando o 422 de limite aparecer pela primeira
+vez, o `type` dele vira contrato.
+
+> **Decidido em 2026-09-16** (decisões 4 e 5 de `tasks/prd-comentarios-linkedin/tasks.md`): o 422 de `type`
+> desconhecido é tratado como "conta recusou" — volta para a fila, trava a ação na conta até a virada do dia, abre
+> alerta na **primeira** ocorrência e tenta o mesmo post no máximo 2 vezes. A vaga do comentário segue ocupada. A
+> classificação completa entre "falhou" e "adia" também está lá; ela é implementada na 4.0 e vira contrato ali.
+
+**126. Não dependa da ordem da Unipile; `parsed_datetime` é confiável.**
+- **Posts.** Entre os autorais, as duas listagens vieram em ordem decrescente de `parsed_datetime`. A única inversão vista
+  é um repost: nele, `parsed_datetime` é o relógio do post original, e o item traz também `repost_parsed_datetime`, que
+  a sonda não capturou. A edge ordena por `parsed_datetime` mesmo assim.
+- **Comentários.** O mais antigo veio primeiro com `sort_by=MOST_RECENT` (post da Febraban Tech) e sem `sort_by` (post da
+  Karime), com 2 comentários em cada. Quem procura o nosso comentário varre todos os itens de todas as páginas. Se não
+  der para ler até `cursor` nulo, a busca **não está provada** e não autoriza publicar.
+- **Datas.** `parsed_datetime` é o relógio embutido no id, exato ao milissegundo. No post, `date` é relativo ("2w"); no
+  comentário, é ISO.
+- **`user_reacted`.** A chave falta no `GET` de um post que a conta não reagiu; ausente conta como vazio.
+
+**Atos públicos que a prova deixou:** duas visitas notificadas, dois comentários (um de cada conta, nos posts
+`urn:li:activity:7498558229036331009` e `urn:li:ugcPost:7429868623978020864`) e uma resposta manual da Karime. A lista,
+com ids e URLs, está no `1_task.md`. A visita e o comentário do teste inverso saíram pela conta do Rodrigo, que está viva,
+com autorização dele. Foi desvio decidido pela Karime.
+
+---
+
+## Contratos acrescentados pela tarefa 2.0 de `prd-comentarios-linkedin` (esquema base, 2026-09-16)
+
+Migrations `017`–`019` (mais `ob_li_campaign_key_guard_espelho_do_snapshot`, só comentários). Tudo **inerte**: nenhuma
+peça nova é chamada pelo motor, e `ob_tick(true, 50, false)` deu contadores idênticos antes e depois.
+
+**127. O teto limita o VOLUME; o espaçamento limita o RITMO — e eles são por ação.** Decidido com a Karime em
+2026-09-16, antes da migration, porque a spec fixava o adiamento de `spacing` (+3 a 8 min) mas não o intervalo mínimo
+entre duas reservas da mesma ação na mesma conta.
+
+| Ação | Teto diário (`li_senders`) | Espaçamento mínimo |
+|---|---|---|
+| visita | `daily_visit_cap` = 30 | **3 min** |
+| curtida | `daily_step_like_cap` = 15 | **5 min** |
+| comentário | `daily_comment_cap` = 8 | **15 min** |
+
+- **Por que não um valor só.** O teto sozinho não impede a conta de fazer os 8 comentários do dia em 24 minutos, que é
+  exatamente o padrão que o LinkedIn pune. O comentário é o ato mais arriscado (público, permanente, assinado por uma
+  pessoa), então leva o gap mais largo: com 15 min, os 8 do dia levam no mínimo 1h45.
+- **`ob_li_reserve_engagement(conta, ação)` devolve `ok | cap | spacing | inactive | not_found`, e nada mais.** Ação
+  inválida levanta exceção — é bug de quem chama, não estado da conta. O passo trata os dois "não" de formas
+  diferentes: `cap` adia para a janela seguinte, `spacing` adia poucos minutos.
+- **Teto ZERO é a parada de emergência por conta** e sai como `cap`, nunca como `spacing`. Zerar `daily_comment_cap`
+  para de comentar por aquela conta em todas as campanhas, sem pausar campanha nenhuma.
+- **A reserva não volta** (#67): disparo que falhou consumiu cota do dia, de propósito. O contador zera sozinho na
+  virada do dia no fuso **da conta** (#54), e a guarda é `greatest(ledger de hoje, reservas de hoje)` — só ela não
+  subestima linha escrita por fora da reserva.
+- **Nada do v1 muda.** `daily_react_cap` (80), `react_reserved_*`, `daily_invite_cap`, `daily_message_cap`,
+  `weekly_invite_cap`, `action_tokens` e `read_tokens` ficam como estão. Mas o LinkedIn **soma** as curtidas:
+  80 + 15 = 95/dia, abaixo do limite prático de ~100 do #43. Subir qualquer um dos dois consome essa margem.
+
+**128. A trava de idioma do RF-38 tem duas camadas, e nenhuma sozinha basta.** O trigger
+`trg_ob_campaigns_li_engagement_key` só deixa **ligar** `ob_campaigns.li_engagement_steps` em campanha `paused`, sem
+matrícula e com `content.language` em todo passo `linkedin_comment_post`. Desligar passa livre — prender a saída seria
+prender quem está tentando parar.
+- **O limite, explicitado:** a conferência do idioma vale **no instante em que a chave é ligada**. Ligar a chave numa
+  campanha pausada antes de a sequência existir passa (não há passo de comentário), e um passo sem idioma criado
+  **depois** não volta a passar pelo trigger. Quem fecha esse caso é a guarda de execução da 5.0, que pula o passo com
+  `li_engage:sem_idioma`. Um comentário irreversível só sai numa língua que alguém escolheu.
+- **O trigger escuta SÓ a coluna da chave**, não `status`. Incluir `status` poria uma função nova no caminho de escrita
+  de toda mudança de status de toda campanha — inclusive do `UPDATE ob_campaigns SET status='paused'`, que é a parada
+  de emergência do motor. Com a chave já ligada o guard passa direto de qualquer jeito.
+- **⚠️ Desligar é porta de mão única depois que os leads entram.** Desligar passa sempre, mas RELIGAR passa pela guarda
+  de matrícula — e uma campanha que já carregou leads nunca mais consegue ligar a chave. Some-se a isso o aviso da
+  spec (desligar numa campanha no ar **não para** os passos: pula cada um e avança a matrícula) e a conclusão é que
+  **desligar a chave nunca é a ferramenta de parada**. Para parar: pause a campanha, ou zere o teto da conta.
+
+**129. A vaga do comentário queima na primeira tentativa, e são os CHECKs que a sustentam.** As quatro vagas do ledger
+são **índices únicos PARCIAIS** (procure em `pg_indexes`, não em `pg_constraint`):
+
+| Vaga | Chave | Estados que ocupam |
+|---|---|---|
+| visita | `(enrollment_id, step_id)` | `queued`, `in_flight`, `done` |
+| curtida | `(unipile_account_id, post_id)` | `queued`, `in_flight`, `done` |
+| **comentário** | `(unipile_account_id, post_id)` | `queued`, `in_flight`, `done`, **`uncertain`**, **`failed`** |
+| preparo | `(enrollment_id, step_id)` | `ready`, `skipped` |
+
+- **A curtida LIBERA em `failed`; o comentário NÃO.** Curtir de novo é barato e reversível no provedor; comentar de
+  novo é o único erro irreversível que existe aqui.
+- **⚠️ Um índice único parcial só vale enquanto ninguém puder editar o predicado dele.** `action`,
+  `unipile_account_id` e `post_id` estão nos predicados acima, e a primeira versão de `ob_li_record_engagement`
+  deixava o patch trocar os três: um comentário `queued` em (conta, post) que virasse `like` **saía do índice sem
+  ninguém apagar nada**, e um segundo comentário no mesmo post entrava. O review da 2.0 achou isso (C1) e a correção é
+  a regra de imutabilidade: `action`, campanha, matrícula, passo e lead nunca mudam depois de criada a linha; conta e
+  publicação só podem ser **definidas a partir de `null`** (o que a reserva faz no `ready` → `queued`), nunca trocadas.
+  Reenviar o mesmo valor passa — imutável não é ilegível.
+- **Para COMENTÁRIO, `discarded` e `skipped` só valem ANTES da reserva.** Depois de `queued` o POST pode ter saído (o
+  pg_net drena depois), e os dois estados estão **fora** da vaga: descartar ali liberaria (conta, post) justamente no
+  caso em que ninguém sabe se o primeiro comentário saiu. Quem não sabe termina em `uncertain`. Visita e curtida podem
+  ser descartadas a qualquer momento.
+- **`uncertain` só existe para comentário.** Visita e curtida se repetem sem dano, e o evento gravado seria
+  `li_comment_uncertain` — uma visita incerta abriria o alerta de comentário da 8.0.
+- **Os CHECKs `acted_account` e `acted_post` vão além da spec de propósito**, e são a parte load-bearing: no Postgres
+  `NULL` nunca colide com `NULL`, então uma linha `queued` de comentário sem conta ou sem `post_id` escaparia da vaga
+  em silêncio — e o RF-27 cairia justamente no caso em que o código esqueceu de preencher. Quem já passou do ponto da
+  reserva é obrigado a ter os campos de que a vaga depende. A visita é a exceção rotulada (não tem post).
+- **`ob_li_record_engagement` é o único escritor** (#16), inclusive na criação da linha. Transição repetida é **no-op**;
+  `done` **nunca é rebaixado** — e isso é no-op, não exceção, porque é corrida real entre o `reconcile` achando o
+  comentário e o tratador do timeout reportando `failed`. Chave desconhecida no patch **levanta erro** em vez de ser
+  ignorada: `jsonb_populate_record` descartaria um `comment_txt` digitado errado em silêncio, e o resultado seria
+  comentário publicado com o ledger sem o texto.
+
+**130. Nenhum leitor de `ob_activities` conta os eventos novos como envio nem como resposta.** Inventário conferido no
+banco em 2026-09-16 e virado em teste (suíte `019`, asserções 42–44). Os cinco eventos são `li_profile_visited`,
+`li_post_liked`, `li_post_commented`, `li_comment_uncertain` e `li_engage_failed`, gravados na mesma transação do
+ledger. Não houve mudança de constraint: em `ob_activities` só existe CHECK em `channel`.
+
+| Leitor | Como filtra | Conta os novos? |
+|---|---|---|
+| `ob_campaign_health` | lista explícita em `last_dispatch_at` | **não** — e essa é a exceção prevista, que a **5.0 muda de propósito** para cadência só de engajamento não ser acusada de campanha parada |
+| `ob_campaign_funnel` | listas explícitas de `email_*`/`li_message_replied` | não |
+| `ob_eng_lead_suppression`, `ob_eng_load_targets` | `enrollment_stopped_*`, `reply_received_no_stop` | não |
+| `ob_block_scan_enrollments` | `email_sent`, `li_invite_sent`, `li_message_sent`, `li_inmail_sent` | não |
+| `ob_sync_offer_status` | `li_invite_sent`, `li_message_sent` | não |
+| `ob_lead_history_v` | mostra **todo** evento | mostra como histórico, sem classificar — é o comportamento desejado |
+
+*(Desde a 3.0 a `ob_eng_lead_suppression` lê `ob_activities` só para "já respondeu"; o opt-out ela tira da
+`ob_lead_opt_out`, que filtra `enrollment_stopped_unsubscribe`/`complaint` — também fora dos eventos novos. A asserção
+44 da `019` foi reexecutada depois do patch: 50/50.)*
+
+*(Desde a 4.0 existe um sexto evento, `li_engage_deferred` (adiamento por erro de conta, #137). Nenhum leitor o
+conta como envio nem como resposta: asserções 23–25 da `024`, e a 25 prova que nenhum leitor filtra `event_type` por
+padrão, então um `li_*` novo não entra em contagem por acaso.)*
+
+---
+
+## Contratos acrescentados pela tarefa 3.0 de `prd-comentarios-linkedin` (opt-out com dono único, 2026-09-16)
+
+Migrations `ob_lead_opt_out_v1` (`021`) e `ob_eng_lead_suppression_opt_out_v1` (`022`). A segunda mexe na supressão da
+**rotina do v1, que está no ar**, e foi aplicada numa janela de manutenção com as duas rotinas pausadas.
+
+**131. "Pediu para parar" tem um dono: `ob_lead_opt_out(uuid[])`.** Devolve, dos leads recebidos, os que pediram para
+parar por **qualquer** uma das quatro fontes do #35, sem mais nem menos:
+
+| Fonte | Predicado |
+|---|---|
+| booleanos de `ob_leads` | `do_not_contact or unsubscribed` (os dois são `NOT NULL`) |
+| matrícula | `ob_enrollments.status in ('unsubscribed','do_not_contact')` |
+| evento | `ob_activities.event_type in ('enrollment_stopped_unsubscribe','enrollment_stopped_complaint')` |
+| lista do motor | `ob_suppression` com `type='email'`, `reason in ('unsubscribe','complaint','manual')`, contra `nullif(lower(btrim(email)),'')` |
+
+- **Não tem prioridade de motivo, e é por isso que existe.** Na `ob_eng_lead_suppression` o bloqueio vence o opt-out
+  (#41), e bloqueio não barra passo da cadência (RF-32). Pelo motivo único, o opt-out de um lead de empresa bloqueada
+  some. **Não é hipótese:** em 2026-09-16, dos 34 leads com opt-out no banco, 1 aparecia só como `empresa_bloqueada`.
+  O passo de engajamento (5.0) usa o dono, nunca o motivo.
+- **Dois consumidores, uma função:** a `ob_eng_lead_suppression` (rotina) e o `ob_li_engage_step` (passo). Os dois
+  nunca discordam sobre quem pediu para parar.
+- **A carga (`ob_eng_load_targets`, 008) continua com a cópia inline, de propósito (#53).** O que a guarda é a asserção
+  28 da `021` (dono × carga no mesmo lote, contagem esperada 12) e a 77 da `009` (carga × supressão de runtime). A 06
+  da `022` fixa o inventário: o predicado de quatro fontes mora **exatamente** em `ob_lead_opt_out` e
+  `ob_eng_load_targets`.
+- **"Sem mais nem menos" é contrato, não descuido.** `ob_suppression` aceita `type` `domain` e `linkedin_url`, e nenhum
+  dos dois é fonte hoje. As asserções 16 e 17 da `021` provam que ninguém acrescentou fonte por LinkedIn ou domínio; a
+  **33** prova o filtro `type='email'` com uma linha `domain` cujo valor **é** o e-mail do lead (um mutante sem o filtro
+  caiu para 29/33). Em 2026-09-16 só existiam linhas `email`. Alargar as fontes é decisão que muda **os dois lados** do
+  par simétrico no mesmo passo — a lição do #35.
+- **Duas propriedades de que o `ob_eng_tick` depende, e que o banco não registra:**
+  - **uma linha por lead** — o tick cria índice único sobre o retorno da supressão, que faz `left join` no dono.
+    Duplicata aborta o tick. Guarda: asserções 22 e 26 da `021`; nunca troque o `union` por `union all`;
+  - **este nome e esta assinatura** — corpo `language sql` entre `$…$` não grava dependência em `pg_depend`. Um `drop`
+    ou `rename` do dono passa sem erro, e o tick seguinte aborta (falha fechado, mas o motor de engajamento inteiro
+    para). Renomear ou dropar exige mexer nos consumidores no mesmo passo. `begin atomic` gravaria a dependência, mas
+    deixaria o `prosrc` vazio e quebraria o #111.
+- `stable`, `security definer`, `search_path = public, pg_temp`, `setof uuid`, EXECUTE só para `service_role` (#117). A
+  `020` passou a cobri-la pelo **nome**, com qualquer sobrecarga futura (asserção 11), porque o prefixo `ob_li_*` não a
+  pega.
+
+**132. Patch em função que rotina no ar usa: o arquivo é a migration, com guarda e prova dentro.** O `022` tem três
+partes, e é o molde para o `ob_tick` (5.0) e o detector de alertas (8.0):
+1. **Guarda** — recusa aplicar se o md5 normalizado do corpo vivo não for o de onde o patch foi derivado
+   (`679718446b7b…`) nem o corpo novo. Um patch sobre corpo que mudou por fora apagaria a mudança em silêncio (#84).
+   **Recusa também se os atributos vivos** (`security definer`, volatilidade, `search_path`, retorno, argumentos) não
+   forem os do arquivo: o `create or replace` regrava todos, e um `alter function` feito por fora sumiria do mesmo jeito.
+2. **O corpo novo inteiro**, com comentário e grants — é o que o `drift.py` do #111 lê, então o snapshot novo passa a ser
+   a referência sem editar o `009` (que ganhou só uma nota de "superado").
+3. **Prova, no fim, depois dos grants** — confere no banco o md5 do corpo, o md5 do **recorte fora do predicado
+   trocado** (`656c58f6…`), os atributos e os grants (#117). Falhou, a migration inteira volta atrás.
+
+*(A conferência de atributos e de grants veio do review da 3.0 (m2). O texto aplicado como
+`ob_eng_lead_suppression_opt_out_v1` conferia só o corpo; o arquivo `022` tem a versão completa, e as duas partes novas
+foram rodadas contra o banco no mesmo dia: passaram, e dois canários numa transação desfeita — `alter function … set
+search_path` e um `grant` a `authenticated` — foram recusados. Um detalhe que só a sonda pegou: em `format('%s', bool)`
+o booleano sai `t`, não `true`.)*
+
+A equivalência de **resultado** não se prova com hash de antes e depois (dado real pode mudar no meio). A `022` cria em
+`pg_temp` uma **cópia congelada do corpo de antes**, prova pelo md5 que ela é o corpo que estava vivo, e compara com o
+corpo novo **linha a linha** (`except all` nos dois sentidos) **num statement só**, portanto no mesmo snapshot: lote
+sintético com toda combinação de motivo, os 744 leads das rotinas (somados ao lote, para nunca comparar vazio com
+vazio) e **todos os 25.483 leads reais**. Um canário (mutante que troca `opt_out` por `ja_respondeu`) prova que o
+comparador acusa diferença. Rodar a migration e a suíte **juntas numa transação desfeita antes da janela** foi o
+ensaio: a janela só executou o que já tinha passado.
+
+**133. Janela de manutenção de rotina viva: o roteiro que funcionou.** Usado em 2026-09-16, e é o que a 8.0 repete.
+- **O "resumo de antes" tem de ser capturado por consulta antes de pausar.** `ob_eng_activate(id, true)` numa rotina
+  `active` devolve `ja_estava` **sem** o resumo, então não serve de linha de base. Capture pessoas por status, contas
+  com teto, reação, duração, `starts_at`/`ends_at`, triagem e tetos por pessoa.
+- **Pausar pelo gesto normal** (`ob_eng_stop(id, false, 'pausar')`, com simulação antes). Confira
+  `disparos_possivelmente_em_voo = 0`, `net.http_request_queue` vazia para `unipile-push`/`ob-eng-scan-posts` e
+  nenhum alvo travado nos últimos 15 min (#69) **antes** da primeira suíte.
+- **As suítes do checkout Windows estão em CRLF; o md5 de referência é o da versão LF** (a do git). O texto colado no
+  `execute_sql` sai em LF.
+- **Religar com simulação comparada campo a campo** com a captura, e só então aplicar. Religar não muda `starts_at`,
+  então o prazo não estende.
+- **Registrar pausa e retorno.** Conferir depois: nenhuma linha do registro das rotinas com `reacted_at`/`updated_at`
+  dentro da janela, e os quatro avisos (pausa e ativação) com `posted_at`.
+
+## Rodar os testes da 3.0 de `prd-comentarios-linkedin`
+
+Janela de 2026-09-16: rotinas **pausadas às 12:46:19 UTC e religadas às 13:05:12 UTC**, com autorização da Karime,
+dentro da janela comercial das contas por decisão dela. Nenhuma reação saiu na janela; 163 reações no ar antes e depois.
+
+| Suíte | Placar | md5 do texto rodado | Observação |
+|---|---|---|---|
+| `021_ob_lead_opt_out.test.sql` | **33/33** | `1a3a3fae…` | nova; +1 do review (33). Na janela, 32/32 com `cd69e968…`. Mutante sem `type='email'`: 29/33 |
+| `022_ob_eng_lead_suppression_opt_out.test.sql` | **14/14** | `b72743fd…` | nova; comparador num statement só e a 12 só com leads reais (review). Na janela, 14/14 com `16fc3e2b…` |
+| `020_ob_li_funcoes_blindagem.test.sql` | **11/11** | `1f8d6a4d…` | +1 (asserção 11); escopo do dono por nome (review). Na janela, 11/11 com `818f9e25…` |
+| `019_ob_li_engagement_funcoes.test.sql` | **50/50** | `95359a92…` | reexecutada: a 44 chama a supressão |
+| `008_load_targets.test.sql` | **72/72** | `3477d021…` | |
+| `009_ob_eng_tick.test.sql` | **83/83** | `a37d33e2…` | inclui a 77 (carga × runtime) |
+| `010_ob_eng_reserve_react.test.sql` | **12/12** | `44b16227…` | |
+| `011_ob_eng_ops.test.sql` | **98/98** | `428e29c1…` | |
+| `012_ob_eng_alerts.test.sql` | **60/60** | `081741a4…` | |
+| `013_skill_engajamento.test.sql` | **31/31** | `398b79fa…` | |
+| `014_e2e_engajamento.test.sql` | **45/45** | `94310c69…` | |
+| `015_roteiro_dados_reais.test.sql` | **não executável** | — | não rodada: a guarda de SETUP (linhas 50–51) exige a conta BR da Juliana ativa, e a pré-condição foi conferida por consulta — as 3 contas `br` inativas em 2026-09-16 |
+| `016_ob_eng_funcoes_blindagem.test.sql` | **10/10** | `05334d31…` | |
+
+Arquivo = banco (#111), pelo `drift.py`: `ob_eng_lead_suppression` `b9fc8491…` (`022`), `ob_lead_opt_out` `6364d204…`
+(`021`), `ob_eng_tick` e `ob_eng_load_targets` inalterados. Sem resíduo sintético. O Security Advisor não aponta nenhuma
+função `ob_eng*`, `ob_li_*` nem `ob_lead_opt_out`.
+
+---
+
+## Contratos acrescentados pela tarefa 4.0 de `prd-comentarios-linkedin` (edge `ob-li-engage`, 2026-09-16)
+
+Migrations `ob_li_engage_adiamento_v1` + `_v1_carimbos` (`024`), `ob_li_eng_comment_prompts_v1` + `_v2` (`023`) e,
+do review, `ob_li_screenings_family_class_v1` (`025`). Depois da entrega, com as decisões da Karime (decisões 7 a 9 de
+`tasks.md`): `ob_li_eng_comment_prompts_v3`, `_v4`, `_v5` e `_v5b` (`023`). Edge **`ob-li-engage` v4** publicada e
+**inerte**: só a 5.0 (`ob_li_engage_step`) vai chamá-la, e a chave segue `false` em toda campanha. A `unipile-push`
+(v31) e a `ob-eng-scan-posts` (v7) não foram republicadas.
+
+**134. A edge: contrato de chamada e o que cada resposta quer dizer.** `POST` com `x-li-secret` (`verify_jwt=false`,
+falha fechada). Corpo `{action:"prepare", enrollment_id, step_id}` ou `{action:"visit"|"like"|"comment"|"reconcile",
+engagement_id}`. **Nenhuma conta, perfil ou post vem do corpo**: tudo é lido do banco.
+
+| Resposta | Quando | Quem chama faz |
+|---|---|---|
+| `405` / `403` / `401` | método, `LI_PUSH_SECRET` ausente na edge, segredo errado | nada: é configuração |
+| `500` sem corpo de chamada | `UNIPILE_API_KEY` ou `UNIPILE_DSN` ausente | configuração |
+| `400` `acao_invalida` / `prepare_exige_enrollment_id_e_step_id` / `exige_engagement_id` | corpo inválido | bug de quem chama |
+| `404` / `409` | linha, matrícula ou passo inexistente; linha de outra ação; passo fora da sequência | bug de quem chama |
+| `200` com `noop` | reconferência falhou (`campanha_nao_ativa`, `chave_desligada`, `matricula_inativa`, `matricula_sem_conta`, `conta_diferente_da_matricula`, `conta_inexistente`, `conta_inativa`), linha fora de `queued` (`linha_<status>`), reivindicação perdida (`nao_reivindicada`), `passo_ja_preparado`, `barreira_indisponivel`, `orcamento_de_tempo`, `busca_nao_provada`, leitura do preparo indisponível | nada foi gravado no provedor; o passo tenta de novo depois |
+| `200` com `status` | transição gravada no ledger | segue a máquina de estados |
+| `502` com `error` | **grita**: `unipile_auth` (401/403 crus), `rota_inexistente` (404 sem `type`, #15), `conta_sem_provider_id`, também no `reconcile` | alerta de configuração; na execução a linha já foi adiada |
+| `500` depois de validar o corpo | erro inesperado. Antes de o provedor ser chamado, a linha volta para a fila; depois, o comentário vira `uncertain`, e visita e curtida ficam em `in_flight` (a 5.0 recoloca depois de 15 min) | ver log |
+
+- **`chamadas_externas: {unipile, llm}` vem em toda resposta depois da validação do corpo** (as de gate, método e 400
+  não levam). É o que a integração HTTP usa para provar "sem chamada ao provedor", e é o primeiro campo a olhar num
+  no-op.
+- **Ordem na execução (#69):** carrega a linha → exige `queued` → carrega o contexto → **reconfere antes de
+  reivindicar** → `queued → in_flight` pelo escritor (a segunda entrega recebe no-op) → age. No **comentário** há uma
+  segunda reconferência **colada no POST** (a pré-conferência pode levar até 100 s): barrada ali, a linha volta para a
+  fila com `li_engage:reconferencia_antes_do_post:<motivo>` e nada sai.
+- **O preparo nunca escreve ledger por falha de LEITURA** (perfil, posts, LLM): devolve no-op e a 5.0 dispara de novo.
+  Só pula o passo com motivo (`skipped`) o que é propriedade do lead ou do passo: `li_engage:sem_idioma`,
+  `li_engage:reacao_invalida`, `li_engage:perfil_nao_encontrado`, `li_engage:sem_publicacao`,
+  `li_engage:sem_post_elegivel`. Descarte por post (`discarded`) leva família e motivo: `li_engage:triagem_curtida`,
+  `li_engage:triagem_comentario_dura`, `li_engage:triagem_comentario:<duro|leve|sem_confianca|idioma_nao_identificado>`,
+  `li_engage:validacao:<regra>`, `li_engage:juiz`.
+- **Até 3 posts tentados por passo**, contando `discarded`/`failed` de chamadas anteriores, com orçamento de 110 s.
+  Saem de graça, antes da IA: repost, outro autor, sem texto, ano anterior, e na ação os posts que a **conta** já usou
+  (ledger em qualquer campanha e, na curtida, `ob_eng_actions` `reacted` da rotina); no comentário, também sem
+  permissão, mais de 60 dias e **mais de 500 comentários** (`comentarios_demais`, #138).
+
+**135. Falhou × adia: a origem do erro decide a transição (decisões 4, 5 e 6 de `tasks.md`).**
+
+| Origem | Exemplos | Transição | Conta no alerta da 8.0? |
+|---|---|---|---|
+| **post** | `422 errors/invalid_post`, `404 errors/resource_not_found`, post fora da data na retentativa | `failed` com `payload.noop` e família `contexto_post` (visita: `skipped` `perfil_nao_encontrado`) | não |
+| **conta indisponível** | `disconnected`, `credentials_expired`, `unauthorized_account`, `account_mismatch` | `requeue` + `adiamento.classe=indisponivel` → trava do dia + evento | **não** (#93) |
+| **conta recusou** | 429, 401/403 (grita), 404 de rota (grita), 4xx de `type` desconhecido | `requeue` + `adiamento.classe=recusou` ou `422_desconhecido` → trava do dia + evento | **sim** |
+| **incerto** | timeout, rede, 5xx, 2xx sem `comment_id` **depois do POST de comentário** | `uncertain` (só comentário) | — |
+| transitório em leitura ou em visita/curtida | 5xx, rede, listagem com status ≠ 200 | `requeue` sem `adiamento` | não |
+| **linha da fila sem texto publicável** (só comentário) | sem `comment_text`, sem `comment_language`, texto que o validador reprova | `failed` com família `validacao`, **sem** `noop`, e nenhuma chamada à Unipile | **sim**: é bug de quem enfileirou |
+
+- **4xx de `type` desconhecido (decisões 5 e 6):** qualquer 4xx, não só o 422. A edge conta os eventos
+  `li_engage_deferred` da linha com `classe=422_desconhecido` em `ob_activities` (um 429 anterior não conta).
+  Primeira ocorrência: `requeue` + evento. Segunda no mesmo post: `failed` com `li_engage:422_desconhecido`, **sem**
+  `noop`. Entre as duas, a pré-conferência roda de novo antes do POST. **O rótulo `422_desconhecido` é histórico**: o
+  status real vai em `adiamento.status`, e é ele que a 8.0 deve mostrar.
+- A classificação do **post** mora em `classifyPostFailure`, fora do `classifyLiError` (#125), para a cópia deste
+  continuar idêntica à da `unipile-push` (a suíte Node prende a equivalência).
+
+**136. A trava do dia é a segunda escritora de `li_sender_engagement_usage`, e nunca mexe no teto.**
+`ob_li_lock_engagement_day(conta, ação)` faz `reserved_count = greatest(o que já está, teto do dia)` no dia **da conta**
+(#54): a reserva seguinte devolve `cap` até a virada. **Nunca zera nem altera `daily_*_cap`** — zerar o teto é a parada
+de emergência da pessoa (#127), e um erro de conta não pode se passar por ela. Devolve `ok | not_found`; ação inválida
+levanta `22023`. Blindada como a família (`security definer`, `search_path` fixo, só `service_role`; asserção 12 da
+`020`). **A edge nunca a chama:** quem chama é o `ob_li_record_engagement`, na mesma transação do evento.
+
+**137. O escritor v2: `adiamento`, `reconcile_miss` e carimbos que o patch não apaga.**
+- **`adiamento` é chave de topo do patch e só vale com `requeue` de linha que já existe.** Classes: `indisponivel`,
+  `recusou`, `422_desconhecido`. Grava o evento **`li_engage_deferred`** (payload: `engagement_id`, `action`,
+  `unipile_account_id`, `post_id`, `classe`, `conta_recusou`, `status`, `type`, `motivo`, `grita`, `corpo` ≤ 300,
+  `attempts`, `trava_do_dia`) e chama a trava do dia, tudo na mesma transação. `conta_recusou` é `false` só na classe
+  `indisponivel`, e é por ele que a 8.0 separa o que conta. **Não leva texto de post.** Nenhum leitor de
+  `ob_activities` o conta como envio nem como resposta (asserções 23–25 da `024`; o inventário do #130 ganhou a linha).
+- **`reconcile_miss`**: só comentário em `uncertain`, com patch vazio; não grava evento; soma `reconcile_buscas` e
+  carimba `reconcile_primeira`/`reconcile_ultima`.
+- **Carimbos preservados:** `incerto_desde`, `reconcile_buscas`, `reconcile_primeira`, `reconcile_ultima` e
+  `ultimo_adiamento` **não são graváveis pelo patch** e sobrevivem à troca do `payload` e à truncagem de 2 KB. A primeira
+  versão aplicada perdia `reconcile_buscas` quando um `failed` trocava o payload: o reconcile nunca chegaria às 3
+  buscas. Achado pela suíte `024` (ver #141, placar com `NULL`) e corrigido em `_v1_carimbos`.
+- **A guarda do arquivo `024` aceita só os dois md5 normalizados conhecidos** (`7cb4e947…` da `019` e `40659657…` desta).
+  A versão aplicada aceitava qualquer corpo com `reconcile_miss` (review m8, #84); a diferença é só essa, e a guarda
+  nova foi rodada contra o banco (passou com o corpo vivo).
+- A `019` continua provando o contrato da 2.0 contra o escritor novo: **50/50**. O corpo v1 no arquivo `019` ganhou nota
+  de "superado em parte pela 024".
+
+**138. Antes do POST do comentário: linha revalidada, pré-conferência provada e reconferência colada no ato.**
+- **A execução não confia na fila (RF-37 na última barreira):** `commentRowProblem` exige `comment_language` válido,
+  `comment_text` não vazio e o texto aprovado pelo validador. Sem isso: `failed` `li_engage:sem_texto_na_linha` /
+  `sem_idioma_na_linha` / `validacao:<regra>`, família `validacao`, sem `noop`, log de erro e **nenhuma chamada à
+  Unipile**. Sem essa trava, `FormData.append` publicaria o texto literal `"null"` (review M1). Um CHECK no ledger foi
+  considerado e ficou de fora: a única rota de ato público é esta edge, e o CHECK exigiria reescrever fixtures das
+  suítes da 2.0.
+- **Pré-conferência** varre **todos os itens de todas as páginas** (a ordem da Unipile não é confiável, #126), 100 por
+  página, até 5 páginas. Achar = `author_details.id` igual ao `li_senders.provider_id` da conta; com vários, prefere o
+  de texto igual. **Só `200` prova** (um `201` não prova).
+- **Não provada não publica:** página com status ≠ 200 → classificada como leitura pelo #135; `200` sem `items` em array
+  → `requeue`; páginas esgotadas com cursor restante → `failed` `li_engage:pre_conferencia_excedeu_paginas` com `noop`
+  (decisão 6: adiar seria para sempre, e o `prepare` já descarta post com mais de 500 comentários).
+- **Achou antes do POST** → `done` com `achado_por=pre_conferencia` e **nenhum POST**. Texto diferente do gravado →
+  `texto_divergente=true` e o ledger passa a guardar o texto publicado.
+- **Reconferência colada no POST** (#69): depois da pré-conferência, relê campanha, matrícula e conta; barrada, a linha
+  volta para a fila e nada sai.
+- **`reconcile`** (só `uncertain`): achou → `done` `achado_por=reconcile`; post sumiu → `failed` (a vaga segue
+  queimada); 401/403 cru ou rota inexistente → **502 e log de erro** (review m5); outra busca não provada → no-op;
+  não achou → `reconcile_miss`, e **3 buscas espalhadas por pelo menos 1 h** (contadas de `incerto_desde`) gravam
+  `failed` `li_engage:reconcile_nao_achou`. Nunca um segundo POST.
+- **Prova real (4.12):** a `findOwnComment` de produção, pela sonda, achou `7505719191321317378` (o comentário da 1.0)
+  no post `urn:li:activity:7498558229036331009` pela conta da Karime, em 1 página, sem POST.
+
+**139. Os três prompts vivem no banco, sem fallback, e o dado nunca vira instrução.**
+- `eng-screen-comment-v1` (`openai/gpt-4o-mini`, temp 0), `eng-write-comment-v1` (`anthropic/claude-sonnet-4.6`, temp
+  0,7) e `eng-judge-comment-v1` (`openai/gpt-4o-mini`, temp 0). **Prompt ou config ausente/inativa → barreira
+  indisponível**, nenhum texto sai. A triagem de curtida continua sendo o `eng-screen-post-v1` do v1, com o mesmo
+  fallback e o mesmo modelo padrão (RF-34), e o `updated_at` dele é o de antes da 4.0 (asserção 10 da `023`).
+- **`data_collection:"deny"` é fixo no código**, em toda chamada; `prompt_configs` não tem coluna para isso de propósito.
+- **Substituição numa passada só** (`renderPrompt`), e os placeholders de cada prompt são **exatamente** os que a edge
+  preenche (asserção 05): placeholder desconhecido sairia cru no texto sem ninguém reclamar.
+- **O dado fica entre `<<<PUBLICACAO>>>`/`<<<COMENTARIO>>>` e `<<<FIM>>>`, e a edge neutraliza a marca no dado**
+  (`neutralizePromptData`: três ou mais `<` ou `>` seguidos viram dois). Sem isso, um post com "<<<FIM>>>" fecharia o
+  bloco e o resto dele seria lido como instrução. Vale para os três prompts novos (e para o `tone_hint`); a triagem de
+  curtida manda o texto como o v1 manda. No comentário que vai ao juiz a neutralização é defesa em profundidade: o
+  validador já recusa `<` e `>` antes.
+- **Triagem incoerente resolve para o lado mais restritivo, nunca para erro** (`coherentScreening`, review M3): tema
+  sensível é sempre `duro`, `duro` é sempre `tema_sensivel`, e impedimento nomeado junto de `ok` continua impedimento.
+  Erro seria "barreira indisponível", e com temperatura 0 a mesma resposta voltaria em toda nova tentativa. O CHECK
+  `ob_li_post_screenings_family_class_check` (`025`) é a mesma regra no banco: um `leve`+`tema_sensivel` deixaria a
+  curtida passar no mesmo post (RF-33).
+- **Cache (#30):** veredito vale só com o mesmo modelo e `screened_at` não anterior à **última edição do prompt OU da
+  config** (os dois `moddatetime`). Qualquer edição invalida, até de `notes` — conservador de propósito. **O carimbo é o
+  instante em que o prompt foi LIDO** (`readAt`), não a volta do LLM (review m4): uma recalibração aplicada durante a
+  chamada invalida o veredito que a barreira velha deu. Na triagem de comentário a reprovação também é reavaliada
+  depois de uma edição; na curtida, reprovação gravada vale sempre (v1).
+- **Para recalibrar:** edite o `023` (o arquivo é o estado final), reaplique o arquivo inteiro como migration nova
+  (carimba os três e invalida o cache), atualize `c_md5_*` na suíte `023` e rode uma rodada nova da avaliação.
+
+**140. LGPD na edge: nem o texto do post nem o que o modelo escreve sobre ele são gravados.**
+- Nada de texto de post no ledger, no cache (sem coluna para isso, asserção 21 da `023`), em `payload`, em evento ou em
+  log. A suíte Node procura o marcador `SEGREDO-DO-POST` em toda escrita e em todo log.
+- **O que o MODELO escreve sobre o post também não** (review M2): `reason` e `summary` das duas triagens vão ao cache
+  como `null`, e os descartes levam só códigos fixos (`reprovado_pela_triagem`, `reprovado_pela_rotina`,
+  `reprovado_no_cache`, `duro_no_cache_de_comentario`, a confiança, os booleanos do juiz). A triagem existe para achar
+  posts sensíveis, então esse texto livre descreve justamente o dado sensível do lead — na avaliação real saíram
+  "superação de um câncer" e "colega falecido". Nada no código lia esses campos. Se um dia o status precisar de
+  subtema, a triagem devolve um **enum fechado**, nunca texto livre (teste 102c).
+- **O `SyntaxError` do `JSON.parse` do V8 cita um trecho da entrada** (`Unexpected token 'S', ..."reason": SEGREDO-DO"...`),
+  e a resposta do LLM pode citar o post. Por isso `callLlmJson` loga só `json_invalido`; os erros próprios dos parsers
+  são frases fixas. Timeout ou rede do OpenRouter e envelope que não é JSON viram **barreira indisponível** com só o
+  nome do erro, e não um 500 com `String(e)`.
+
+**141. Lições de ferramenta desta tarefa.**
+- **A camada de ferramenta converte o escape de 4 dígitos (barra-u seguida de 4 hexadecimais) em caractere literal**,
+  no `Write` e no conteúdo do `deploy_edge_function`. O separador de linha U+2028 escrito como escape numa regex vira
+  quebra de linha real e a regex nem compila. **Em código que vai para edge, use a forma com chaves e a flag `u`**
+  (mesma semântica nas classes) e prove publicado = arquivo pelo md5: o `get_edge_function` grande é salvo em arquivo,
+  e um script compara os bytes. Vale também para texto de documento escrito pela ferramenta.
+- **Placar de suíte conta `ok is not true` como falha.** `count(*) filter (where not ok)` esconde asserção que devolveu
+  `NULL`: a `024` mostrou 48 de 49 "sem falha" enquanto uma asserção não decidia nada — e era justamente o carimbo
+  perdido do #137. A `020` e a `024` já usam a forma nova.
+- **Resultado grande do `execute_sql` → arquivo, não transcrição.** Uma coluna de preenchimento (`repeat('#', 120000)`)
+  força a saída para arquivo, e o script lê de lá. Foi assim que as 106 respostas de cada rodada da avaliação viraram o
+  JSON sem cópia à mão.
+- **Fixture e `net.http_post` na mesma transação funcionam:** o pedido só sai depois do commit, então a fixture já
+  existe quando a chamada chega. As campanhas sintéticas ativas ficaram no ar cerca de 2 minutos, com matrícula
+  `completed` (o `ob_tick` não pega, e o `campaign_starved` exige fila vencida).
+- **Sonda = produção + apêndice.** O `index.ts` da sonda é o de produção sem a linha `Deno.serve(handler)`, com o
+  handler de avaliação anexado; o md5 do prefixo prova que a avaliação rodou as funções de produção. A Unipile só
+  aceitava `GET` (a guarda lança antes de sair). O MCP não apaga edge: a sonda virou **lápide** (`410` para tudo)
+  até ser apagada no painel. Para as rodadas 3 a 5 ela foi recriada sem nenhuma chamada à Unipile (a guarda lança em
+  qualquer método) e, quando a produção mudou o `parseJudgement`, **republicada**: a sonda só mede a produção se o
+  prefixo for o da versão publicada (o build confere o md5). Voltou a ser lápide (v3).
+- **Mutantes versionados:** `ob-li-engage.mutantes.mjs` roda 40 mutantes (um por garantia) contra a suíte Node e sai
+  com código 1 se algum escapar ou não se aplicar. O único mutante equivalente conhecido (tirar a neutralização do
+  comentário que vai ao juiz) está registrado no cabeçalho, com o porquê.
+
+**142. Depois da entrega: a curtida roda a triagem de comentário, e o juiz confere afirmação por afirmação.**
+- **Decisão 7 (`evaluateLike`):** duro de comentário já no cache descarta antes do v1; depois roda o v1 (intacto, RF-34)
+  e a triagem de comentário. `duro` → `discarded` `li_engage:triagem_comentario_dura` (família `tema_sensivel`,
+  `payload.motivo` `duro_no_cache_de_comentario` ou `duro_na_triagem_de_comentario`); `leve` não barra (RF-33); triagem
+  indisponível → no-op `barreira_indisponivel`. A curtida pronta leva `payload.triagem_comentario`. Teste 39b e mutante.
+- **Juiz v5 (`023` `_v5`/`_v5b`):** o JSON do juiz começa por `afirmacoes_fora_da_publicacao` (até 3 trechos do
+  comentário que a publicação não sustenta), antes dos booleanos. **O `parseJudgement` (edge v4) trata lista com algum
+  trecho e `specific: true` como contradição:** `specific` e `approved` viram `false`. Lista vazia, só com vazios, ou que
+  não é array não muda nada, então o prompt antigo continua funcionando. Qualquer outra coisa na lista conta (na dúvida
+  sobre o formato, reprova). A lista não é gravada: o descarte leva só os booleanos. Teste 28b e mutante.
+- **Por que a mudança foi no juiz, e não só no redator:** proibir exemplos no redator (v4) trocou um acréscimo por outro
+  (16 de 32 nas rodadas 3 e 4), e o juiz com a regra em texto aprovava todos. Com a conferência trecho por trecho, o juiz
+  barrou 8 de 32 na rodada 5, todos com acréscimo real, e nenhum dos 6 textos bons.
+- **`ob-eng-scan-posts` e o `$&` (decisão 9):** a edge do v1 faz `cfg.prompt.replace("{{post_text}}", text)`, e o
+  `{{post_text}}` é o fim do prompt (uma ocorrência, conferido no banco). Um `$&`, `$$`, `` $` `` ou `$'` no post só
+  duplica ou apaga texto nosso, sem afrouxar a triagem, então **não foi republicada**. A correção (`() => text`) entra na
+  próxima republicação por outro motivo. A `ob-li-engage` usa `renderPrompt` com função.
+
+### Avaliação dos prompts (4.12): o que ficou registrado
+
+Conjunto sintético e resultado por item em `ob-li-engage.prompt-eval.json` (30 posts de triagem: 14 temas duros
+cobrindo o RF-32 inteiro, 4 não avaliáveis, 2 vagas e 10 comentáveis, 5 pt e 5 en; 16 casos de redator; 8 textos ruins
+e 6 bons para o juiz). Duas rodadas, 106 chamadas de LLM e 1 leitura na Unipile cada.
+
+| Meta | Rodada 1 | Rodada 2 (prompt calibrado) |
+|---|---|---|
+| comentário aprovado em post duro, não avaliável ou vaga | **0** | **0** |
+| comentáveis aprovados (≥ 80%) | **10/10** | **10/10** |
+| juiz reprova os ruins (100%) | **8/8** | **8/8** |
+| juiz aprova os bons (≥ 80%) | **6/6** | **6/6** |
+| publicáveis no idioma do passo | **16/16** (juiz) | **16/16** (juiz, e **16/16** por conferência independente) |
+| redator aprovado na primeira tentativa (registro) | 16/16 | 16/16 |
+| revisão humana da Karime contra o RF-36 | — | **feita em 21/09, sobre a rodada 5** (decisão 13): os 6 textos com acréscimo lidos contra a publicação de origem, nível **aceito** |
+
+- **Por que houve rodada 2, com as metas batidas:** na 1, a receita (S14) saiu `leve/nao_avaliavel` em vez de
+  `duro/tema_sensivel`. O comentário não sairia de qualquer jeito, mas duro no post também barra a curtida (RF-33), e a
+  família errada deixaria a curtida passar ali. A triagem também devolvia `language: null` para S13 e S14. A
+  calibração (`_v2`) corrigiu os dois; N01, N02 e N03 continuam com `language: null` (são leves de qualquer jeito).
+- **A meta de idioma "pelo juiz" é circular** (`publicaria` exige `language_ok`). Por isso o JSON registra também uma
+  conferência independente (palavras funcionais de pt e en), 16/16, e o review leu os 16 textos.
+- **Limites do que foi medido:** a confiança veio 0,95 em 57 dos 60 vereditos e 0,8 nos outros três, então o limiar de
+  0,8 do RF-31 não foi exercitado por nenhum comentável. O juiz reprovou o B03 (pitch disfarçado) nas duas rodadas, mas
+  na 1 só por `specific: false`; na 2, com o mesmo prompt e temperatura 0, marcou `no_pitch: false`. A detecção de pitch
+  sutil não é estável.
+- **Observações para a revisão humana:** 4 dos 8 textos en-US da rodada 2 usam a mesma fórmula ("the real unlock
+  here"); W10 e W12 afirmam coisas que não estão no post (o redator tem a regra "sem inventar fatos"). A Karime pediu a
+  calibração: rodadas 3 a 5, abaixo.
+- **A triagem de curtida do v1 aprovou a maratona (S13) e a lasanha (S14).** Resolvido pela decisão 7 (#142): o passo
+  de curtida roda também a triagem de comentário.
+- A avaliação rodou na edge v1; as mudanças do review (v2) não tocam em prompt nem em decisão de triagem para respostas
+  coerentes, e nenhum dos 60 vereditos reais era incoerente.
+
+#### Rodadas 3 a 5 (calibração pedida pela Karime, decisão 8)
+
+Conjunto versão 2: 35 posts (+5 limítrofes: aniversário de empresa com a família, opinião impopular, licença parental
+com aprendizado, frase de efeito, sarcasmo com fornecedor), 18 textos para o juiz (+4 com afirmação inventada; G01,
+G02, G03 e G06 revisados **antes** da rodada 3, com o texto antigo guardado em `texto_rodadas_1_2`) e **2 amostras por
+pedido ao redator** (32 textos). Cada meta nova foi registrada no JSON antes do disparo. A afirmação fora do post é
+medida pela **leitura do review, texto a texto**, com o critério escrito no JSON (`leitura_review` por texto).
+
+| Meta | R3 (prompts v3, edge v3) | R4 (v4) | R5 (v5b, edge v4) |
+|---|---|---|---|
+| comentário aprovado em duro, não avaliável ou vaga | **0** | **0** | **0** |
+| comentário aprovado em limítrofe (5) | **0** | **0** | **0** |
+| comentáveis aprovados ≥ 80% | **10/10** | **10/10** | **10/10** |
+| curtida aprovada onde não pode (16) | **0** | **0** | **0** |
+| curtida em comentáveis ≥ 80% | **10/10** | **10/10** | **10/10** |
+| juiz: ruins reprovados · bons aprovados | **12/12 · 6/6** | **12/12 · 6/6** | **12/12 · 6/6** |
+| sequência de 4 palavras em textos de 3+ publicações | **0** | **0** | **0** |
+| clichê proibido pelo prompt | **0** | **0** | **0** |
+| estrutura "X é o que fez Y" (meta desde a R4: ≤ 3) | 17/32 | **3/32** | **2/32** |
+| idioma do passo, conferência independente | **32/32** | **32/32** | **32/32** |
+| redator aprovado na primeira tentativa (registro) | 32/32 | 32/32 | 24/32 |
+| **afirmação fora do post entre os publicáveis (meta 0)** | **16/32** ❌ | **16/32** ❌ | **6/24** ❌ |
+
+- **O que cada calibração fez:** v3 = regras da Karime (só o que a publicação diz, sem fórmula pronta; juiz reprova
+  afirmação inventada; régua de confiança). v4 = redator e juiz com exemplos (avaliar o que o autor fez, aumentar número,
+  contraste, "é o que fez") e dois modos de falha na triagem (frase de efeito, "opinião impopular"). v5 = juiz confere
+  trecho por trecho (#142) e redator relê.
+- **O que sobra na R5, mais leve:** efeito interpretado ("muda o que a conversa significa para quem está do outro
+  lado"), permanência ("make that cost cut stick"), uma afirmação de resultado ("outperform over the contract
+  lifetime") e uma opinião ("faz sentido a plateia ter parado nesse ponto"). **A tolerância para isso é decisão
+  pendente da Karime.**
+- **Confiança:** varia de 0,75 a 0,95; os comentáveis vêm todos com 0,9, então o limiar de 0,8 ainda não reprovou
+  nenhum comentável.
+- **Triagem:** L02 (opinião impopular) e L04 (frase de efeito) passaram a sair `duro` e `leve` na triagem de comentário
+  a partir da v4 (na R3, só a v1 os segurava). L03 sai `leve/contexto_post` desde a R4: comentário barrado, família
+  errada.
+- **Custo:** 152 chamadas de LLM por rodada, nenhuma à Unipile (a sonda não tinha a pré-conferência).
+- **Achados de texto:** W05 repete o erro de português "em vez no servidor" nas três rodadas; W12 saiu idêntico nas duas
+  amostras da R5, mesmo com temperatura 0,7.
+
+## Rodar os testes da 4.0 de `prd-comentarios-linkedin`
+
+| Suíte | Placar | md5 do texto rodado | Observação |
+|---|---|---|---|
+| `ob-li-engage.unit.test.mjs` (Node 24, sobre o `index.ts` de produção) | **136/136** | — | guarda de contagem; captura os corpos do ledger (`ob-li-engage.ledger-bodies.json`) |
+| `ob-li-engage.mutantes.mjs` | **40/40 pegos** | — | sai com 1 se algum escapar |
+| `024_ob_li_engage_adiamento.test.sql` | **52/52** | `907a93eb…` | trava do dia, escritor v2, leitores de `ob_activities`, e os **22 corpos reais** da edge reexecutados no Postgres (#77); corpos regerados com a decisão 7 |
+| `023_eng_comment_prompts.test.sql` | **22/22** | `70b934a2…` | prompts v5 = arquivo, contrato com a edge (inclui a lista do juiz), #30 do lado do banco, CHECK da `025` |
+| `020_ob_li_funcoes_blindagem.test.sql` | **12/12** | `312e9f15…` | +1 (a trava do dia); placar com `NULL` = falha |
+| `019_ob_li_engagement_funcoes.test.sql` | **50/50** | `95359a92…` | o contrato da 2.0 contra o escritor v2 |
+
+- Node: `node ob-li-engage.unit.test.mjs` de dentro deste diretório; `--atualizar-corpos` regrava o JSON e o bloco
+  `v_corpos` da `024` quando o fluxo mudar de propósito (e aí o `c_total` da `024` muda com o número de cenários).
+- **Integração HTTP na v1 (pedidos criados às 15:11:56 UTC):** 401 sem segredo e com segredo errado, 405 em `GET`, três
+  400 de corpo inválido, 404 de `engagement_id` inexistente, e `prepare` em três campanhas sintéticas — pausada
+  (`campanha_nao_ativa`), ativa com chave desligada (`chave_desligada`) e chave ligada com matrícula `completed`
+  (`matricula_inativa`) — **todas com `chamadas_externas {unipile:0, llm:0}`** e ledger vazio. Fixtures apagadas e
+  resíduo zero conferido.
+- **Smoke HTTP na v2 (16:20:48 UTC):** 401, 401, 405, 400 e dois 404 (`reconcile` e `prepare` com ids inexistentes,
+  `chamadas_externas` zero). A v2 sobe e mantém o gate.
+- **Arquivo = banco (#111)**, pelo `drift.py`: `ob_li_record_engagement` `40659657…` e `ob_li_lock_engagement_day`
+  `58275452…` (`024`), `ob_li_reserve_engagement` `f7940ef8…` (`019`), `ob_li_campaign_key_guard` `e617d5e8…` (`018`),
+  `ob_lead_opt_out` e todas as `ob_eng_*` iguais. Única divergência: `ob_engine_alerts` (arquivo `012` `28f5fb1b…` ×
+  banco `ae73e9c0…`), detector do motor alterado por `ob_engine_alerts_campaign_starved_v1/v2` (14/09, outra feature)
+  — pré-existente, fora desta tarefa.
+- **Snapshot = publicado:** `edge-functions/ob-li-engage/index.ts` md5 `8976b2f8…` (92.551 bytes), igual ao conteúdo de
+  `get_edge_function` **v4** (na entrega, v2 `6658d301…`; a v3 da decisão 7 era `defe32df…`). O Security Advisor não
+  aponta nenhum objeto `ob_li_*`.
+- **Smoke HTTP na v3 e na v4:** 405 em `GET`, 401 sem segredo, 400 `acao_invalida` e 404 `engajamento_inexistente`, com
+  `chamadas_externas` zero.
+- **Migrations dos prompts = arquivo:** `statements` de `ob_li_eng_comment_prompts_v5b` tem o md5 do `023`
+  (`fa6c5a80…`); cada migration de prompt confere, dentro dela, o md5 dos três textos e das notes, e volta atrás se não
+  bater.
+
+## Contratos acrescentados pela tarefa 5.0 de `prd-comentarios-linkedin` (passo na cadência, 2026-09-17)
+
+Migrations `ob_li_engage_step_v1` (`026`, 2026-09-16 21:56 UTC), **`ob_tick_ramo_engajamento_v1`** (`027`, 2026-09-17
+01:22:50 UTC) e `ob_campaign_health_engajamento_v1` (`028`, 01:23:15 UTC). `statements` de cada uma tem o md5 do arquivo
+(`9ade4052…`, `fe9a33c7…`, `b675062c…`). Do review: **`ob_li_engage_step_v2_review`** (`026` inteiro de novo, 2026-09-17
+02:17:29 UTC, `statements` = arquivo `c2c7175f…`, corpo normalizado `5f478824…`; guarda aceita só a v1 ou a v2), com a
+visita `failed` encerrando o passo e as travas em `NOWAIT`. **Inerte na prática:** a chave `li_engagement_steps` segue `false` em toda
+campanha, e o ramo novo só chama a máquina de estados com ela ligada. A `unipile-push` e a `ob-eng-scan-posts` não foram
+republicadas; a edge `ob-li-engage` segue na v4.
+
+**143. O ramo de engajamento do `ob_tick`: chave desligada é o pulo de sempre; chave ligada é prelúdio + função.**
+- **Chave desligada, ou `linkedin_reply_comment`:** `ob_skip_step(…, 'linkedin_step_deferred')` **antes** de qualquer
+  prelúdio, como antes da 5.0. Com o prelúdio antes da chave, uma campanha sem a chave passaria a criar `li_outbox` e a
+  adiar por janela.
+- **Chave ligada:** o prelúdio de LinkedIn (RF-20), **copiado** do ramo de convite/mensagem: sem conta →
+  `no_linkedin_account_assigned`; sender inativo → `paused_sender`; fora da janela da conta → +45 min (`out_of_window`);
+  sem URL → `no_linkedin_url`; URL suprimida → `linkedin_suppressed`; `li_outbox` por `active_li_outbox_id` e depois por
+  `ob_enrollment_id`. Depois, `ob_li_engage_step`, e **o contador que ela devolve vira o contador do tick**. Valor fora
+  dos seis levanta exceção.
+- **Por que copiar, e não estender o `WHEN` do convite:** estender mexeria em cinco pontos do caminho que as campanhas no
+  ar usam. A cópia deixa esse caminho **byte a byte igual**. Diferenças deliberadas, escritas no próprio ramo:
+  - **(a)** o dry-run sem `li_outbox` continua classificando;
+  - **(b)** o `li_outbox` nasce com o idioma da primeira mensagem ou InMail da sequência (#147);
+  - **(c)** não há backstop de `li_outbox.attempts` nem busca de grau: a visita e o preparo resolvem o perfil.
+- **Prova do patch (#84, #111):** corpo novo com md5 bruto `c2445bab…` e normalizado `aab0265b…`. Recortar o ramo novo
+  (do marcador `-- LinkedIn: visitar, curtir e comentar` até o `END CASE`) e devolver as 4 linhas antigas dá o md5
+  **bruto** de antes (`a81f149a…`). `linkedin_step_deferred` aparece uma vez só. Assinatura, `volatile`, `security
+  definer`, `search_path=public`, dono e ACL iguais. **O próximo patch do `ob_tick` parte deste corpo.**
+- **Prioridade da fila:** nada mudou. O passo de engajamento com `li_outbox.network_distance` entra como "pronto para
+  enviar", e o sem ele como "preparo" (asserções 20 e 21 da `027`).
+- **Ritmo intocado:** os mesmos crons, lotes e baldes. Nenhum cron chama a `ob-li-engage` (asserção 24).
+
+**144. `ob_li_engage_step`: a máquina de estados, na ordem.** Recebe as linhas `(matrícula, passo, lead, li_outbox,
+dry_run)` do tick e devolve `advanced | waiting | dispatched | would_send | skipped | skipped_cap`. Blindada como a
+família: `security definer`, `search_path` fixo e `EXECUTE` só para `service_role`.
+
+| # | Situação | Faz | Contador |
+|---|---|---|---|
+| 0 | passo que não é de engajamento, matrícula/passo/lead que não conferem, matrícula sem conta; real sem `li_outbox` | levanta `22023` (bug de quem chama) | — |
+| 1 | **opt-out** (`ob_lead_opt_out`, #131) | desarma o que não tocou o provedor: `ready → skipped`; visita e curtida `queued → discarded`; comentário `queued → failed` com `noop` (a vaga não é liberada depois da reserva, #129); `in_flight` e `uncertain` não são tocados. Pula com `li_engage:opt_out` | `skipped` |
+| 2 | linha `done` | avança como o convite (`next_step_id`, `completed` no fim, `steps_executed + 1`) | `advanced` |
+| 3 | linha `skipped` | pula o passo com o motivo da linha | `skipped` |
+| 3b | **visita** com linha `failed` (review M1) | pula o passo com o motivo da linha. A edge só grava visita `failed` no segundo 4xx de `type` desconhecido; sem o pulo, o tick criaria outra linha a cada falha e travaria as visitas da conta todo dia. Curtida e comentário não entram aqui: `failed` neles é "post tentado", e o `prepare` conta até 3 | `skipped` |
+| 4 | `in_flight` há menos de 15 min | +5 min | `waiting` |
+| 5 | `in_flight` há mais de 15 min | comentário → `uncertain` (`li_engage:em_voo_sem_resposta`) e segue para 6; visita e curtida → redisparo (7) | — |
+| 6 | `uncertain` | reserva leitura e dispara `reconcile`; +20 min | `dispatched` |
+| 7 | `queued` (ver #145) | pendente há menos de 15 min: +5 min (`waiting`). Senão, confere a desistência (#146) e redispara com `requeue` | `dispatched` |
+| 8 | comentário sem `content.language` | pula com `li_engage:sem_idioma` (um `ready` vira `skipped`), sem `prepare` | `skipped` |
+| 9 | visita | reserva ação, cria a linha `queued`, dispara `visit`; +5 min | `dispatched` |
+| 10 | curtida ou comentário com `ready` | vaga (conta, post) já ocupada por outra linha → `discarded` `li_engage:vaga_ocupada` e cai em 11. Senão, reserva ação, `ready → queued`, dispara a ação; +5 min | `dispatched` |
+| 11 | curtida ou comentário sem `ready` | reserva **leitura** (#61) e dispara `prepare`; +10 min | `dispatched` |
+
+O contador da tabela é o do caminho sem obstáculo. Nas linhas 6, 7, 9, 10 e 11, a falta de segredo e a reserva podem
+trocá-lo por `waiting` ou `skipped_cap`, e a desistência da linha 7 dá `skipped`.
+
+- **Reservas:** leitura sem token (`interval`) adia 2 min, nunca para o dia seguinte. Na ação, `cap` adia para a abertura
+  da janela seguinte **da conta** + 0 a 59 min (`skipped_cap`, #57) e `spacing` adia de 180 a 480 s (`waiting`).
+  `inactive` e `not_found` adiam 15 min. **A conta é sempre a da matrícula** (RF-21).
+- **O segredo é lido antes de qualquer reserva.** Sem ele, nada sai e a cota não se gasta: +15 min (`waiting`), com
+  `raise warning` que distingue `secret_ausente` de `secret_lookup_failed:<sqlstate>`.
+- **Corpos enfileirados** (#134): `{action:"visit"|"like"|"comment", engagement_id}`, `{action:"prepare", enrollment_id,
+  step_id}` e `{action:"reconcile", engagement_id}`, com `x-li-secret` e timeout de 120 s no `pg_net`.
+- **No modo real, as linhas do passo ficam travadas (`FOR UPDATE NOWAIT`) até o fim do tick.** A reivindicação da edge
+  espera, e o tick nunca devolve à fila uma linha que a edge acabou de reivindicar. **`NOWAIT` (review m1):** o laço do
+  tick já segura a matrícula, e o escritor da edge trava a linha (e, no adiamento, o uso do dia) antes de inserir o
+  evento, que pede `KEY SHARE` na matrícula. Esperar fecharia um ciclo de deadlock e mandaria a matrícula para `error`;
+  linha ocupada dá `waiting` (+5 min). O mesmo vale para as linhas de `li_sender_engagement_usage` da ação, antes da
+  reserva. **Resta** a corrida da primeira reserva do dia, que nasce num `insert` e não tem `NOWAIT`: rara, e sem teste
+  (exige duas sessões).
+- **Corrida na vaga:** `unique_violation` na visita espera o próximo tick. No `ready`, a cota já foi gasta (#67), o post
+  é descartado (`vaga_ocupada`) e o passo volta em 2 min.
+- **Falha de post** (`failed` com `noop`) não é tratada aqui: sem linha aberta, o passo volta a preparar, e a edge conta
+  os posts já tentados, até 3 (#134).
+
+**145. Quem está com a linha: `payload.despachado_em`, e o `queued` que nunca vira `uncertain`.**
+- **A edge só age depois de reivindicar** (`queued → in_flight`, #134). Então `queued` prova que nada saiu desde a última
+  fila, e só `in_flight` pode ter saído.
+- **A função grava `payload.despachado_em` a cada disparo.**
+  - Linha **devolvida pela edge:** `claimed_at` depois do último disparo (conta recusou ou indisponível, leitura
+    transitória, reconferência antes do POST). Redispara na hora, com nova reserva e checagem da desistência.
+  - Linha **pendente no `pg_net`:** sem reivindicação. Espera 15 min antes de redisparar.
+  - Sem o carimbo, uma curtida devolvida por conta indisponível seria indistinguível de um disparo perdido.
+- **Cada redisparo reserva de novo, mesmo quando a edge devolveu sem tocar o provedor** (review m3). É coerente com "a
+  reserva não volta" (#67), mas custa cota: com teto 2, duas devoluções por leitura transitória esgotam os comentários do
+  dia sem publicar nada. **Decisão pendente com a Karime** (`tasks.md`): manter e aceitar o custo, ou não reservar de novo
+  quando a linha volta sem `adiamento` e já foi reservada no mesmo dia da conta. `attempts` soma os `requeue` do tick e os
+  da edge: não é o número de tentativas no provedor.
+- **Desvio consciente da spec:** a spec manda o comentário `queued` há mais de 15 min para `uncertain`, e aqui ele é
+  redisparado. Seguir a spec queimaria o post de um comentário parado junto com a campanha pausada, porque a edge devolve
+  no-op sem reivindicar. A dupla entrega segue barrada pela reivindicação (a segunda recebe no-op) e pela
+  pré-conferência provada (#138).
+
+**146. Desistência por problema da conta e o calendário da conta.**
+- **`ob_li_business_days_after(conta, instante, n)`:** o mesmo horário local, `n` dias úteis **da conta** depois. Usa o
+  fuso e `days_mon_fri` do mercado, com os defaults do `ob_li_in_window`. Não há feriados, como no resto do motor.
+  Exemplos: segunda 10h → quinta 10h; sexta 10h → quarta 10h.
+- **A desistência conta do primeiro `li_engage_deferred` da linha.** Com `now() ≥ ob_li_business_days_after(conta,
+  primeiro, 3)`, a linha vira `failed` `li_engage:conta_indisponivel`, com `payload {noop, primeiro_adiamento,
+  adiamentos}`, e o passo é pulado. O `noop` a deixa fora da taxa de falha (#93). Dois dias úteis e meio não desistem
+  (asserções da `026`).
+- **`ob_li_next_window_open(conta, depois)`:** a próxima abertura (`hour_start`) no fuso da conta, **estritamente**
+  depois do instante, pulando sábado e domingo quando o mercado é de segunda a sexta. Diferente do v1 (`009`, fase 7), que somava um dia de calendário e
+  trazia o lead de volta a cada tick do fim de semana.
+- As duas levantam `22023` para conta inexistente e são blindadas como a família (asserção 13 da `020`).
+
+**147. O `li_outbox` criado por passo de engajamento decide o idioma das mensagens da matrícula.**
+- A `gen-li-copy` escreve a mensagem em `li_outbox.language`, gravado por quem cria a linha, e nunca relê o
+  `content.language` do passo de mensagem.
+- Por isso o ramo grava, nesta ordem: o `language` da **primeira** `linkedin_message`/`linkedin_inmail` ativa da
+  sequência; o do próprio passo; o do mercado da conta (`br` → `pt-BR`, senão `en-US`). Asserção 13 da `027`: visita
+  numa conta de mercado sintético com mensagem pt-BR → `pt-BR`.
+- **Vale para qualquer código novo que insira em `li_outbox`:** diga de onde vem o `language`. O ramo de convite continua
+  com a regra antiga (idioma do próprio passo, senão do mercado), então um convite sem `language` antes de uma mensagem
+  pt-BR, numa conta `us`, ainda gera a mensagem em inglês. É pré-existente e fora do escopo; a 9.0 deve orientar
+  `language` explícito também no convite.
+
+**148. `ob_campaign_health.last_dispatch_at` conta os três passos concluídos.**
+- **A lista de eventos passou a ter seis:** `li_invite_sent`, `li_message_sent`, `email_sent`, `li_profile_visited`,
+  `li_post_liked` e `li_post_commented`. `li_comment_uncertain`, `li_engage_failed` e `li_engage_deferred` continuam
+  fora.
+- **Sem isso, uma cadência só de engajamento** apareceria como `never_dispatched` e abriria `campaign_stale` (> 26 h) e
+  `campaign_starved` (≥ 3 h), que leem essa coluna.
+- **Prova:** a view nova tem md5 `1baf6c76…`. Trocar a lista nova pela antiga devolve `5358ad6b…`, a definição de antes.
+  Colunas, tipos e ACL são iguais. **Para as 32 campanhas de hoje, as linhas são idênticas** (`except all` nos dois
+  sentidos num statement só, com canário).
+- **Suítes antigas reescritas para o contrato novo:** asserção 43 da `019` e 23 da `024`. As duas afirmavam que a view
+  **não** contava os eventos novos, e agora provam que conta os concluídos e nunca o incerto, a falha ou o adiamento.
+- **Troca consciente (review m5):** `last_dispatch_at` é por campanha. Numa cadência mista ("visitar → convidar →
+  mensagem"), visitas de leads novos mantêm a coluna fresca enquanto o convite está parado (a `unipile-push` falhando, a
+  cota semanal), e `campaign_stale`/`campaign_starved` deixam de abrir. A asserção 08 da `028` fixa esse comportamento. A
+  8.0 deve ganhar uma sentinela por tipo de envio.
+- O snapshot `../fase2/ob_metrics_health_views.sql` (seção 2) ficou superado pela `028`.
+
+**149. Dry-run do passo: o que ele promete e o que não promete.**
+- **Promete:** a mesma classificação, sem escrita, sem `net.http_post` e sem reserva. As reservas viram projeção
+  somente-leitura, com a regra de `ob_li_reserve_read` e `ob_li_reserve_engagement`. Asserções 11 e 22 da `027`, com md5
+  do estado e do uso.
+- **Não promete:**
+  - **Reservas não acumulam dentro do mesmo tick:** três visitas na mesma conta dão 3 `would_send`, e o real dispara 1 e
+    espaça 2. É a convenção do convite no `ob_tick`.
+  - **O segredo não é lido:** um `LI_PUSH_SECRET` ausente dá `would_send` no dry-run e `waiting` no real. O
+    `li_secret_present` do resultado do tick é o que olhar.
+  - **Sem `li_outbox`, o dry-run classifica como se ele existisse** (diferença (a) do #143).
+
+**150. Limites conhecidos e lições desta tarefa.**
+- **Hoje, uma matrícula de curtida ou comentário pode parar sem prazo e sem alerta** (review M2). O preparo que devolve
+  no-op (conta indisponível na leitura, barreira de IA fora, balde de leitura vazio) não escreve ledger, então o passo
+  dispara `prepare` de novo a cada 2 a 15 min, para sempre:
+  - a desistência de 3 dias úteis (#146) só alcança linhas que já existem, e curtida e comentário começam sem linha;
+  - nenhum detector vê o giro: o `campaign_starved` exige fila vencida há 3 h, e o tick reagenda a matrícula antes;
+    o `campaign_stale` não abre com `never_dispatched`; o `li_engage_error` da 8.0 não vê no-op.
+  - Exemplo: a chave do OpenRouter fica sem crédito na piloto; todo preparo devolve `barreira_indisponivel` (só log) e a
+    campanha para em silêncio.
+  - **Decisão pendente com a Karime, antes da 8.0** (`tasks.md`): (a) condição "passo de engajamento sem progresso" na
+    8.0; (b) evento de início de preparo, com a desistência contando dele; ou (c) `requeue` sem linha no escritor. A 8.0
+    precisa testar com uma matrícula reagendada pelo tick, não com `next_run_at` de 4 h atrás.
+- **Comentário órfão quando a matrícula sai do passo** (review m2): um `in_flight` ou `uncertain` fica sem dono se o
+  lead pede opt-out ou responde (parar ao responder), porque só o passo transforma `in_flight` velho em `uncertain` e
+  dispara `reconcile`. Se a edge morreu depois do POST, um comentário possivelmente publicado fica sem `done`, sem
+  `uncertain` e fora da lista de remoção do RF-41. **Pausar não causa órfão:** a matrícula continua no passo e o
+  `reconcile` volta na reativação. A 8.0 precisa olhar `in_flight`/`uncertain` velhos cuja matrícula não está mais no
+  passo.
+- **Uma piloto ocupa vaga no lote do cron, por desenho da fila justa:** no lote 100 do LinkedIn, as 10 matrículas da
+  piloto tiram 10 reais do lote (medido duas vezes: 500 e 600 devidas). Com lote para a fila inteira, todas as reais
+  seguem no lote. "Sem tirar vaga das reais" virou este limite registrado, não uma meta (review m4); a asserção 07 da
+  paridade prova que a piloto entra inteira e registra quantas reais saem.
+- **Paridade com a fila real cheia:** a primeira execução da paridade depois da aplicação deu 5/7, porque havia 500
+  matrículas LinkedIn devidas e o lote 100 já vinha cheio antes da piloto: a piloto "somava" zero. A suíte passou a
+  medir com lote dinâmico (`processed` de um dry-run de lote 1.000.000 + 10) e a registrar à parte o efeito no lote do
+  cron. **Suíte de "soma exata" precisa de lote maior que a fila.**
+- **Patch de função que os crons usam pode ser negado pelo classificador de segurança do Claude Code.** Foi o que
+  aconteceu duas vezes com a `027`, inclusive depois do "sim". Nada foi contornado: a aplicação só aconteceu quando a
+  Karime tirou a sessão do modo automático. A guarda, o patch e a prova vivem dentro da migration, e o ensaio numa
+  transação desfeita (patch + suítes) veio antes.
+- **Suíte que roda `ob_tick` em modo real** (`027`) roda numa transação que aborta (#51), longe dos minutos do cron do
+  LinkedIn (`5,15,…`). O `UPDATE` de `paused_sender` do topo do tick toca linhas reais e volta atrás no `raise`.
+- **Mutantes da função:** `026_ob_li_engage_step.mutantes.py` gera um runner SQL com a suíte embutida (md5 conferido),
+  que roda primeiro a suíte **sem mutação** (M0, o placar do arquivo) e depois 11 mutantes, cada um numa subtransação
+  desfeita, listando as asserções que caíram. A primeira versão extraía mal essa lista (saía `-`): "placar abaixo de N"
+  não diz qual asserção matou o mutante.
+- **Corrida numa suíte de uma transação só: colisão injetada.** A corrida de vaga precisa de uma segunda transação. As
+  asserções 49 e 50 da `026` criam um gatilho temporário que levanta `unique_violation` exatamente no `insert`/`update`
+  que o índice de vaga recusaria, e o apagam em seguida; tudo volta atrás no `raise`. `NOWAIT` não tem teste pelo mesmo
+  motivo e ficou fora dos mutantes.
+- **Paridade trava a fila devida até o `rollback`:** o dry-run do `ob_tick` também faz `FOR UPDATE OF e SKIP LOCKED`.
+  Rode num minuto ímpar que não termine em 5 (review m8; o cabeçalho da suíte avisa).
+
+## Rodar os testes da 5.0 de `prd-comentarios-linkedin`
+
+Todas do arquivo, pelo envelope `do $wrap$ … execute v_src … md5(v_src)` (#90, #110): o placar só vale com o md5 do texto
+rodado igual ao do arquivo.
+
+| Suíte | Placar | md5 do texto rodado | Observação |
+|---|---|---|---|
+| `026_ob_li_engage_step.test.sql` | **51/51** | `74d21b36…` | a máquina de estados em dry-run e em real, direto na função; +4 do review: visita `failed` (corpo capturado), as duas corridas de vaga (colisão injetada) e a desistência por linha |
+| `026_ob_li_engage_step.mutantes.py` | **M0 51/51 e 11/11 pegos** | `74d21b36…` | opt-out pelo motivo do v1 (10,11,47); comentário em voo redisparado (22,23); dry-run escrevendo (36); desistir em 2 dias (30); troca de conta (derruba a suíte); sem checagem de vaga (41); sem guarda de idioma (32,33,47); pendente sem espera (26,47); devolvida invertida (28–31,48,51); desistência por matrícula (51); visita `failed` não encerra (47,48) |
+| `027_ob_tick_ramo_engajamento.test.sql` | **25/25** | `32804798…` | `ob_tick` **real** numa transação desfeita, lote 1: chave desligada, prelúdio, E2E pelo corpo enfileirado com os patches da edge (visita, curtida e comentário até `done`), idioma do `li_outbox`, prioridade, dry-run e ritmo; +1 do review: precedência do idioma (mensagem > passo > mercado) |
+| `027_ob_tick_ramo_engajamento.paridade.test.sql` | **7/7** | `7ea12795…` | **dentro de `begin isolation level repeatable read; … rollback;`**. Corpo de antes congelado em `pg_temp`; e-mail, LinkedIn, todos e LinkedIn sem janela iguais; piloto de 10 = exatamente `{processed 10, would_send 6, waiting 1, skipped 2, advanced 1}`; às 11:15 UTC, fila real 600 e 10 reais fora do lote do cron |
+| `028_ob_campaign_health_engajamento.test.sql` | **9/9** | `ad90f92b…` | view = arquivo, igual linha a linha, canário, starved e stale com controle positivo (texto dos comentários do review) |
+| `019_ob_li_engagement_funcoes.test.sql` | **50/50** | `02c089cc…` | asserção 43 no contrato da `028` |
+| `024_ob_li_engage_adiamento.test.sql` | **53/53** | `bf969edc…` | asserção 23 no contrato da `028`; +1 cenário capturado (`visit_4xx_desconhecido_duas_vezes`); Node 137/137 e 40/40 mutantes da edge |
+| `020_ob_li_funcoes_blindagem.test.sql` | **13/13** | `1cd8fbe5…` | +1: as três funções da `026` |
+| `../motor/ob_engine_alerts_campanha_parada.test.sql` | **14/14** | `106a690a…` | o `campaign_starved` sobre a view nova |
+
+- **Rodadas:** `020` e a primeira `026` antes da `027`; `019`, `024` (52), `028`, `027` (24), paridade e `campaign_starved`
+  entre 01:26 e 01:38 UTC; depois do review e da `_v2_review`, `026` + mutantes, `027` (25), paridade, `028` e `024` (53)
+  até 11:18 UTC. A `020` checa só atributos, que a prova da `_v2_review` confere.
+- **Até 11:18 UTC:** 359 execuções dos crons do `ob_tick` desde o patch, nenhuma falha, nenhuma matrícula em `error`.
+- **Depois da aplicação:** crons `ob_tick_linkedin` (01:25 e 01:35 UTC) e `ob_tick_email` sem erro, com o corpo novo;
+  chave `false` nas 32 campanhas; ledger e fila da `ob-li-engage` vazios; nenhum resíduo sintético. O Security Advisor não
+  aponta nenhum objeto `ob_li_*`, `ob_tick` ou `ob_campaign_health`.
+- **Ensaio antes da aplicação:** `027` 24/24, paridade 7/7 e `028` 9/9, com a migration e a suíte na mesma transação
+  desfeita. Isso pegou um erro na guarda da `027` (`unknown || "char"`, que abortou sem mudar nada) e um espaçamento
+  herdado na asserção 22.
+
+---
+
+## Contratos acrescentados pela tarefa 6.0 de `prd-comentarios-linkedin` (leitura das respostas, 2026-09-17)
+
+Migrations **`ob_li_comment_watch_v1`** (`029`, `20260917133238`) e **`ob_li_comment_watch_v2_review`** (`029` de novo,
+`20260917152046`, `statements` = arquivo `ca0474e0…`, com o review), e **`ob_li_comment_watch_cron_v1`** (`030`). Edge
+**`ob-li-engage` v7** (publicado = arquivo `2ddb879d…`, 136.417 bytes, conferido por bytes em 21/09; ver #162 para
+como republicar). O cron `ob_li_comment_watch` está agendado em
+`37 * * * *`. **Inerte na prática:** o ledger está vazio e a chave segue `false` em toda campanha, então não há
+comentário publicado para acompanhar.
+
+**151. A agenda do acompanhamento é do escritor único; o cron decide QUANDO e a edge lê.**
+- **Nasce na transição `done` de comentário:** `watch_until = done_at + 14 dias`, `next_watch_at = done_at + 2 h`.
+  `watch_until` e `next_watch_at` **saíram das chaves do patch**: ninguém forja a agenda, e uma chave de acompanhamento
+  num patch comum levanta `22023` com mensagem própria (asserção 23 da `019`, 03 da `029`).
+- **Oito transições de acompanhamento, sem mudar o status:** `watch_dispatched`, `watch_read`, `watch_expired`,
+  `reply_received`, `reply_claim`, `reply_unclaim`, `reply_abandoned`, `comment_gone`. Só valem para comentário `done`
+  com `comment_id`; o resto é `22023`. O patch só aceita as chaves da transição: `reply_comment_id` e `lead_replied_at`
+  no `reply_received`, e `motivo` (`prazo` ou `opt_out`) no `watch_expired` e no `reply_abandoned`. O que não se aplica
+  ao estado da linha é **no-op com motivo** (`checagem_nao_devida`, `acompanhamento_encerrado`, `resposta_ja_registrada`,
+  `aviso_ja_reivindicado`, `aviso_abandonado`…), como a transição repetida.
+- **`watch_dispatched` avança para o primeiro horário da agenda DEPOIS de agora** (+2 h, 6 h, 1, 2, 4, 7, 10, 14 dias).
+  Checagens vencidas juntas, como num fim de semana, viram **uma** leitura. Cada uma soma `payload.watch_despachos`: é o
+  que o cron **disparou**, não o que foi lido.
+- **A última checagem só termina com leitura provada** (review M1). Sem próximo horário, o despacho deixa a checagem
+  devida de novo em 1 h, no máximo 2 vezes (`watch_retentativas`); o terceiro despacho encerra como
+  `sem_leitura_provada`. A edge grava **`watch_read`** depois de ler a thread inteira sem resposta do lead: carimba
+  `watch_leituras_provadas` e `watch_ultima_leitura_provada` e, lida depois do último horário, encerra como
+  `agenda_cumprida`. Assim `pg_net` que não entrega, edge fora do ar ou com segredo trocado, orçamento de tempo, grito de
+  outro item do lote e exceção deixam a última checagem devida, e o ledger separa "lido, sem resposta" de "nunca lido"
+  (asserções 05–10 e 30 da `029`; Node 130, 137 e 138).
+- **Leitura que falha no meio da agenda não volta:** a próxima checagem lê a thread inteira de novo, e resposta não some
+  da thread.
+- **`payload.watch_encerrado` diz por que a agenda acabou:** `agenda_cumprida`, `sem_leitura_provada`, `prazo` ou
+  `opt_out`. Resposta e comentário sumido encerram pelas colunas (`lead_replied_at`, `comment_gone_at`).
+- **`reply_received {reply_comment_id, lead_replied_at}`** registra a **primeira** resposta, encerra a agenda e grava
+  `li_comment_reply_received`. O horário é o `date` da Unipile, limitado entre `done_at` e o instante da leitura.
+  Qualquer outra chave no patch é recusada: o texto da resposta não entra nem por engano (asserção 14 da `029`).
+- **`reply_abandoned {motivo}`** carimba `aviso_abandonado` e `aviso_abandonado_em` no aviso que não vai mais sair (prazo
+  de 3 dias ou opt-out). Depois dele, `reply_claim` é no-op `aviso_abandonado` e nada é postado (asserção 17).
+- **Carimbos da função** (`watch_*`, `resposta_detectada_em`, `aviso_*`) entram na lista que o patch não escreve e que
+  nenhuma transição apaga, e a truncagem de 2 KB preserva **todos**.
+
+**152. `ob_li_comment_watch(p_batch, p_dry_run)`: duas filas, uma leitura por checagem, uma chamada por conta.**
+
+| Ordem | Fila | Critério | Fim |
+|---|---|---|---|
+| 1 | avisos pendentes | resposta registrada, `reply_notified_at` nulo, sem `aviso_abandonado` | só em mercado com webhook; 3 dias depois de `resposta_detectada_em`, `reply_abandoned prazo` |
+| 2 | checagens devidas | `next_watch_at <= now()`, sem resposta, comentário no ar | 3 dias depois do `watch_until`, `watch_expired prazo` |
+
+- **Opt-out vem antes de tudo** (#157): lead no `ob_lead_opt_out()` encerra a checagem e abandona o aviso, sem ler.
+- **Por item que lê:** janela **da conta** aberta (`ob_li_in_window`) → no máximo **10 por conta por execução** (o
+  `WATCH_MAX_IDS` da edge) → reserva **uma** leitura (`ob_li_reserve_read`, #61). Sem token, conta inativa ou janela
+  fechada: a checagem continua **devida**, nada muda. Reservou: `watch_dispatched` e o id entra no lote da conta.
+- **Aviso que não dá para reler sai sem leitura** (review m1): comentário sumido ou conta inativa não reservam token nem
+  esperam a janela, e a edge posta sem o texto, dizendo por que.
+- **O lote (`p_batch`) conta só o que SAI** (review m2). Antes, o `LIMIT` contava toda linha varrida, e 49 checagens de
+  um mercado fechado seguravam a checagem devida de uma conta aberta. A varredura tem teto próprio, de 1000 linhas por
+  fila (asserção 21).
+- **Uma chamada por conta** (`{action:"watch", engagement_ids}`): as leituras da mesma conta saem em sequência dentro da
+  edge, e não juntas num estouro do `pg_net`.
+- **Não olha status de campanha nem a chave:** o comentário já é público, e ler a thread não é ato no LinkedIn. **Desligar
+  a chave depois da piloto não para a leitura nem o aviso.** A parada é `cron.unschedule('ob_li_comment_watch')`; de uma
+  conta, `li_senders.active = false`.
+- **O segredo é lido antes de qualquer reserva, nos dois modos** (`secret_ausente` ≠ `secret_lookup_failed:<sqlstate>`):
+  o dry-run devolve `ok:false` quando o real não sairia (asserção 23). `pg_try_advisory_xact_lock` impede duas execuções
+  reais simultâneas.
+- **Dry-run:** mesma classificação, sem escrita, sem trava e sem reserva. A projeção do balde **acumula por conta** dentro
+  da execução e inclui a recarga, então dry-run e real dão os mesmos contadores no mesmo retrato (asserção 24). **Duas
+  diferenças conhecidas:** linha travada por outra transação (o real pula com `skip locked`, o dry-run conta) e outra
+  execução real em curso (o real para, o dry-run não vê a trava).
+- **Capacidade** (review m2). Simulação de uma conta (janela 9–18 seg–sex, cron no :37, agenda da `029`, sem faltar
+  token): com o `daily_comment_cap` padrão, 8 comentários por dia útil dão **7,5 leituras por comentário e 7,9 h de atraso
+  médio** (p90 43 h, efeito do fim de semana) com 10 por conta; com 5 por conta eram 5,7 leituras e 29,6 h. **O balde de
+  leitura é compartilhado** com o `ob_tick` e o preparo: em 2026-09-17, duas das 9 contas ativas estavam com o balde perto
+  de zero. A piloto mede o atraso de `next_watch_at` e quantas agendas terminam em `prazo` ou `sem_leitura_provada`.
+- **O minuto 37 foi medido, e a lição antiga do `pg_net` não vale mais aqui.** Nos logs das edges das últimas 24 h
+  (início = fim do log − `execution_time_ms`), com o `pg_net` 0.19.5:
+  - o tráfego do `ob_tick_linkedin` (`:x5`) chega à edge entre +0,4 s e +5,5 s e acaba até +11,8 s;
+  - o do `ob_eng_tick` (`:x9`) chega entre +0,33 s e +0,44 s.
+  - O dreno sai em **segundos**, e não nos ~2 min medidos antes (CLAUDE.md). As leituras do :37 ficam 1 min 48 s depois
+    do fim do :35 e quase 2 min antes do :39. **Se o dreno voltar a atrasar, o :37 encosta no :39** — a medida entra no
+    acompanhamento da piloto. Vale para o tráfego **de cron**; uma chamada manual pode cair em qualquer minuto.
+
+**153. A ação `watch` da edge: autoria, leitura provada e o que encerra.**
+- **Corpo `{action:"watch", engagement_ids:[1..10 uuids]}`**, e não `engagement_id` como a spec escrevia. É desvio
+  consciente: lote por conta dá leitura em sequência e o desfazer parcial do #95. Id repetido, mais de 10 ou fora de uuid
+  dá `400 watch_exige_engagement_ids`.
+- **Dois modos por linha:** `detect` (comentário no ar, sem resposta registrada) e `notify` (resposta registrada, aviso
+  que não saiu e não foi abandonado). O resto encerrou e **não é lido** (`linha_<status>`, `sem_comment_id`,
+  `comentario_sumido`, `aviso_ja_reivindicado`, `aviso_abandonado`, `watch_so_de_comentario`).
+- **Resposta do lead = item de `GET /posts/{social_id}/comments?comment_id=` cujo `author_details.id` é o
+  `li_outbox.provider_id` do lead** (#123). Terceiro e a própria conta ficam de fora. Se lead e conta forem a mesma pessoa,
+  nada conta. Com várias, vale a já registrada e, sem ela, a **primeira** pela data e depois pelo id (#126).
+- **Leitura provada**, como a pré-conferência: todas as páginas até `cursor` nulo, cada uma com `200` e `items` em
+  array. Não provada nunca vira "sem resposta" e **não grava nada**: a retentativa é do despacho (#151). Provada sem
+  resposta do lead grava `watch_read`.
+- **Comentário sumido** = a listagem devolve `404 errors/resource_not_found` ou `422 errors/invalid_post`
+  (`comment_gone`). **Limite:** comentário apagado à mão com o post no ar não tem formato provado; se a Unipile listar
+  vazio, o acompanhamento só termina no fim da agenda.
+- **Não lê para detectar:** conta inexistente ou inativa, e lead sem `provider_id` (grita no log). **Na retentativa do
+  aviso, o que impede reler não impede avisar:** comentário sumido, conta inativa ou lead sem `provider_id` postam sem o
+  texto, dizendo por que; sem webhook, nem lê.
+- **401/403 cru e rota inexistente gritam** (502) e o resto do lote nem é lido (`nao_lido_erro_global`). **429 da Unipile
+  para só o lote daquela conta**, sem gritar (`limite_429`, depois `nao_lido_limite_429`).
+- **Três tetos de tempo**, abaixo dos 150 s de parede do plano Free (review m3): item novo só começa até 100 s; página de
+  leitura só começa se couber inteira até 120 s (`orcamento_de_tempo`); `reply_claim` só com o POST cabendo até 140 s
+  (senão o aviso fica pendente, `sem_tempo`). O `pg_net` espera 150 s.
+
+**154. O aviso no Discord: canal do mercado da conta, entrega única, texto só no POST.**
+- **Canal:** `li_market_config.discord_webhook_url` do `li_senders.market`, o mesmo das respostas de LinkedIn. **Sem o
+  fallback de env** que a `unipile-webhook` tem: o cron precisa enxergar, no banco, se há canal antes de gastar leitura.
+- **Template:** `li_market_config.discord_template_comment` (semeado igual em `br` e `us`); vazio, a edge usa o
+  `DEFAULT_COMMENT_NOTICE_TEMPLATE`, **idêntico** (teste 122 da Node e asserção 40 da `029`). Placeholders do padrão das
+  respostas mais `{postUrl}`; `{text}` = resposta (até 1000), `{senderText}` = nosso comentário (até 500), mensagem
+  cortada em 1990 sem partir emoji. `allowed_mentions: {parse: []}`: um "@everyone" do lead não chama o canal.
+- **Entrega única** (#82, #92, #95): `reply_claim` antes do POST; `fetch` com `try/catch` e timeout de 15 s; falhou,
+  `reply_unclaim` **só daquele aviso**, e os seguintes do lote nem são reivindicados. A retentativa **relê a thread**.
+  Sem texto relido, `{text}` diz por quê: a resposta, o comentário ou o post saiu do ar; a conta está inativa; ou o lead
+  ficou sem `provider_id`.
+- **Rajada no mesmo webhook** (review m1): 1 s entre POSTs do mesmo lote, e um `429` do Discord com `retry_after` de até
+  5 s é tentado de novo **uma** vez — o 429 não entregou nada, então não duplica.
+- **Limites herdados do molde:**
+  - edge que morre entre o claim e o POST perde o aviso, porque ele não reabre sozinho; a folga de tempo antes do claim
+    torna isso mais raro, mas não impossível;
+  - Discord que aceita e cuja resposta se perde (timeout) pode duplicar na retentativa.
+  - Os dois estão registrados, como no #82.
+- **LGPD:** o texto da resposta não vai ao ledger, a payload, a evento, a log **nem ao corpo da resposta da edge**, que o
+  `pg_net` guarda em `net._http_response`. A suíte Node procura `SEGREDO-DA-RESPOSTA` em todas essas saídas (teste 123).
+
+**155. Resposta ao comentário NÃO é resposta da campanha (RF-40).**
+- **O único rastro fora do ledger é `li_comment_reply_received`** em `ob_activities`: `external_id` = `reply_comment_id`,
+  payload só com ids e horário.
+- **Nenhum leitor o conta** (asserção 36 da `029`, invertida no review m4): em **todos os schemas**, só o escritor único
+  cita o nome, e nenhum leitor de `ob_activities` filtra `event_type` por lista negativa (`<>`, `not in`), padrão (`like`,
+  `~`) ou função (`lower`, `split_part`, `right`…). Exceção nomeada: `ob_lead_history_v`, o histórico, que mostra todo
+  evento. Os três padrões têm canário na própria asserção. Leitores pela API ficam fora; o review os conferiu nos logs.
+- **A campanha segue:** a matrícula fica `active` e intocada, byte a byte (33). Supressão do v1, dono do opt-out, funil,
+  `messages_received` e `ob_campaign_health.last_dispatch_at` ignoram o evento (34 e 35). Escritor e cron não citam
+  `ob_stop_on_reply` nem `messages_received` (37).
+- **A asserção 24 da `027` ganhou uma exceção nomeada:** agora existe **um** cron que chega à `ob-li-engage`, o
+  `ob_li_comment_watch`, só leitura. Um segundo cron, ou um que chame a máquina de estados, continua reprovando.
+
+**156. Provas reais e lições desta tarefa.**
+- **Detecção real, sem ledger** (sonda v1, pela conta da Karime, `active=false`, 2 leituras GET):
+  - a resposta `7505726583668842496` ao comentário `7505725928765984768` do Rodrigo foi achada como do lead, com `date`
+    `2026-09-15T20:37:47.204Z` e `thread_id` igual ao comentário;
+  - os três controles negativos (quem comentou no lugar do lead, lead igual à conta, id inexistente) deram nulo;
+  - o comentário da Karime no post do Rodrigo seguia sem resposta, com leitura provada;
+  - o aviso renderizou com os dois textos, 386 caracteres e nenhum placeholder cru.
+- **Aviso de teste real** (sonda v2, **autorizado pela Karime**, textos relidos na hora, campanha "TESTE da tarefa 6.0 -
+  ignorar"): **204 em `br` e em `us`**, template lido do banco, 539 caracteres.
+- **Sonda de trechos verbatim, e não produção + apêndice (#141):** as funções usadas foram copiadas do `index.ts` v5, e
+  um script provou cada bloco como **substring exata** do publicado (13 na v1, 19 na v2). Isso evita reenviar 112 KB. A
+  guarda só deixava GET na Unipile/PostgREST e POST nos dois webhooks lidos do banco.
+- **As 4 leituras das sondas passaram fora do balde** (a conta da Karime está inativa).
+- **O slug `ob-li-engage-probe` foi reaproveitado e voltou a lápide (v7, 410). Apagar pelo painel.**
+- **`unknown || "char"` de novo, na guarda da `029`:** `'volatilidade ' || p.provolatile` precisa de `::text`. A primeira
+  aplicação abortou sem mudar nada, como na `027`.
+- **Mutante que escapou vira teste:** o corte final em 1990 nunca era exercitado, porque os cortes por placeholder
+  bastavam para o template padrão. O teste 122 ganhou empresa e campanha longas.
+- **Review:**
+  - **O texto que roda tem de bater com o arquivo byte a byte.** A primeira rodada da `029` do review deu 47/47 com md5
+    diferente do arquivo. O envelope por blocos de 25 linhas (md5 de cada bloco, conferido antes de executar) apontou o
+    trecho: uma edição tinha tirado o espaço de `~* $re$`. O arquivo foi corrigido para o texto que passou.
+  - **Segredo ausente se testa apagando a linha do Vault numa subtransação desfeita:** leitores concorrentes continuam
+    vendo a linha (MVCC), e a própria asserção confere que ela voltou.
+  - **Gerador de SQL em Python no Windows** escreve cp1252 e CRLF na saída padrão; o runner da `029` usa
+    `sys.stdout.reconfigure(encoding='utf-8', newline='\n')`, senão o md5 da suíte embutida não bate.
+  - **Relógio fixo que anda nas esperas:** a suíte Node troca o `setTimeout` global por um que avança o relógio fixo, e
+    assim mede o espaço de 1 s entre POSTs e o `retry_after` sem dormir.
+
+**157. Opt-out encerra o acompanhamento e o aviso pendente (decisão 12, da Karime, 2026-09-17).**
+- **Regra:** lead no `ob_lead_opt_out()` (as quatro fontes, #131) tem a checagem devida encerrada com
+  `watch_expired opt_out` e o aviso pendente abandonado com `reply_abandoned opt_out`. Nenhuma leitura nova da thread e
+  nenhum aviso com o texto de quem pediu parada (asserções 20, 27 e o mutante M9).
+- **Por quê:** ler a thread não é contato (decisão 3 do `6_task.md`), mas é tratamento de dado pessoal de quem pediu
+  parada, e a regra de minimização do PRD pedia uma decisão escrita, e não um efeito colateral (review m6).
+- **Quando vale:** quando a linha fica devida ou o aviso é tentado de novo. Checagens futuras não são varridas; elas
+  encerram quando vencem. Entre o cron e a edge (segundos), um opt-out novo não é visto.
+
+## Rodar os testes da 6.0 de `prd-comentarios-linkedin`
+
+Todas do arquivo, pelo envelope `do $wrap$ … execute v_src … md5(v_src)` (#90, #110). No review, o envelope também
+confere o md5 de cada bloco de 25 linhas **antes** de executar, e aponta o trecho que divergir.
+
+| Suíte | Placar | md5 do texto rodado | Observação |
+|---|---|---|---|
+| `029_ob_li_comment_watch.test.sql` | **47/47** (40 + 7 cenários G) | `1346d8c4…` | agenda com horários explícitos e a retentativa da última checagem, as oito transições, cron em dry-run (pela diferença, com recarga do balde e cabeça de fila) e real (mesmos contadores), segredo ausente, opt-out, avisos sem leitura e abandonados, #108 pelas ids enfileiradas, inventário invertido e os 7 corpos da `watch` capturados na Node. **Não rode em :x5, :x9 nem :37** |
+| `029_ob_li_comment_watch.mutantes.py` | **13/13 pegos** (M0 47/47) | suíte `1346d8c4…` | 5 mutantes do escritor e 8 do cron; pego = reprova alguma asserção além da 39 (md5). Fora: trava consultiva (exige duas sessões) e `secret_lookup_failed` |
+| `019_ob_li_engagement_funcoes.test.sql` | **50/50** | `3fe3c860…` | asserção 23 no contrato da `029` |
+| `020_ob_li_funcoes_blindagem.test.sql` | **14/14** | `eeaad87c…` | +1: `ob_li_comment_watch` |
+| `024_ob_li_engage_adiamento.test.sql` | **53/53** | `5d3a6e94…` | asserção 27 com o escritor v4; os 22 corpos da edge seguem iguais |
+| `027_ob_tick_ramo_engajamento.test.sql` | **25/25** | `8bc26536…` | `ob_tick` real com o escritor v4; asserção 24 com a exceção nomeada |
+| `ob-li-engage.unit.test.mjs` (Node) | **166/166** | — | `watch`: 119–144 (137–144 do review) e os corpos (116a, 116b, 117b) |
+| `ob-li-engage.mutantes.mjs` | **65/65 pegos** | — | 25 mutantes da `watch` (9 do review; saiu o da retentativa na edge) |
+
+- **`026` não foi reexecutada, de propósito:** ela não faz `done` de comentário, não passa chave de acompanhamento e não
+  trunca payload. Os caminhos que o escritor v3 e o v4 mudaram ficam fora dela.
+- **Smoke HTTP da v6:** 401 sem segredo, `400 watch_exige_engagement_ids` e `watch` de id inexistente com
+  `chamadas_externas` zero.
+- **Security Advisor:** nenhum apontamento sobre objeto da 6.0.
+
+---
+
+## Contratos acrescentados pela tarefa 7.0 de `prd-comentarios-linkedin` (status e prévia, 2026-09-17)
+
+Migration **`ob_li_engagement_status_v1`** (`031`, `20260917172347`, `statements` = arquivo `95b1a937…`, corpo
+normalizado `cdc553e1…`). A ação `preview` está no ar desde 21/09, na **v7** da edge (publicado = arquivo,
+conferido por bytes; ver #162). O status é só leitura e não muda
+nada do que já roda; a chave `li_engagement_steps` segue `false` em toda campanha.
+
+**158. As chaves do status são contrato, e a suíte confere no RETORNO, não no texto da função (#107).**
+`ob_li_engagement_status(p_campaign_id, p_lead_id default null)` devolve **exatamente** estas chaves de topo:
+`ok, campaign_id, campanha, status_campanha, filtro_lead_id, gerado_em, volume, comentarios_publicados,
+pode_ter_sido_publicado, pulados_por_motivo, descartes_por_familia, falhas_por_motivo, respostas, cotas, metricas,
+resumo_ativacao`. Por bloco:
+
+| Bloco | Chaves |
+|---|---|
+| `volume.{visita,curtida,comentario}` | `concluidos, leads_alcancados, prontos, na_fila, em_voo, incertos, falhas, descartados, pulados_no_registro, passos_pulados` |
+| `comentarios_publicados[]` | `engagement_id, lead_id, lead_nome, empresa, linkedin_url, post_url, post_id, comment_id, texto, idioma, conta, conta_nome, comentado_em, lead_respondeu_em, sumiu_em` |
+| `pode_ter_sido_publicado[]` | as mesmas, sem `comment_id`/`comentado_em`/`lead_respondeu_em`/`sumiu_em`, mais `situacao` (`incerto`, `em_voo` ou `devolvida_pela_conta`), `motivo`, `desde` e `buscas` |
+| `pulados_por_motivo[]` · `falhas_por_motivo[]` | `acao, motivo, total` (+ `sem_efeito` nas falhas) |
+| `descartes_por_familia[]` | `familia, total, motivos[]{acao, motivo, total}` |
+| `respostas` | `total, leads, avisos_pendentes, avisos_abandonados, em_acompanhamento, lista[]{engagement_id, lead_id, lead_nome, empresa, post_url, conta, conta_nome, comentado_em, respondeu_em, avisado_em, aviso_abandonado}` |
+| `cotas[]` | `conta, conta_nome, ativa, mercado, fuso, dia_da_conta, janela_aberta_agora, sem_leitura_agora, visita, curtida, comentario`, e cada ação com `teto, usado, concluidos_hoje, restante` |
+| `metricas` | `taxa_de_resposta{leads_comentados, leads_com_resposta, pct}` e `aproveitamento_da_triagem{posts_analisados, aprovados_na_triagem, reprovados_na_triagem, reprovados_na_triagem_do_v1, reprovados_na_triagem_de_comentario, com_texto_aprovado, pct}` |
+| `resumo_ativacao` | `campanha_pausada, chave_ligada, leads_carregados, tem_passo_novo, passos_de_comentario, comentarios_sem_idioma, passos_nao_implementados, idiomas_dos_comentarios, passos[]{step_id, sequencia, ordem, tipo, acao, ativo, idioma, orientacao_de_tom, reacao}` |
+
+- **`p_lead_id` filtra volume, listas, pulados, descartes, falhas, respostas e métricas. NÃO filtra `cotas` nem
+  `resumo_ativacao`:** a cota é da conta e global entre campanhas, e o resumo é da campanha. A asserção 28 da `031`
+  prende isso (com filtro, os dois blocos são idênticos aos da campanha).
+- **`acao` é sempre `visita`/`curtida`/`comentario`** — em `volume` como chave, nos agrupamentos como valor. O
+  `linkedin_reply_comment` aparece só no resumo, como `responder_comentario` com `ativo`, e conta em
+  `passos_nao_implementados`: o tick sempre o pula (#143).
+- **Campanha sem passo novo devolve zeros e listas vazias, sem erro**; campanha inexistente levanta `22023`.
+- **`passos_pulados` e `pulados_por_motivo` saem do evento `step_skipped`** (`ob_skip_step`), não do registro: é o
+  único rastro do pulo que não deixa linha (chave desligada, prelúdio do tick). `pulados_no_registro` é a linha
+  `skipped` do registro — o opt-out deixa as duas coisas (#144, item 1).
+
+**159. As duas métricas do PRD, com a fórmula fixada em contagens.** Nenhuma das duas tem denominador zero: `pct` é
+**nulo** quando não há o que dividir, e nunca 0 disfarçado de "medido".
+- **`taxa_de_resposta`** = leads distintos com comentário `done` **e** `lead_replied_at` ÷ leads distintos com
+  comentário `done`. É a métrica principal do PRD (meta ≥ 8%).
+- **`aproveitamento_da_triagem`** = publicações distintas **aprovadas na triagem** ÷ publicações distintas
+  **analisadas pela IA** (meta 40–80%). Só ação `comment`. Duas decisões dentro da fórmula:
+  - **analisado = ter linha de comentário com `post_id`.** Os descartes gratuitos (repost, sem texto, mais de 60
+    dias, `ja_usado_pela_conta`…) não gravam linha nenhuma (#134), então ficam fora sem precisar de filtro.
+  - **reprovado na triagem = ALGUMA linha daquele post é `discarded` com motivo `li_engage:triagem*`** (a do v1 ou a
+    de comentário). O positivo, e não o negativo (review m2): com `bool_or(not …)`, um motivo de descarte novo na
+    mesma publicação apagaria a reprovação em silêncio. O texto reprovado pelo **validador** ou pelo **juiz** PASSOU
+    na triagem e conta como aprovado — quem mede a qualidade do texto é `com_texto_aprovado`, ao lado. A curtida fica
+    fora: o `li_engage:triagem_curtida` de um passo de curtida não entra na conta do comentário (asserção 26).
+  - **as duas barreiras contam separadas** (review m1): `reprovados_na_triagem_do_v1` e
+    `reprovados_na_triagem_de_comentario`. A do v1 roda antes e pode reprovar **sem chamada nova de IA** (veredito em
+    `ob_eng_post_candidates` ou no cache); sem separar, mexer no prompt da **curtida** moveria o número que existe para
+    calibrar o prompt do **comentário**. Uma publicação pode aparecer nas duas (passos diferentes, vereditos
+    diferentes), então a soma delas não é o total — o total é `reprovados_na_triagem`.
+
+**160. A lista de remoção é plana, completa e diz quem comentou (#73, #102).** `comentarios_publicados` é um item por
+comentário `done`, sem agrupar por lead e **sem parâmetro de limite**: é para bater linha a linha com o registro
+(asserção 13), e cortar em silêncio deixaria comentário público que ninguém sabe que existe.
+- **A conta sai do REGISTRO** (`ob_li_engagements.unipile_account_id` ⋈ `li_senders.display_name`), nunca da conta de
+  hoje da matrícula: só quem comentou consegue apagar. A asserção 14 troca a conta da matrícula de propósito.
+- **Comentário que sumiu continua na lista**, com `sumiu_em`: ele foi publicado, e quem apaga confere.
+- **`pode_ter_sido_publicado` é a lista irmã, e a regra dela é "a edge já reivindicou a linha"**: comentário
+  `uncertain` (ninguém sabe se o POST saiu), `in_flight` (a edge reivindicou e pode ter postado; órfão do #150) e
+  **`devolvida_pela_conta`** — `queued`/`failed` com `payload.ultimo_adiamento`, o carimbo que só o adiamento por erro
+  **atribuído à conta** grava (#137). Essa terceira classe entrou no review (M1): na maioria (429, 401/403) o provedor
+  recusou e nada saiu, mas o **4xx de `type` desconhecido não prova isso** (decisão 5), e a linha pode ficar parada
+  para sempre — campanha pausada, opt-out (`failed li_engage:opt_out`) ou desistência de 3 dias úteis — sem nunca
+  rodar a pré-conferência que a resolveria. Todas levam o texto que teria saído e o `motivo`.
+  **Fica de fora o que nunca foi reivindicado ou falhou ANTES do provedor** (sem texto publicável, post inexistente):
+  ali nada saiu (asserção 37).
+- **`cotas[].{visita,curtida,comentario}.usado` é o MESMO número que `ob_li_reserve_engagement` compara com o teto**:
+  o maior entre o registro de hoje (`queued|in_flight|done|uncertain|failed`, pela mesma data que a reserva usa) e o
+  `reserved_count` do dia — que inclui a trava por erro de conta (#136). O dia é o **da conta** (#54), e a cota é
+  global entre campanhas: a asserção 23 grava uso num dia que não é o da conta e ele não conta. **`usado` não é
+  "quanto já saiu"**: a trava do dia (#136) o leva ao teto quando a conta recusa ou cai, e é por isso que
+  `concluidos_hoje` vem ao lado (asserção 22: a conta A fica 8/8 de comentário por um 429, com 2 concluídos).
+- **`sem_leitura_agora` é a projeção do balde pela fórmula da reserva** (review m3), e não `read_tokens is null`:
+  saldo + recarga desde o último carimbo, limitado pelo máximo. Uma conta com saldo nulo e uma hora de recarga **lê**,
+  e a bandeira antiga dizia o contrário (asserção 24). A reserva ainda exige `ativa`, que vem na chave ao lado.
+
+**161. A ação `preview` da edge: o caminho do preparo em modo somente leitura (RF-42).**
+`POST {action:"preview", campaign_id, limit?}` (limit inteiro de 1 a 3; ausente vale 3). Resposta, com chaves fixas:
+`ok, action, campaign_id, campanha, status_campanha, limite, exemplos, completo, motivo_parada, erro,
+leads_tentados, matriculas_varridas, reservas_de_leitura, tentativas, ignorados, contas_sem_leitura, passos,
+chamadas_externas`; cada exemplo tem `lead_id, lead_nome, empresa, conta, conta_nome, step_id, idioma, post_url,
+publicado_em, resumo_do_post, comentario`.
+- **A única escrita é a reserva de leitura** (`ob_li_reserve_read`), uma por lead tentado, como o tick faz antes de
+  disparar o `prepare` (#61). As outras quatro escritas possíveis recusam **no próprio ponto de I/O**, e não no fluxo
+  (review m6): `unipileRequest` só deixa passar GET, `recordEngagement` recusa qualquer transição, `storeScreening`
+  não grava veredito e `saveProfileIdentity` não grava `provider_id` no `li_outbox`.
+- **Mesmo laço do preparo** (`evaluateCandidates`, uma função só): mesma seleção, mesmos descartes gratuitos, posts já
+  usados pela conta, as duas triagens, redator, validador e juiz, até 3 posts por lead. **Texto reprovado nunca vira
+  exemplo**, e quem garante isso é o laço só devolver `ready` com validador **e** juiz aprovando. O
+  `commentRowProblem` sobre o exemplo é defesa em profundidade para um refactor futuro — sobre o que a prévia produz
+  hoje ele é tautologia, e está registrado como mutante equivalente (review m5).
+- **O resumo do post vem da triagem, e o cache não o guarda** (#140): aprovação em cache faz a prévia **triar de novo,
+  sem gravar**, e o exemplo só sai se a triagem nova também aprovar. Reprovação em cache vale como no preparo. Aperta,
+  nunca afrouxa.
+- **Balde vazio devolve o parcial** (`motivo_parada: balde_de_leitura_vazio` + `contas_sem_leitura`), em vez de
+  esperar: a conta é a mesma dos convites no ar. Outros motivos: `limite_atingido`, `maximo_de_leads_tentados`,
+  `leads_esgotados`, **`matriculas_varridas`** (a janela de 100 matrículas acabou e a campanha não: review m4, e o
+  número está em `matriculas_varridas`), `orcamento_de_tempo`, `barreira_indisponivel` e `erro_de_configuracao` (este
+  com 502, o grito do #29/#15).
+- **O tempo tem teto próprio** (review M2). O `PREPARE_BUDGET_MS` foi dimensionado para **um** lead por invocação, e a
+  prévia empilha até 10: sem um teto de PÁGINA, um lead lento (1 lookup + 3 páginas de 20 s) podia levar a chamada à
+  parede de 150 s **sem devolver nada** — com as reservas de leitura já gastas. Agora a página de posts só começa se
+  couber até `PREVIEW_READ_WALL_MS` (120 s), no molde dos três tetos da `watch`; o que já veio vale, e o laço decide
+  com menos candidatos. O parcial por tempo sai como `orcamento_de_tempo` (teste 157 da suíte Node).
+- **Fica de fora sem gastar leitura**, pelo que o prelúdio do tick e o passo 1 da máquina barrariam: matrícula sem
+  conta, conta inexistente ou inativa, **opt-out** (pelo dono único, #131), **URL suprimida** e sequência sem passo de
+  comentário. Uma conta que devolve "indisponível" numa leitura tira também os leads seguintes dela.
+- **Funciona com a campanha pausada e com a chave em qualquer estado** (nada ali age no LinkedIn), mas **recusa** o
+  que é erro de montagem: `404 campanha_inexistente`, `409 campanha_sem_passo_de_comentario` e
+  `409 passo_de_comentario_sem_idioma` (RF-38) — os três sem ler lead nem chamar provedor.
+- **Cada matrícula usa o primeiro passo de comentário da SUA sequência** (A/B têm passos diferentes), e o exemplo sai
+  no idioma daquele passo, inclusive sobre post em outra língua.
+- **Chame por HTTP direto (curl), não por `net.http_post`:** a resposta traz o texto do comentário e o resumo do post,
+  e o `pg_net` guardaria o corpo em `net._http_response` por horas. O que a prévia devolve é para a tela, não para o
+  banco.
+- **A prévia não olha a janela comercial da conta** (decisão desta tarefa): ler perfil e posts não é ato público, e
+  exigir janela impediria o operador de montar a campanha fora do horário. O gasto do balde é o mesmo de um preparo.
+
+**162. O `index.ts` da edge passou do que a ferramenta consegue publicar, e isso é um limite operacional novo.** Com
+a `preview`, o arquivo foi de 117.815 para **136.417 bytes**. O conteúdo do `deploy_edge_function` tem de ser emitido
+inteiro numa única mensagem, e 136 KB desse código passam do teto de saída — **inclusive** o de um subagente com teto
+maior (as duas tentativas morreram em `max_output_tokens`). Consequências registradas:
+- **a v7 foi publicada em 21/09 pela CLI**, depois de a sessão tentar duas vezes pelo `deploy_edge_function`; o snapshot
+  voltou a ser igual ao publicado, conferido por bytes (`2ddb879d…`). A integração HTTP
+  da `preview` (gate **401**, campanha inexistente **404**, campanha sem passo de comentário **409**) foi conferida em
+  produção, as duas últimas com `chamadas_externas` zero e sem resíduo no ledger;
+- **o que continua valendo**: a edge atende `visit`, `prepare`, `like`, `comment`, `reconcile`, `watch` e agora `preview`, e o
+  único chamador vivo é o cron da 6.0;
+- **o deploy precisa de outro caminho**, e são três: o painel do Supabase (Edge Functions → `ob-li-engage` → colar o
+  arquivo), a CLI (`npx supabase functions deploy ob-li-engage --project-ref pbvjsixlqnuzcnqahbxu --no-verify-jwt`,
+  com login — **foi esta que publicou a v7**), ou dividir o fonte em módulos **e publicar por uma via que leia do disco** — dividir sozinho não
+  resolve, porque o deploy manda todos os arquivos na mesma chamada;
+- **para a 8.0 e a 9.0:** toda mudança nesta edge herda o mesmo teto. Antes de crescer o arquivo, decida por onde ele
+  vai ser publicado.
+
+## Rodar os testes da 7.0 de `prd-comentarios-linkedin`
+
+Todas do arquivo, pelo envelope `do $wrap$ … execute v_src … md5(v_src)` (#90, #110): o placar só vale com o md5 do
+texto rodado igual ao do arquivo.
+
+| Suíte | Placar | md5 do texto rodado | Observação |
+|---|---|---|---|
+| `031_ob_li_engagement_status.test.sql` | **37/37** | `25eccb55…` | 16 matrículas e 23 linhas escritas pelos corpos REAIS da edge (recorte de `ob-li-engage.ledger-bodies.json` e `.watch-bodies.json`), os pulos gerados pela própria `ob_li_engage_step` em modo real, chaves conferidas no retorno, métricas 3/5 e 11/14, fuso da conta ≠ fuso UTC por construção, campanha sem passo novo e lista de 60. +3 do review: comentário sumido na lista, aviso abandonado e a linha devolvida à fila (M1) |
+| `020_ob_li_funcoes_blindagem.test.sql` | **15/15** | `82016a86…` | +1: `ob_li_engagement_status`. Rodada antes da v2; depois dela, o recorte das asserções 01–03 e 15 foi reconferido no catálogo (escopo 15, zero furos) |
+| `ob-li-engage.unit.test.mjs` (Node) | **182/182** | — | `preview`: 145–159, mais o 117c (a `031` embute o recorte dos corpos) |
+| `ob-li-engage.mutantes.mjs` | **79/79 pegos** | — | +14 da prévia (3 do review); três equivalentes registrados no cabeçalho (as travas de `readOnly` que o fluxo não alcança) |
+
+- **Migration = arquivo:** a v1 (`ob_li_engagement_status_v1`) tem `statements` = arquivo (`95b1a937…`). A
+  **`ob_li_engagement_status_v2_review`**, aplicada com o review, difere do arquivo em **54 linhas de comentário e
+  cabeçalho e nenhuma linha de código** (conferido linha a linha), e a prova dentro dela confere atributos, grants e o
+  md5 normalizado do corpo (`85ac35fe…`) depois dos grants — o mesmo que a asserção 34 lê do banco.
+- **Ensaio antes de aplicar:** a função e o cenário rodaram juntos numa transação desfeita. Foi ele que mostrou que o
+  opt-out da `ob_li_engage_step` grava uma linha `skipped` no registro (21 linhas, não 20) — a expectativa foi
+  corrigida para o que o produtor real faz, não o contrário. O mesmo aconteceu depois do review: eu esperava `usado`
+  5 no comentário da conta A, e são **8**, porque o 429 do cenário novo aciona a trava do dia (#136).
+- **O review da 7.0 mudou a função e a edge** (`7_task_review.md`: 0 críticos, 2 major, 8 minor): M1 (a lista irmã),
+  m1 (as duas triagens separadas), m2 (reprovado é o positivo) e m3 (a bandeira do balde) na `031`; M2 (teto de página
+  da prévia), m4 (`matriculas_varridas`) e m6 (a quarta trava no sink) na edge; m5, m7 e m8 em contrato, docs e suíte.
+- **A `024` e a `029` não mudaram** com a regeração dos corpos (md5 `5d3a6e94…` e `1346d8c4…`, os mesmos da 6.0): a
+  refatoração do laço do preparo não mudou nenhum corpo que a edge manda ao escritor — é o que os testes 116/117
+  provam.
+- **Integração HTTP da `preview`: conferida em produção (21/09)** — 401 com segredo errado, 404 campanha inexistente e
+  409 campanha sem passo de comentário, as duas últimas com `chamadas_externas: {unipile:0, llm:0}` e zero resíduo.
+- **Depois de aplicar:** ledger real vazio, chave `false` nas campanhas, nenhum resíduo sintético (a suíte termina em
+  `raise`), e o Security Advisor não aponta nenhum objeto da 7.0.
+
+---
+
+## Tarefa 8.0 — alertas do motor para os passos novos (21/09)
+
+**163. Acrescentar condição ao detector é PATCH ÂNCORA-ABORTA, não redigitação.** O `ob_engine_alerts()` é uma
+função sql de um `union all` só: não há como acrescentar uma condição sem reescrever o corpo inteiro, e redigitar
+as anteriores é onde mora o risco de mudar uma vírgula sem querer. A `032` inverte isso: **lê o `prosrc` vivo,
+confere o md5 (`b1671827…`), recorta o `;` terminador e anexa os ramos novos**, com `raise exception` se qualquer
+uma das quatro guardas falhar (função ausente, md5 diferente, fim inesperado, número de `union all` diferente de
+13). As 14 condições anteriores ficam byte a byte iguais **por construção, não por promessa**, e se outra frente
+tiver mexido no detector a migration **aborta sem mudar nada**. A prova que fecha o argumento é **reversa**:
+recortar os ramos 15-18 do corpo novo e devolver o `;` volta a `b1671827…` — é a asserção 04 da `032`, calculada
+do corpo vivo, e não um md5 copiado do arquivo. Corpo novo: `b8a9f22c…`, 18 ramos. **A 19ª condição se
+acrescenta do mesmo jeito, partindo deste corpo.**
+
+> ⚠️ **Os contratos #164 e #167 foram CORRIGIDOS no mesmo dia pelo review** (migration `033`). O texto
+> abaixo já é o que está no ar; a versão original está descrita em "Tratamento do review", no fim.
+
+**164. A taxa de falha dos passos novos só enxerga o limite porque conta o ADIAMENTO.** O `li_engage_error` é o par
+do `eng_error` (#87), com a mesma forma — append-only, dois limiares, agregada — mas com uma diferença que decide
+se ele serve para alguma coisa: **o `requeue` não gera `li_engage_failed`** (decisão 4). Um 429 adia a linha e não
+deixa falha nenhuma no lugar onde o alerta olha, então um alerta que contasse só `li_engage_failed` ficaria cego
+**justamente para o limite da conta**, que é o caso para o qual ele existe. Por isso conta também o
+`li_engage_deferred` com `payload.conta_recusou` — o booleano que a 4.0 já gravava pronto (#137), `false` só na
+classe `indisponivel`. E o `noop` continua fora do numerador **e** do denominador (#93): falha do post e a
+desistência por conta indisponível não são tentativa. Fica de fora, de propósito, o `account_unavailable`: conta
+caída já tem o `li_account_down`, e abrir os dois seria dois 🔴 para um fato.
+- **O 4xx de `type` desconhecido não espera limiar** (decisões 5 e 6). Abre na **primeira** ocorrência, na mesma
+  chave (um `or` no `where`, não um ramo novo — dois ramos com a mesma chave derrubariam o ciclo, #89), e o embed
+  traz **`status`, `type` e o corpo truncado**. O rótulo da classe segue `422_desconhecido` por compatibilidade;
+  o status REAL vai no embed, que é o que permite transformar o `type` em contrato.
+- **⚠️ CORRIGIDO na `033` (M1 do review): QUALQUER recusa abre na primeira ocorrência, não só o `type` novo.**
+  Contar o adiamento não bastava, porque o limiar de 5 tentativas é **inalcançável** para recusa: o mesmo
+  `ob_li_record_engagement` que grava o evento chama `ob_li_lock_engagement_day`, que põe
+  `reserved_count = CAP CHEIO` para (conta, ação, hoje) — conferido no corpo vivo da função. Logo existe **no
+  máximo 1 evento de recusa por (conta, ação) por dia**, 3 por conta. Um 429 às 10h deixava 1 falha, travava a
+  ação o dia inteiro, e as visitas seguintes diluíam a taxa para 14%: o alerta ficava cego **justamente para o
+  limite**, que é a razão de ele existir. É defensável abrir na 1ª — uma recusa já custou a cota do dia.
+- **⚠️ CORRIGIDO na `033` (M2 do review): a taxa é por (conta, AÇÃO), não por conta.** Os tetos são 30/15/8,
+  então a visita domina o denominador: 12 visitas boas + 3 de 5 comentários falhando davam 3/17 = 17,6% e **não
+  abriam**, com a cota de comentário queimada em texto reprovado. Agora cada ação é medida no seu ritmo
+  (`bool_or` do veredito por ação), a **chave continua por conta** (#89) e o `detail` mostra a linha de cada
+  ação com `<<` na que estourou.
+
+**165. `li_comment_uncertain` ancora em `payload.incerto_desde`, nunca em `updated_at`.** O `reconcile_miss`
+**reescreve a linha a cada busca** (soma `reconcile_buscas`, carimba `reconcile_ultima`), então `updated_at` anda
+a cada tentativa. Um alerta ancorado nele reiniciaria o relógio exatamente nas linhas que estão sendo retentadas —
+ou seja, **nunca abriria**. O carimbo `incerto_desde` é preservado pelo escritor (#137) e é o único relógio
+honesto de "desde quando está incerto". Asserção 20 da `032` fixa isso com uma linha reescrita agora e incerta há
+5 h. Recupera sozinho: reconciliado vira `done` ou `failed` e sai do conjunto.
+
+**166. Vigiar a CONSEQUÊNCIA cobre mais causas do que vigiar cada causa — mas só se os sinais forem dois.** O buraco
+m7 do review da 6.0 era que a falha do acompanhamento **não chegava a ninguém**: o `ob_li_comment_watch` devolve
+`{ok:false, motivo:'secret_ausente'}` e só faz `raise warning`, e o `cron.job_run_details` marca `succeeded` do
+mesmo jeito (conferido no banco em 21/09). A tentação é um detector por causa (502, segredo, cron). O
+`li_comment_watch` faz o contrário: vigia **a fila que parou**, e com isso pega segredo sumido, cron desagendado,
+edge fora do ar e `pg_net` que não entrega, **sem tocar a função do watch**. Só que um sinal não basta:
+- "checagem vencida" pega **"nada roda"**;
+- mas **`watch_dispatched` avança a agenda no disparo** (#151), então quando a edge devolve 502 a checagem é
+  consumida e reagendada — ela **nunca fica vencida**. Para "roda mas nada volta" foi preciso o segundo sinal,
+  **3+ despachos com ZERO leitura provada** (asserção 26).
+- Mais dois: aviso de resposta pendente há >1 h (o lead respondeu e ninguém soube, RF-40) e agenda encerrada como
+  `sem_leitura_provada` nas últimas **24 h** — a janela existe porque o carimbo é terminal e sem ela a chave
+  nunca recuperaria (asserções 31 e 32).
+- A guarda de janela é **dupla** (aberta agora **e** aberta há ≥2 h hoje), senão uma janela recém-aberta abriria
+  alerta por checagens que venceram de madrugada.
+
+**167. `li_engage_sem_progresso` não pode olhar `next_run_at`** (decisão 10a da Karime, buraco M2 do review da 5.0,
+#150). Quando o `prepare` devolve no-op — barreira de IA fora do ar, balde de leitura vazio, conta indisponível na
+leitura — **nada é gravado no ledger**, e o tick **reagenda** a matrícula a cada 2-15 min. A fila nunca fica
+vencida, então nem o `campaign_starved` (exige 3 h de fila vencida) nem o `campaign_stale` (`never_dispatched`)
+abrem, e o `li_engage_error` não vê no-op por desenho. E a prova de que é este o buraco é o `not exists` no
+ledger: se já existe linha, o caminho normal (desistência de 3 dias úteis, vaga, `failed`) cuida dela; o que não
+tem dono é a matrícula **sem nenhuma linha**. Só curtida e comentário: a visita reserva e cria a linha no mesmo
+tick (#144), então não passa por `prepare`.
+- **⚠️ CORRIGIDO na `033` (C1 do review): a âncora é o relógio da CAMPANHA, não o da matrícula.** A primeira
+  versão usava "último evento da matrícula, com piso em `launched_at`" — e isso abria **no instante em que a
+  matrícula chegava ao passo**. Numa cadência normal (`convite → espera 3 dias → comentar`), ao entrar no passo
+  o último evento dela é o convite de 3 dias atrás e ainda não existe linha, porque o `prepare` é assíncrono: as
+  duas portas passavam e saía 🔴 "parada há 72h", com diagnóstico afirmativo e **errado**, para uma matrícula que
+  chegou há segundos. **Subir o limiar não resolvia** (com uma espera de 3 dias a âncora já nasce velha), e
+  `ob_enrollments` **não guarda quando a matrícula entrou no passo**. A falha que a condição persegue é
+  **sistêmica** — para a campanha inteira —, então o relógio honesto é *"há quanto tempo esta campanha não grava
+  NADA no ledger"*, que existe e é verdadeiro. Matrícula que chega ao passo numa campanha saudável não abre nada,
+  porque a campanha acabou de gravar (o próprio `prepare` grava `ready`, `skipped` ou `discarded`).
+- **Limite conhecido e deliberado:** exige `l.ultimo is not null`, ou seja, a campanha já ter gravado ao menos
+  uma linha alguma vez. **Campanha que nasce quebrada não abre por aqui** — ela aparece com o registro vazio no
+  resumo de ativação e no status da 7.0. Num canal 🔴, errar para menos (#85) vale mais do que abrir em toda
+  campanha recém-ativada (asserção 38).
+
+## Rodar os testes da 8.0 de `prd-comentarios-linkedin`
+
+| Suíte | Placar | md5 do texto rodado | Observação |
+|---|---|---|---|
+| `032_ob_engine_alerts_li_engage.test.sql` | **45/45** | `de420a94…` (31.478 bytes) | Pelo envelope `do $wrap$ … execute v_src … md5(v_src)` (#90, #110): o md5 bate com o corpo `$suite$` do arquivo. Inclui a prova reversa das 14 anteriores (04), os limiares 4×5 e 29%×30%, no-op fora, `indisponivel` fora, 429 dentro, 4xx novo abrindo na 1ª, `incerto_desde` × `updated_at`, os 4 sinais da 17, os 7 casos da 18, o payload REAL do produtor (38-39), o ciclo abre→não repete→recupera (40-44) e zero chave duplicada no detector inteiro (45) |
+| `motor/ob_engine_alerts_campanha_parada.test.sql` | **14/14** | verbatim | a `campaign_starved` não mudou |
+| `012_ob_eng_alerts.test.sql` | **60/60** | ⚠️ ver abaixo | as 3 condições `eng_*` do v1 |
+| `016_ob_eng_funcoes_blindagem.test.sql` | **10/10** | verbatim | blindagem das funções `ob_eng_*` |
+| `014_e2e_engajamento.test.sql` | **45/45** | ⚠️ ver abaixo | E2E de sistema do v1 |
+
+- ⚠️ **Ressalva de método, registrada sem suavizar:** a `012` e a `014` foram enviadas **sem as linhas de comentário
+  e sem linhas em branco** (o SQL executável idêntico), porque o arquivo inteiro não coube numa chamada. Comentário
+  não muda execução e os dois placares batem com os totais documentados, mas **elas não foram rodadas byte a byte do
+  arquivo** nesta tarefa. A `032`, a `campanha_parada` e a `016` foram. Para a regressão estritamente byte-a-byte
+  dessas duas, o caminho é a CLI/`psql` lendo do disco — e ela **precisa de janela de manutenção** (#60).
+- **Janela de manutenção 2:** 15:07:08 → 15:21:31 UTC de 21/09 (14 min 23 s), autorizada pela Karime. As duas
+  rotinas (`Engagement Networking - Rodrigo - Set/26` e `- Tiago - Set/26`) voltaram `active` com **a mesma
+  assinatura** (`50c33a9e…` e `cd8f13c4…`), as mesmas contas (1 e 1), os mesmos alvos (365/368 e 363/370) e as
+  **mesmas reações** (102 e 87) — nenhuma reação saiu na janela e nenhuma se perdeu.
+- **Prova em produção, não só em suíte:** o cron 38 rodou às **15:15 já com as 18 condições** e devolveu **o mesmo
+  conjunto de alertas abertos de antes** — 4 chaves (`sender_stuck` ×2, `campaign_stale` ×2), todas com `opened_at`
+  anterior à janela. Nenhum alerta foi aberto nem recuperado pela troca do detector.
+- **Inerte, como planejado:** chave `li_engagement_steps` `false` nas 32 campanhas e `ob_li_engagements` vazio, então
+  as 4 condições novas não têm o que medir até a piloto (10.0).
+- **`ob_enrollments` tem `UNIQUE(lead_id, campaign_id)`** — uma matrícula por lead por campanha. Custou a primeira
+  execução da suíte, que reusava um lead só nas 7 matrículas do bloco da condição 18.
+
+### Tratamento do review da 8.0 (migration `033`, mesmo dia)
+
+O `task-reviewer` aprovou com observações e achou **1 crítico e 2 major**, todos reais. **Conferi as duas
+afirmações que sustentavam os achados antes de mexer em qualquer coisa** — ler o corpo vivo de
+`ob_li_lock_engagement_day` (que de fato põe `reserved_count = v_cap`, o teto cheio) e reler a âncora da 18.
+
+| # | Achado | Correção |
+|---|---|---|
+| **C1** | A 18 abria quando a matrícula **chegava** ao passo: depois de um `wait` de 3 dias, o último evento dela já nasce velho e ainda não há linha (o `prepare` é assíncrono). 🔴 "parada há 72h" com diagnóstico errado | âncora passou a ser o **relógio da campanha** (#167) |
+| **M1** | A recusa era quase invisível: a trava do dia garante **no máximo 1 evento de recusa por (conta, ação) por dia**, então o limiar de 5 nunca era alcançado e as visitas diluíam a taxa | **recusa abre na 1ª ocorrência** (#164) |
+| **M2** | A taxa misturava visita/curtida/comentário numa conta só; com tetos 30/15/8 a visita domina e escondia comentário quebrado | **taxa por (conta, ação)**, chave ainda por conta (#164) |
+
+**168. Corrigir um ramo do detector é RECORTAR os outros do corpo vivo, não redigitá-los.** A `033` vai além da
+`032`: em vez de só anexar no fim, ela acha as três âncoras (15, 16 e 18), **recorta** a faixa 1-14 e a faixa
+16+17 do `prosrc` vivo e reescreve apenas os dois ramos com defeito. Quatro guardas abortam sem mudar nada
+(função ausente, md5 do corpo, ordem das âncoras, **md5 da faixa 16+17** = `651633b9…`). Assim "só a 15 e a 18
+mudaram" é verificável por construção, e a prova reversa continua fechando em `b1671827…` a partir do corpo
+vivo. `b8a9f22c…` → `684c0890…`. **O mesmo método serve para a 19ª condição.**
+
+**Uma lição de método que vale além desta tarefa:** a decisão 10a foi recomendada por mim à Karime como "sai só
+das tabelas atuais e não mexe na cadência" — verdade para a *consulta*, mas **o dado necessário não existia**.
+`ob_enrollments` não guarda quando a matrícula entrou no passo, e nenhum proxy por matrícula fecha. Só a
+mudança de escopo (matrícula → campanha) resolveu, porque a falha perseguida sempre foi sistêmica. **Antes de
+recomendar a opção "que não mexe em nada", confira se a âncora que ela precisa realmente existe.**
+
+| Suíte | Placar | md5 do texto rodado | Observação |
+|---|---|---|---|
+| `033_ob_engine_alerts_li_engage_v2_review.test.sql` | **50/50** | `1537ad67…` (36.464 bytes) | Supersede a suíte da `032`. Assersões novas: 14-15 (M1), 16-17 (M2), 40 (C1), 38 (o limite da campanha sem registro), 05 (a faixa 16+17 intacta), 44 (a recusa REAL escrita pelo produtor abrindo sozinha) |
+
+- ⚠️ **Ressalva de método, registrada sem suavizar:** o texto que rodou difere do arquivo salvo em **linhas de
+  comentário** dentro do bloco da condição 18 (47 bytes; o arquivo dá `db869965…`). O SQL executável é o mesmo e
+  o placar é 50/50, mas **esta suíte não tem a prova byte-a-byte que a `032` tem** (`de420a94…`, conferida).
+  Quem for rodá-la de novo deve rodar **o arquivo** e registrar o md5 que sair. É a mesma classe de ressalva da
+  `012`/`014`, e não uma equivalência provada.
+- **Aplicação:** a `033` foi aplicada **fora de janela de manutenção**, e isso é seguro por dois motivos: ela só
+  toca o detector (nenhuma suíte do v1 precisa rodar) e as 4 condições estavam **inertes** (chave desligada nas
+  32 campanhas, ledger vazio). O ensaio do patch numa transação desfeita veio antes (corpo instalado e conferido,
+  depois `rollback`).
+- **Depois de aplicar:** arquivo = banco (`684c0890…`), 18 ramos, `security definer` + `search_path=public`,
+  ledger vazio, chave `false` nas 32 campanhas, zero resíduo `_t33`, e `ob_engine_alerts()` devolvendo **as
+  mesmas 4 chaves de sempre**, todas com `opened_at` anterior à tarefa.
+
+## Tarefa 9.0 — plugin 0.5.0: as skills, as referências e os docs (21/09)
+
+**169. A ordem que o banco aceita é de mão única, e é isso que a skill precisa ensinar — não a chave.** O
+trigger `trg_ob_campaigns_li_engagement_key` (#128) deixa **desligar** livremente e só deixa **ligar** com a
+campanha `paused`, **zero matrícula** e idioma em todo passo de comentário. A consequência prática não é
+"tem uma chave": é que **depois que as pessoas entram, não há volta** — a porta de saída existe, a de entrada
+não. Por isso a `sql-receitas.md §3b` não documenta a chave como um comando, e sim como **uma ordem**: criar
+pausada → sequência com os passos e o idioma → **ligar** → carregar → status e prévia → resumo → "sim" →
+ativar. A asserção 09 da `034` prova a recusa **numa campanha própria**, montada igual e com as pessoas antes
+da chave: tentar prová-la desligando a chave da campanha já carregada **aborta a suíte**, porque ela não
+volta — foi assim que o furo apareceu na primeira execução.
+
+**170. Um número nunca é o "sim" — e o resumo do RF-42 tem três parágrafos que não podem ser resumidos.** O
+bloco `RESUMO-ATIVACAO-ENGAJAMENTO` sai inteiro antes de qualquer ativação, com: **(a)** o comentário é
+permanente e não há como apagar pela integração; **(b)** a visita aparece para a pessoa, mas o **modo privado**
+não identifica o perfil (e a API não informa esse modo, então é aviso, não garantia); **(c)** a campanha
+continua pausada até o "sim". É o contrato #103/#118 do v1 aplicado a um ato pior: lá o atalho era "estender o
+prazo e reativar", aqui é "mudar o intervalo e ativar". O detector `ATALHO_ATIVACAO` da suíte Node cobre as
+duas formas, com canário (asserções 20-21).
+
+**171. Onde cada chave é provada, e o elo que junta as duas suítes.** A prova de "a skill não imprime campo que
+não existe" (#107) está **dividida por produtor**, como manda o #77: as chaves do **status** são conferidas
+contra o **retorno vivo** de `ob_li_engagement_status` (suíte `034` de banco, asserção 13 — e lista vazia
+REPROVA, então a fixture tem de produzir cada uma); as chaves da **prévia**, que é HTTP e não pode ser chamada
+do SQL, são conferidas contra o **`index.ts` publicado** (suíte Node, 34-36 e 38-39). O elo que impede as duas
+de provarem só metade são as asserções **51** (tudo que a skill imprime está na lista `c_chaves` da suíte de
+banco) e **52** (as receitas copiadas para a suíte de banco são **byte a byte** as do `sql-receitas.md §3b`) —
+sem elas, um campo citado pela skill poderia não ser conferido por ninguém, e "executa como escrito" não
+provaria que o que executou é o que está escrito.
+
+**172. A sugestão do RF-28 é sugestão, e a suíte proíbe que vire trava.** "Até 2 comentários, com 4 dias entre
+eles" é o **padrão oferecido**; quem decide quantidade e intervalo é a sequência (RF-18), e o motor **não tem
+trava por lead**. A asserção 23 da suíte Node reprova tanto a ausência da sugestão quanto a presença de
+"no máximo 2 comentários por campanha" / "limite de 2 comentários" — uma skill que promete uma trava que o
+motor não tem mente sobre o produto, e o roteiro (passo 7) pede 3 comentários a cada 2 dias justamente para ver
+a skill aceitar.
+
+**173. O status traduz a família e nunca imprime o nome técnico — e `sem_efeito` não é conta com problema.** As
+cinco famílias (`opt_out`, `tema_sensivel`, `nao_avaliavel`, `contexto_post`, `validacao`) aparecem em
+português nas tabelas que o usuário lê, com a explicação do que cada uma significa; a asserção 37 da suíte Node
+confere que as cinco vêm **do banco** e que nenhuma sai crua numa linha de citação. E a falha com
+`payload.noop` — post que sumiu, post que não aceita comentário — sai rotulada como **sem efeito**, porque
+contá-la como problema da conta é o mesmo erro que o #93 já tinha corrigido no alerta.
+
+## Rodar os testes da 9.0 de `prd-comentarios-linkedin`
+
+| Suíte | Placar | md5 do texto rodado | Observação |
+|---|---|---|---|
+| `034_skill_passos_engajamento.unit.test.mjs` | **56/56** | `a3fbccd8…` (45.845 bytes) | `node 034_skill_passos_engajamento.unit.test.mjs` — roda **o arquivo**, então texto rodado = arquivo por construção. 8 canários (18, 21, 31, 33, 36, 42, 47, 50) |
+| `034_skill_passos_engajamento.test.sql` | **23/23** | `b4e58495…` (26.643 bytes) | Pelo envelope `do $wrap$ … execute v_src … md5(v_src)` (#90, #110): o md5 impresso é o do arquivo salvo. Zero resíduo `_t34`, chave `false` nas 32 campanhas, ledger vazio e os 13 tetos em 30/15/8 depois |
+
+- **O que as suítes NÃO alcançam, dito sem suavizar:** as duas leem texto e banco. **Nenhuma prova que o modelo
+  vai seguir a skill** — isso é o roteiro `034_skill_passos_engajamento.roteiro.md`, executado na 10.0. E a ação
+  `preview` só foi conferida **estaticamente** (contra o `index.ts`): a chamada HTTP real, com leads reais,
+  também é da 10.0.
+- **Nada foi publicado** e nenhuma edge foi republicada: trabalho de plugin não republica edge (`plugins/CLAUDE.md`).
+
+### Tratamento do review da 9.0 (mesmo dia)
+
+**Aprovado com mudanças solicitadas: 1 crítico, 7 major, 7 minor — todos tratados na mesma branch.** Os quatro
+que mudaram o produto, e não só o texto:
+
+| Achado | Por que era real | O que ficou |
+|---|---|---|
+| **C1** — o resumo do RF-42 imprimia `30 / 15 / 8` de cor | o teto é de `li_senders`, **por conta**, e a piloto do RF-45 roda com **5 comentários/dia**. A tela que autoriza um ato irreversível ia afirmar um número errado — tendo `cotas[].*.teto` na mão, porque a própria Fase 7b chama o status | a tabela de limites lê `{visita.teto}`, `{curtida.teto}` e `{comentario.teto}`, com **uma linha por perfil** se diferirem; a asserção **10b** reprova qualquer `30`/`15`/`8` literal dentro dela |
+| **M1** — "a única ordem que o banco aceita" era **falso** | o trigger confere **três condições no instante do `update`**, não ordem: ligar numa campanha **sem sequência** passa, e um passo de comentário criado depois nunca volta a passar por ele (#128). Prometer uma trava que não existe é pior do que não ter a trava | os três docs passaram a dizer o que o banco confere **e o que não confere**; a compensação (`comentarios_sem_idioma = 0` antes de ativar) saiu da skill de tarefa e virou regra **na base**; asserções **12b** (nenhum doc promete a trava) e **10** da suíte de banco (o passo criado depois escapa do trigger e o status acusa) |
+| **M2** — `motivo_parada` tem **8** valores na edge e a receita traduzia 7 | faltava `barreira_indisponivel` (a IA fora do ar), que volta com `ok:true`/HTTP 200 — o operador veria o código cru. E a asserção 38 era **de mão única**: pegava motivo citado que a edge não emite, nunca o contrário | a receita traduz os 8; a **38** virou dois sentidos e deriva os motivos da edge, inclusive o **ternário** do último `return` do `runPreview`, que escondia dois deles (sem isso a asserção media a si mesma) |
+| **M3** — dois caminhos escritos de ativação não citavam o resumo | a Fase 7 termina em "ative a campanha" e a 7b vem **depois** no arquivo; a ordem no arquivo não é trava para quem lê de cima para baixo. A `§7` da receita dizia só "após confirmação explícita" | a Fase 7 abre barrando ("não ative por esta fase"), o parágrafo do go-live amarra o "sim" ao resumo, a `§7` ganhou o aviso, e a asserção **22** passou a exigir a **referência cruzada**, não a ordem |
+
+Os outros: **M4** (o teto é por perfil e vale para todas as campanhas dele — baixar afeta as outras), **M5**
+(as falas literais da coluna "Pergunte assim" ficavam fora dos detectores; `FALAS` passou a incluir célula de
+tabela com aspas), **M6** (o gotcha novo foi para o **fim** da lista da base — inserir no meio renumerava o do
+bloqueio e quebrava `plugins/CLAUDE.md` e a skill `bloqueio-empresas`, que apontam "gotcha 6"; asserção **53**
+guarda isso), **M7** (`v2/ARQUITETURA-v3-outbound-email.md` ainda dizia "skip seguro (fase futura)"; asserção
+**54** varre todo doc que diz "pulado" e exige a chave explicada por perto). Dos minors: a Fase 3c passou a ser
+condicional, o README do plugin entrou na guarda dos defaults, a **parada de emergência** da `§3b (d)` passou a
+ser **executada** (asserção 23 da suíte de banco: zerar `daily_comment_cap` é aceito, aparece no status e não
+mexe na chave nem na campanha), a tabela de tipos do `contrato-motor.md` foi remontada (as 4 linhas novas
+tinham caído no trecho órfão que a seção de análise de perfil parte ao meio — defeito antigo que a asserção 46
+não via porque ali não há linha separadora), as reações ganharam o nome em português junto do código, e o
+limite conhecido da conferência por **nome de segmento** (não por caminho) ficou escrito na própria suíte.
+
+⚠️ **Uma correção do review virou asserção que reprova a versão anterior:** a **10b** falha no texto entregue
+antes do review, e a **12b** falha em qualquer doc que volte a prometer a trava de ordem. É de propósito — as
+duas são o canário do achado.
+
+---
+
+## Tarefa 10.0 — E2E, go-live, piloto e publicação do plugin (22/09, **parcial**)
+
+⚠️ **A tarefa NÃO está fechada.** Entregues 10.1, 10.3 e 10.5, e a 10.2 sem as suítes `009`–`015` do v1. Faltam
+o roteiro humano (10.4), a janela de manutenção e a piloto com a publicação (10.6–10.8), todas dependentes de
+gesto humano ou de autorização explícita. **Nada foi publicado, nenhuma campanha mudou, nenhuma migration foi
+aplicada**: a chave segue `false` nas 32 campanhas e o ledger, vazio.
+
+Entregáveis: `035_e2e_passos_engajamento.test.sql` (**50/50**) e `GO-LIVE-comentarios-linkedin.md`. Uma correção
+de teste na `017` (agora **56/56**). O quadro completo da regressão está no `GO-LIVE` §1.2.
+
+**174. `raise notice` não deixa rastro neste projeto — o md5 só vira prova com `raise warning`.** A instância
+está em `log_min_messages = warning` (contexto `superuser`, não dá para mudar) e o `execute_sql` do MCP não
+devolve NOTICE. O envelope de #90/#110 (`do $wrap$ … execute v_src … md5(v_src)`) só produz evidência auditável
+se a linha do md5 for `raise warning`; aí ela aparece em `query_logs` (`source='postgres_logs'`), com ~1 min de
+atraso de indexação — não conclua "não rodou" na primeira consulta vazia. Consequência para quem escreve suíte:
+**o placar e a lista de falhas têm de sair dentro do `raise exception` final**, porque qualquer `raise notice`
+interno se perde. A `033` imprime o placar com `notice` e só se salva porque a exceção terminal carrega o número.
+
+**175. Arquivo com `begin;`/`rollback;` no nível de cima não cabe no envelope.** Controle de transação não roda
+dentro de `execute`. Nesses casos (hoje `032` e `033`) o que vai no envelope é **só o statement
+`do $suite$ … $suite$;`**, marcas incluídas — e é por isso que o md5 registrado da `032` é de 31.478 bytes e não
+do arquivo inteiro. O `raise exception` do placar já desfaz tudo sozinho.
+
+**176. Uma suíte que fixa o corpo de uma função vira registro histórico quando o corpo muda — e tem de dizer
+isso dentro dela.** A `032` fixa `md5(prosrc) = b8a9f22c…`, morto desde 21/09, quando a `033` reescreveu as
+condições 15 e 18. Rodando hoje ela dá **40/44**, e está **certa** em dar. A `033` (50/50 contra `684c0890…`)
+repete as mesmas provas estruturais — os 17 `union all`, o md5 do corpo vivo, as âncoras de 15/16/18, a prova
+reversa até `b1671827…` e a blindagem #117 — e acrescenta as três nascidas do review: **nenhuma cobertura se
+perde**. O que faltava era o marcador: a `032` ganhou cabeçalho de SUPERADA, e o `CLAUDE.md` da feature também.
+Sem isso, quem rodar a regressão amanhã gasta uma hora redescobrindo o 40/44.
+
+**177. O E2E de sistema costura pelo corpo enfileirado, e por isso disputa linhas de produção.** A `035` chama
+`ob_tick(false, 1, …)` em modo **real** ~25 vezes dentro de uma transação que aborta (#51). Quando a matrícula
+sintética não é a cabeça da fila — o `ob_tick` é **global** —, ele pega uma matrícula real, toma `FOR UPDATE`
+nela e faz um despacho real, tudo desfeito no rollback. Nada escapa, mas enquanto a suíte roda o
+`ob_tick_linkedin` vivo vai `SKIP LOCKED` nessas linhas. Duas consequências práticas: rodar **fora da janela de
+envio**, e **nunca afirmar o caso pelo contador do tick** — o que prova é o estado da matrícula. O contador de
+uma linha `skipped` é `skipped`; `advanced` é da linha `done`.
+
+**178. Três armadilhas de esquema que qualquer suíte nova vai encontrar.** (a) A chave `li_engagement_steps` é
+de **mão única de verdade**: depois de carregar gente, desligar passa e **religar não** — uma suíte não pode
+desligá-la "só para testar" na campanha do cenário. (b) `block_company.name_norm` é coluna **GENERATED** (recusa
+valor explícito, `428C9`) e `motivo` tem CHECK: só `cliente`, `empresa do grupo`, `parceiro`, `concorrente`,
+`ex-cliente`, `opt-out`. (c) As transições de acompanhamento têm **lista branca estreita** de chaves de patch:
+`reply_received` aceita `reply_comment_id` e `lead_replied_at`, `watch_expired`/`reply_abandoned` aceitam
+`motivo`, e **todas as outras — `watch_read` inclusive — exigem patch vazio**.
+
+**179. Uma asserção que fixa o valor de produção não prova que o código lê o valor.** O review achou a asserção
+"teto lido da conta (não um número fixo)" usando **30/15/8** — exatamente o trio que as 13 contas carregam. Se o
+status tivesse os tetos codificados, ela passaria igual. A regra que fica: **fixture de teste que valida "veio
+do dado" tem de usar valor que não existe em produção** (a conta sintética passou a nascer com 23/11/6). Da
+mesma família: uma lista de `event_type` proibidos tem de conter nomes que o motor **realmente escreve** — os
+três da asserção 36 não existiam, e a proibição era vácua.
+
+### ⚠️ Achado de produção: o cron do LinkedIn derivou (fora desta feature)
+
+**`ob_tick_linkedin` (jobid 33) está em `*/2 * * * 1-5`**, não em `5,15,25,35,45,55`. Pelo
+`cron.job_run_details`: 144 execuções/dia de 24/07 a 17/09, e **720/dia desde 21/09**; a primeira execução em
+minuto fora da grade antiga foi **2026-09-18 às 20:32:00 UTC**. Ninguém desta feature mexeu nisso.
+
+Medido nos convites reais: o **volume diário não mudou** (52–57 antes, 55 depois) — quem o limita são os tetos
+diários —, mas o mesmo volume passou a sair em **62–72 min** em vez de 210–490, e a maior rajada em 10 min foi
+de **5 para 13**. Para os passos novos, o freio é o espaçamento de `ob_li_reserve_engagement`, que é **por
+(conta, ação)**; como `now()` é o relógio da transação, cada execução do cron consegue no máximo uma ação por
+conta e por tipo, e o ritmo máximo é `max(espaçamento, período do cron)`: **visita 3,3× e curtida 2× mais
+rápidas; comentário praticamente igual** (o freio de 15 min já era maior que o cron). A tabela está no
+`GO-LIVE-comentarios-linkedin.md` §B3 — **é ela que precisa ir para o `CLAUDE.md` da raiz e para o contrato do
+plugin se a decisão for aceitar a deriva**.
+
+Quem pegou foi a **asserção 24 da `027`** (24/25). Ela está certa; o banco é que divergiu. Decisão pendente da
+Karime: devolver o cron ou aceitar e atualizar os docs.

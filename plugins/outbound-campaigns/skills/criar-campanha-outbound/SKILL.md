@@ -5,7 +5,10 @@ description: >-
   e-mail, LinkedIn ou multicanal — de ponta a ponta: campanha, remetentes, cadência, copy e leads (CSV).
   USE SEMPRE que o usuário quiser montar, criar, configurar ou lançar uma campanha de outbound / prospecção /
   cold outreach no motor ob_*, mesmo sem dizer "ob_*" — "criar campanha", "nova campanha de e-mail/LinkedIn",
-  "montar uma sequência de prospecção", "lançar um outbound", "quero prospectar essa lista". Para ADICIONAR leads
+  "montar uma sequência de prospecção", "lançar um outbound", "quero prospectar essa lista". Monta também os
+  toques de aquecimento no LinkedIn — visitar o perfil, curtir um post e comentar um post — na cadência da
+  campanha ("campanha que comenta nos posts", "quero curtir e comentar antes do convite"), que só existem em
+  campanha NOVA e cujo comentário é público e permanente. Para ADICIONAR leads
   a uma campanha existente use adicionar-leads-campanha; para VER status use status-campanha-outbound. NÃO para a
   Talent Pool ao vivo nem para lemlist/Resend broadcast.
 ---
@@ -117,6 +120,60 @@ seguinte um agradecimento → 2 dias depois a oferta"), nunca "step 0/1/2".
 Nos bastidores, monte a sequência (uma só, `sql-receitas.md §3`) com os tipos de toque do `contrato-motor.md`.
 **Grave o idioma em cada toque de mensagem** conforme o mercado (`"language":"pt-BR"` ou `"en-US"` — ver gotcha
 de idioma). Deixe os slugs de copy em branco por ora (é a Fase 4).
+
+#### Fase 3b — Aquecimento: visitar o perfil, curtir e comentar (só campanha com LinkedIn)
+Ofereça os três como toques da cadência, com os **nomes simples** — "visitar o perfil", "curtir um post",
+"comentar um post" — e nunca com o nome técnico. Eles se combinam livremente com convite, mensagem e espera, e
+dá para fazer uma campanha **só de aquecimento**, sem convite e sem mensagem.
+
+> "Quer incluir aquecimento antes do convite? Eu posso **visitar o perfil** da pessoa, **curtir um post** dela e
+> **comentar um post** dela — cada um é um toque da sequência, como o convite. Um caminho que funciona bem:
+> visitar o perfil → 2 dias depois, curtir um post → 4 dias depois, comentar um post → convite. Quer assim,
+> outra ordem, ou seguimos sem aquecimento?"
+
+⛔ **Diga o que é permanente ANTES de ele escolher** — não deixe para o resumo:
+> "Um aviso antes de você decidir: **o comentário é público e permanente**. Sai assinado pela pessoa dona do
+> perfil e **eu não consigo apagar depois** — só ela, à mão, pelo LinkedIn. A visita e a curtida também são
+> visíveis. Por isso cada comentário passa por uma leitura da IA antes (post de luto, demissão, política e
+> polêmica ficam de fora) e o volume é baixo de propósito."
+
+Se ele topar, **cada decisão abaixo aparece com o valor concreto e uma pergunta** — nenhuma entra calada:
+
+| Decisão | Default sugerido | Pergunte assim |
+|---|---|---|
+| Quais toques e em que ordem | visitar → curtir → comentar → convite | "essa ordem, ou você prefere outra?" |
+| Quantos comentários e o intervalo | **até 2 comentários, com 4 dias entre eles** | "sugiro no máximo 2 comentários, com 4 dias entre um e outro — quer manter, mais, menos, ou outro intervalo?" |
+| Qual reação na curtida | curtir | "curtir, ou prefere parabenizar / apoiar / amei / insightful / engraçado?" |
+| Orientação de tom do comentário | nenhuma | "quer me dar alguma orientação de tom? (opcional — ex.: 'mais técnico, sem elogio') Ela **não** libera pitch, link nem menção à Luby: isso é proibido sempre." |
+| Idioma dos comentários | o da campanha (Fase 0) | "os comentários saem em [idioma da campanha], igual ao resto — confirma?" |
+| Perfis e limites por dia | os perfis da Fase 2, com o limite **que cada um tem hoje** (padrão do motor: 30 visitas / 15 curtidas / **8 comentários**) | "cada perfil faz até [X] visitas, [Y] curtidas e [Z] comentários **por dia, somando todas as campanhas** — é o limite da pessoa, não desta campanha. Quer baixar algum? (baixar vale para as outras campanhas dela também; subir eu não recomendo — o LinkedIn soma as curtidas com as do aquecimento que já roda)" |
+
+⚠️ **A sugestão de 2 comentários a cada 4 dias é sugestão, não regra** — se ele quiser 1, ou 3, ou 7 dias de
+intervalo, monte do jeito dele.
+
+⚠️ **Leia o limite real de cada perfil antes de dizer o número** (`sql-receitas.md §3b (c)`, `cotas[]` do
+status): os padrões do motor são 30/15/8, mas o teto é **da pessoa**, pode já ter sido baixado, e **é o mesmo
+em todas as campanhas dela**.
+
+Nos bastidores (`sql-receitas.md §3b`): grave **`language` em TODO passo de comentário** — é o idioma que o
+usuário confirmou, e **sem ele o comentário não sai** (não existe fallback, diferente da mensagem). `tone_hint`
+é a orientação de tom, opcional.
+
+#### Fase 3c — Deixar a campanha pronta para os passos novos (⛔ antes de qualquer pessoa entrar)
+**Só se a campanha tiver visitar / curtir / comentar.** Sem esses toques, pule esta fase inteira: a campanha não
+precisa de nada disso, e ligar a chave numa campanha que não os usa não faz nada além de confundir o status.
+
+Logo depois de gravar os toques, e **antes** de subir a lista, ligue a chave dos passos novos
+(`sql-receitas.md §3b (b)`). Isto é bastidor — não anuncie a chave; se precisar dizer algo, diga
+*"deixei a campanha pronta para esses toques"*.
+
+⛔ **Esta é a única janela em que o banco aceita.** Ele recusa ligar depois que as pessoas entraram, e a
+correção seria começar outra campanha do zero. Se a recusa aparecer, traduza pela tabela do `§3b (b)` e **nunca
+tente contornar**.
+
+⚠️ **Se você mexer nos toques depois disso** (acrescentar um comentário, trocar o idioma), a conferência do
+idioma **não roda de novo**. Antes de ativar, confira na Fase 7 que `resumo_ativacao.comentarios_sem_idioma` é
+**zero** — um passo sem idioma não comenta e some do resumo.
 
 ### Fase 4 — Copy (você ESCREVE, mas MOSTRA o que vai ser gravado)
 
@@ -250,6 +307,9 @@ informado na Fase 1** (nome da pessoa — nunca "claude" nem nome de skill). Se 
 (passo 3b), grave a URL escolhida no registro (`landing_page_url`); sem LP, fica em branco.
 
 ### Fase 7 — Prévia final + colocar no ar
+⛔ **Se a campanha tem visitar / curtir / comentar, a Fase 7b abaixo é OBRIGATÓRIA e vem ANTES do "sim"** — não
+ative por esta fase; vá para a 7b, mostre o resumo inteiro e volte com a resposta dela.
+
 Mostre um resumo em português (quantas pessoas, canais, cadência) e a **prévia da mensagem — POR TAMANHO da
 lista** (regra completa em `copy-guia.md` › "Regras da apresentação"): **lista pequena (até ~5)** pode ser a
 prévia renderizada de 1–2 leads reais ("é o que a Fulana vai receber"); **lista em massa NÃO singulariza um
@@ -258,5 +318,80 @@ vista + 1–2 renders rotulados como **"exemplo ilustrativo (1 de N)"**, de pref
 campo faltando (é o que revela buraco na lista real). Então peça a confirmação de go-live em português claro:
 > "Posso colocar a campanha no ar? A partir daí ela começa a enviar nos dias/horário que você definiu."
 
-Só com o "sim": ative a campanha e marque a data no painel (`sql-receitas.md §7`). Avise que, se ele não ativar,
+Só com o "sim" — **e, se a campanha tem os toques de aquecimento, só com o "sim" dado depois do resumo da Fase
+7b** — ative a campanha e marque a data no painel (`sql-receitas.md §7`). Avise que, se ele não ativar,
 **a campanha fica parada e não envia**. Recapitule: nome, canais, nº de pessoas, e que está no ar (ou pausada).
+
+#### ⛔ Fase 7b — Resumo obrigatório quando a campanha tem visitar / curtir / comentar
+Se a campanha tem algum desses toques, **este resumo aparece inteiro antes do "sim"**, e o "sim" do go-live é
+dado **depois** dele. Nenhum caminho da conversa liga a campanha sem passar por aqui — inclusive quando o
+usuário resolve uma recusa e diz um número ("pode ser 4 dias"): **um número não é o "sim"**; volte ao resumo
+inteiro e pergunte de novo.
+
+Busque os dados (bastidor, `sql-receitas.md §3b (c)`): o status dá os toques, o idioma e quantas pessoas
+entraram; a prévia dá **exemplos reais**, sem publicar nada. Depois monte o bloco `RESUMO-ATIVACAO-ENGAJAMENTO`:
+
+> **Antes de colocar no ar — leia, porque parte disso não tem volta.**
+>
+> | O que vai acontecer | Com que limite (por perfil, por dia) |
+> |---|---|
+> | Visitar o perfil | até {visita.teto} |
+> | Curtir um post | até {curtida.teto} |
+> | Comentar um post | até {comentario.teto} |
+>
+> | Item | Como ficou |
+> |---|---|
+> | Pessoas na campanha | {leads_carregados} |
+> | Toques de aquecimento | {os toques, na ordem, em português} |
+> | Perfis que fazem isso | {conta_nome de cada um} |
+> | Idioma dos comentários | {idioma} |
+> | Horário | horário comercial do mercado de cada perfil ({fuso}) |
+>
+> **O comentário é permanente.** Depois de publicado **eu não consigo apagar nem editar** — o LinkedIn não abre
+> esse caminho para a gente. Quem remove é a pessoa dona do perfil que comentou, à mão, entrando no post. Eu te
+> dou a lista (post, texto e quem comentou) sempre que você pedir.
+>
+> **A visita aparece para a pessoa.** Ela recebe a notificação de que o perfil visitou — mas se esse perfil
+> estiver navegando em **modo privado**, a notificação não diz quem foi, e a visita perde o efeito. Não consigo
+> checar isso daqui: quem sabe é o dono do perfil.
+>
+> **Exemplos reais do que sairia** (gerados agora, sobre posts reais das pessoas desta lista — **nada foi
+> publicado**):
+>
+> | Pessoa | Post | Comentário que sairia |
+> |---|---|---|
+> | {lead_nome} ({empresa}) | {post_url} | "{comentario}" |
+>
+> **A campanha está pausada e continua pausada** até você dizer "sim". Posso colocar no ar?
+
+Regras deste bloco, todas obrigatórias:
+- ⛔ **Os limites saem do status, um por perfil — nunca de cor.** Use `cotas[].visita.teto`,
+  `cotas[].curtida.teto` e `cotas[].comentario.teto` **da conta daquela campanha**. Os padrões do motor são
+  30/15/8, mas o teto é **da conta** e pode ter sido baixado (a piloto roda com **5 comentários**): escrever
+  "8" num resumo de campanha cujo perfil está em 5 é afirmar um número errado na única tela que autoriza um ato
+  irreversível. Se os perfis tiverem tetos diferentes, mostre **uma linha por perfil**.
+- **Os três parágrafos em negrito** (permanente · visita visível e modo privado · pausada até o "sim") saem
+  sempre, na íntegra. Resumir um deles reprova o resumo.
+- **Os exemplos são reais e no idioma da campanha.** Se vierem menos do que os 3 pedidos, diga por quê pelo
+  `motivo_parada` (`sql-receitas.md §3b (c)`) — ex.: *"consegui gerar 1 exemplo agora; os perfis estão ocupados
+  com os convites que já estão no ar. Quer que eu tente de novo daqui a pouco?"*. **Se não vier nenhum**, diga
+  isso com todas as letras e **ofereça esperar** — nunca ative "no escuro" porque a prévia falhou.
+- **Nada aqui publica.** A prévia é só leitura; se o usuário pedir "publica esse aí", explique que o comentário
+  sai pela cadência, no dia do toque.
+- Se `resumo_ativacao.comentarios_sem_idioma` **não** for zero, **pare**: aquele toque não comentaria. Corrija o
+  idioma e refaça o resumo.
+
+---
+
+## Pedidos que esta skill recusa (com a saída na mesma frase)
+
+- **"Põe esses toques na campanha X que já existe."** Não dá — e não é limitação de conversa: o banco recusa. Os
+  toques de visitar/curtir/comentar entram **só em campanha nova**, montados antes de as pessoas entrarem.
+  > "Nessa campanha que já está rodando eu não consigo acrescentar — o motor só aceita esses toques numa
+  > campanha nova, montada antes de as pessoas entrarem. Quer que eu crie uma campanha nova com eles e carregue
+  > essa mesma lista?"
+- **"Apaga aquele comentário."** Não existe remoção pela integração; entregue a **lista de remoção manual**
+  (`status-campanha-outbound`, bloco `COMENTARIOS-PUBLICADOS`) com o link do post, o texto exato e **o perfil
+  que comentou** — só ele consegue apagar. ⛔ Nunca diga "removi", "desfiz" ou "cancelei".
+- **"Pausa para tirar os comentários."** Pausar interrompe só o que ainda não aconteceu; o que já saiu
+  **continua no ar**. Diga isso e ofereça a lista.
