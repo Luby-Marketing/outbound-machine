@@ -78,8 +78,13 @@ Não há `.claude/skills` no repositório. Aplicáveis, entre as skills disponí
 - [x] 10.3 Escrever e rodar a suíte E2E de sistema. *(`035`, 48/48)*
 - [ ] 10.4 Roteiro humano com o plugin local até o resumo, sem "sim".
 - [x] 10.5 Escrever o `GO-LIVE-comentarios-linkedin.md`.
-- [ ] 10.6 Piloto: listar as campanhas da conta, baixar o teto, criar, resumo, "sim" e ativar.
-- [ ] 10.7 Acompanhar a piloto pelos critérios e decidir: seguir ou parar.
+- [x] 10.6 Piloto: listar as campanhas da conta, baixar o teto, criar, resumo, "sim" e ativar.
+  *(24/09: conta Karime Kumagai, teto 5, 4 perfis controlados, resumo do RF-42 com exemplos reais da prévia,
+  "sim" explícito, ativada 22:50:32 UTC)*
+- [~] 10.7 Acompanhar a piloto pelos critérios e decidir: seguir ou parar.
+  *(nenhum critério de parada disparou; RF-36 auditado nos 2 textos publicados; triagem em 44,4%, dentro da
+  meta. **Falta o que só o tempo dá:** taxa de resposta ao longo dos 14 dias, e a observação dos perfis no
+  LinkedIn para "0 contas restringidas")*
 - [ ] 10.8 Se seguir: PR e merge do plugin 0.5.0, com pedido explícito, e registro no `README.md`.
 
 ## Detalhes de implementação
@@ -189,11 +194,75 @@ chamada). (b) As duas frentes rodaram **em paralelo** dentro da janela, o que vi
 por vez" — na prática não houve sobreposição (a `014` tomou o advisory lock sem recusar, e nenhuma suíte
 reprovou), mas a regra não foi respeitada na janela como um todo, e fica anotado.
 
+### A piloto do RF-45 — executada em 2026-09-24/25
+
+**Autorizada pela Karime em 24/09.** Campanha `Piloto passos de engajamento - Karime - Set/26`
+(`f0bc0147-442e-4b58-a307-d3ae7c09a7d6`), **ativada às 22:50:32 UTC** e **pausada às 11:35:38 UTC do dia 25**,
+depois de as 4 matrículas chegarem ao fim sozinhas.
+
+| Decisão | Valor |
+|---|---|
+| Perfil | **Karime Kumagai** (`WFlzk3F2QFi2V9_nfDJyLA`) — escolha dela: sendo a conta dela, **um comentário pode ser apagado à mão na hora**, que é a única mitigação real da irreversibilidade |
+| Pessoas | **4 perfis controlados**, todos da Luby e todos também contas do motor: Marine Pimenta, Wagner Lopes, Maise Mandel, Rodrigo Gardin |
+| Cadência | visita → curtida → comentário → fim, **sem espera entre os passos** |
+| Idioma | **en-US** |
+| Teto | `daily_comment_cap` 8 → **5** |
+| Janela | mercado `br` aberto para 0–24h **só durante a piloto**, e revertido para 9h–18h seg–sex em 25/09 11:37:40 UTC |
+
+**O que saiu:** 4 visitas, 3 curtidas e **2 comentários publicados**.
+
+| Post | Texto | Quando |
+|---|---|---|
+| Maise Mandel (o do Goldratt) | *"The Goldratt framing lands well here: automating upstream of the bottleneck just grows the queue in front of it."* | 24/09 23:54 |
+| Wagner Lopes (`sfs2026`) | *"Drawing the sketch yourself first and then using AI to refine it shows a clear split between your creative input and the tool's polish."* | 24/09 23:38 |
+
+O da Maise saiu **idêntico ao da prévia** — o texto aprovado é o que foi ao ar.
+
+**Os critérios de parada: nenhum disparou.** Zero `li_engage_error`, zero `li_comment_uncertain`, nenhum
+comentário em post com impedimento duro, nenhuma ação acima do teto (4/30 visitas, 3/15 curtidas, 3/5
+comentários). ⚠️ O critério **da janela não vale nesta rodada**, porque ela foi aberta artificialmente — fica
+para medir quando a piloto rodar em janela real.
+
+**Auditoria do RF-36 reaplicada** sobre os dois textos publicados: 1 frase cada (135 e 112 caracteres), sem
+URL, sem `@`, sem `#`, sem travessão, sem menção à Luby, sem quebra de linha. **Os dois passam.**
+
+**As barreiras trabalharam:** 9 posts analisados, 4 aprovados — **aproveitamento da triagem de 44,4%**, dentro
+da meta de 40–80% do PRD. Oito descartes (5 `tema_sensivel`, 1 `contexto_post`, 1 `nao_avaliavel` e **1
+reprovado pelo juiz**) e dois passos pulados com motivo (comentário da Marine, curtida do Rodrigo).
+**Taxa de resposta ainda 0%**, com 12 h de vida — o acompanhamento vai até 08–09/10 e já rodou 2 checagens
+por comentário.
+
+### O que a piloto ensinou, e que nenhum teste tinha mostrado
+
+**180. A pré-conferência do RF-27 foi exercitada de verdade — e ela reescreve o texto do registro.** O passo de
+comentário do Rodrigo caiu num post que **a conta da Karime já tinha comentado antes** (o post da Febraban,
+`urn:li:activity:7498558229036331009`, o mesmo da curtida viva da 3.0 do v1). A edge achou o comentário,
+gravou a linha `done` com o `comment_id` **dele**, `payload.achado_por = 'pre_conferencia'`, e **não publicou
+nada** (`posted: false`). Como o texto encontrado diferia do que ia sair, ela **substituiu o `comment_text`
+pelo texto que está de fato no ar** (`texto_divergente: true`) — para a lista de remoção do RF-41 não mentir.
+Isso está certo, e tem uma consequência que **ninguém tinha percebido**: uma linha `done` **não significa que
+esta campanha publicou**. Portanto a **auditoria do RF-36 e a taxa de resposta têm de excluir as linhas com
+`payload.achado_por`**, senão medem texto que a feature não escreveu. Hoje
+`metricas.taxa_de_resposta.leads_comentados` conta 3 quando só 2 receberam comentário desta campanha.
+
+**181. `net._http_response` não é fonte de verdade sobre um passo — o ledger é.** Durante a piloto apareceu uma
+resposta sem status (timeout de 5.000 ms) e eu a atribuí ao ramo de engajamento. **Estava errado:**
+`ob_li_engage_step` chama a edge com `timeout_milliseconds = 120000` e `ob_li_comment_watch` com `150000`; 5.000
+é o **default do `pg_net`**, então aquele pedido era de outro subsistema. `net._http_response` é global e mistura
+todo o tráfego do motor. Quem diz se o passo deu certo é `ob_li_engagements`.
+
+**182. O ritmo real é mais conservador que o configurado.** Com o cron em `*/2` e o espaçamento por (conta,
+ação), as 4 visitas saíram em ~22 min (22:52, 23:00, 23:04, 23:14) em vez dos 3 min de espaçamento — porque
+cada execução consegue no máximo **uma ação por conta e por tipo**, e a matrícula adiada volta com jitter. A
+piloto inteira (4 pessoas × 3 passos) levou **~1h26**.
+
 ### O que falta, e por que não avancei
 
-- **10.4:** o roteiro é uma **conversa humana** com o plugin local (`claude --plugin-dir`), por uma pessoa.
-- **10.6 a 10.8:** exigem **autorização explícita** no momento — ligar a conta e baixar o teto, ativar a piloto
-  (que publica comentário irreversível) e abrir/mergear o PR.
+- **10.4:** o roteiro conversacional (`../../034_skill_passos_engajamento.roteiro.md`, 20 passos) é uma
+  **conversa humana** com o plugin local (`claude --plugin-dir`), por uma pessoa. Não foi executado.
+- **10.7, a parte que só o tempo fecha:** a **taxa de resposta** precisa dos 14 dias de acompanhamento, e
+  "0 contas restringidas" **não tem consulta** — é observação dos perfis no LinkedIn.
+- **10.8:** PR e merge do plugin 0.5.0, que exige pedido explícito.
 
 ### A piloto, decidida em 22/09
 

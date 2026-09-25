@@ -250,7 +250,7 @@ depois de 2026-10-02 pode não haver o que pausar, ou pode haver rotina nova.
   com o corpo que a edge ou o tick de fato mandam.
 - **Espelho honesto.** Cada migration e cada versão de edge publicada ganha snapshot em `../../` (próximo número livre a
   partir de `021_`; a edge em `../../edge-functions/ob-li-engage/index.ts`). O `../../../INDEX.md` é atualizado, e os
-  contratos novos entram no `../../README.md` continuando a numeração (próximo: **#180**).
+  contratos novos entram no `../../README.md` continuando a numeração (próximo: **#183**).
   ⚠️ **Desde a 7.0, republicar a edge não cabe numa chamada da ferramenta** (#162): o `index.ts` tem 136.417 bytes —
   o caminho provado é a CLI do Supabase, que lê do disco. Toda
   tarefa que mexer nela precisa combinar antes por onde vai publicar (painel, CLI, ou outra via que leia do disco).

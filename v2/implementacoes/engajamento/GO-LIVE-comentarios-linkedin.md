@@ -180,6 +180,19 @@ a deriva. A frase "só a visita acelera" seria errada.
 
 ## 3. A piloto controlada (RF-45)
 
+> ✅ **EXECUTADA em 2026-09-24/25.** Campanha `Piloto passos de engajamento - Karime - Set/26`
+> (`f0bc0147-442e-4b58-a307-d3ae7c09a7d6`), ativada às 22:50:32 UTC e pausada às 11:35:38 UTC do dia 25, depois
+> de as 4 matrículas chegarem ao fim. **4 visitas, 3 curtidas, 2 comentários publicados**, nenhum critério de
+> parada disparado, triagem em **44,4%** (meta 40–80%). O relato completo está em
+> `tasks/prd-comentarios-linkedin/10_task.md` § "A piloto do RF-45".
+>
+> **O perfil foi o da própria Karime**, por decisão dela — sendo a conta dela, um comentário pode ser removido
+> à mão na hora, que é a única mitigação real da irreversibilidade. Os leads foram **4 perfis controlados**
+> (pessoas da Luby). A janela do mercado `br` foi aberta para 0–24h durante a piloto e **revertida** para
+> 9h–18h seg–sex; por isso **o critério da janela não foi medido nesta rodada**.
+>
+> ⚠️ **Dois ajustes que a piloto mostrou e que ainda não foram feitos** — ver §5.9.
+
 ### 3.1 Forma
 
 A decisão é da Karime. O que o RF-45 e a 10.0 exigem:
@@ -398,3 +411,37 @@ select g.id, g.comment_language, g.post_url, g.comment_text
 
 A "0 contas restringidas" do PRD **não tem consulta**: é observação do perfil no LinkedIn. O que o banco avisa é
 a desconexão da conta, pelo alerta que já existe.
+
+### 5.9 ⚠️ Uma linha `done` não significa que ESTA campanha publicou
+
+A piloto descobriu isto na prática. Quando a pré-conferência do RF-27 encontra um comentário que **a conta já
+tinha feito naquele post**, a edge grava a linha `done` com o `comment_id` do comentário existente,
+`payload.achado_por = 'pre_conferencia'` e **`posted: false`** — e, se o texto diferir, **substitui o
+`comment_text` pelo que está de fato no ar** (`texto_divergente: true`), para a lista de remoção do RF-41 não
+mentir. Tudo isso está certo.
+
+A consequência é que **as consultas de auditoria e as métricas precisam excluir essas linhas**, senão medem
+texto que a feature não escreveu:
+
+```sql
+-- 5.8 corrigida: só o que ESTA campanha publicou
+select g.id, g.comment_language, g.post_url, g.comment_text
+  from ob_li_engagements g
+ where g.campaign_id = '<CAMPANHA>' and g.action = 'comment' and g.status = 'done'
+   and g.payload->>'achado_por' is null              -- <<< exclui o que já estava no ar
+ order by g.done_at;
+
+-- e o que ficou de fora, que também precisa ser olhado (mas com outro critério)
+select g.id, g.post_url, g.comment_id, g.payload->>'achado_por' as origem, g.comment_text
+  from ob_li_engagements g
+ where g.campaign_id = '<CAMPANHA>' and g.payload->>'achado_por' is not null;
+```
+
+**Dois ajustes pendentes**, nascidos daqui:
+
+1. **`ob_li_engagement_status` conta essas linhas na taxa de resposta.** Na piloto,
+   `metricas.taxa_de_resposta.leads_comentados` mostrou **3** quando só **2** receberam comentário desta
+   campanha. O denominador precisa do mesmo filtro.
+2. **A lista de remoção manual (RF-41) mistura as duas coisas** — o que a campanha publicou e o que já estava
+   lá. Para remoção manual isso é até correto (os dois são comentários da conta no ar), mas a lista deveria
+   **dizer qual é qual**.

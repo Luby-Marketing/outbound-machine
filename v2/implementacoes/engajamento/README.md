@@ -3521,3 +3521,42 @@ plugin se a decisão for aceitar a deriva**.
 
 Quem pegou foi a **asserção 24 da `027`** (24/25). Ela está certa; o banco é que divergiu. Decisão pendente da
 Karime: devolver o cron ou aceitar e atualizar os docs.
+
+### A piloto do RF-45, executada em 2026-09-24/25
+
+Campanha `Piloto passos de engajamento - Karime - Set/26` (`f0bc0147-442e-4b58-a307-d3ae7c09a7d6`), ativada às
+**22:50:32 UTC** e pausada às **11:35:38 UTC do dia 25**, depois de as 4 matrículas chegarem ao fim sozinhas.
+Perfil: **Karime Kumagai**, por decisão dela — sendo a conta dela, um comentário pode ser removido à mão na
+hora. Leads: **4 perfis controlados** (Marine Pimenta, Wagner Lopes, Maise Mandel, Rodrigo Gardin), todos da
+Luby. Cadência sem espera entre os passos, idioma **en-US**, `daily_comment_cap` 8 → **5**.
+
+**Resultado: 4 visitas, 3 curtidas, 2 comentários publicados**, 8 descartes, 2 passos pulados com motivo, **zero
+alertas**. Aproveitamento da triagem **44,4%** (9 posts, 4 aprovados), dentro da meta de 40–80%. Os dois textos
+passam na reaplicação do validador do RF-36. O detalhe está em
+`tasks/prd-comentarios-linkedin/10_task.md` § "A piloto do RF-45".
+
+⚠️ A janela do mercado `br` foi aberta para 0–24h **só durante a piloto** e revertida para 9h–18h seg–sex às
+11:37:40 UTC — por isso **o critério "100% dentro da janela" não foi medido** nesta rodada.
+
+**180. Uma linha `done` NÃO significa que aquela campanha publicou.** A pré-conferência do RF-27 foi exercitada
+de verdade: o passo de comentário do Rodrigo caiu no post da Febraban
+(`urn:li:activity:7498558229036331009`, o mesmo da curtida viva da 3.0 do v1), que **a conta da Karime já tinha
+comentado antes**. A edge achou o comentário, gravou `done` com o `comment_id` dele,
+`payload.achado_por = 'pre_conferencia'`, **`posted: false`**, e — como o texto encontrado diferia do que ia
+sair — **substituiu o `comment_text` pelo que está de fato no ar** (`texto_divergente: true`), para a lista de
+remoção do RF-41 não mentir. Isso está correto. A consequência não estava prevista: **a auditoria do RF-36 e a
+taxa de resposta precisam excluir as linhas com `payload.achado_por`**, senão medem texto que a feature não
+escreveu. Na piloto, `metricas.taxa_de_resposta.leads_comentados` deu **3** quando só **2** receberam comentário
+daquela campanha. As consultas corrigidas estão em `GO-LIVE-comentarios-linkedin.md` §5.9, com os dois ajustes
+pendentes.
+
+**181. `net._http_response` não é fonte de verdade sobre um passo — o ledger é.** Uma resposta sem status
+(timeout de 5.000 ms) apareceu durante a piloto e foi atribuída ao ramo de engajamento; estava **errado**.
+`ob_li_engage_step` chama a edge com `timeout_milliseconds = 120000` e `ob_li_comment_watch` com `150000`;
+**5.000 é o default do `pg_net`**, então aquele pedido era de outro subsistema. A tabela é global e mistura todo
+o tráfego do motor. Quem diz se o passo deu certo é `ob_li_engagements`.
+
+**182. O ritmo real é mais conservador que o configurado.** Com o cron em `*/2` e o espaçamento por
+(conta, ação), as 4 visitas saíram em ~22 min em vez dos 3 min de espaçamento, porque cada execução consegue no
+máximo **uma ação por conta e por tipo** e a matrícula adiada volta com jitter. A piloto inteira (4 pessoas ×
+3 passos) levou **~1h26**. É o número a usar para estimar quanto tempo uma campanha de engajamento leva.
