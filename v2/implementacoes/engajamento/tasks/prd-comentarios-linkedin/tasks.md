@@ -229,6 +229,22 @@ depois de 2026-10-02 pode não haver o que pausar, ou pode haver rotina nova.
     - **Onde está a prova:** `../../ob-li-engage.prompt-eval.json`, em `resultados.revisao_humana_rodada_5` e no
       campo `revisao_humana` de cada um dos 6 textos.
 
+## Pendências abertas, achadas pela piloto (2026-09-25)
+
+Não são decisões: são **trabalho a fazer**, e não têm tarefa dona ainda. Nasceram do contrato **#180**, que a
+piloto do RF-45 descobriu ao cair num post que a conta já tinha comentado.
+
+| # | O que está errado | Onde | Tamanho |
+|---|---|---|---|
+| **P1** | `ob_li_engagement_status` conta na **taxa de resposta** linhas que **não publicaram** (as de `payload.achado_por`). Na piloto deu `leads_comentados = 3` quando só **2** receberam comentário daquela campanha — o denominador da meta de ≥ 8% do PRD fica inflado | `031_ob_li_engagement_status.sql`, bloco `metricas` | uma condição no `where`, e a asserção correspondente na suíte `031` |
+| **P2** | A **lista de remoção do RF-41** mistura o que a campanha publicou com o comentário que já estava no ar. Para remoção manual os dois contam — mas a lista **não diz qual é qual**, e quem for remover não sabe o que a máquina fez | mesma função, bloco `comentarios_publicados` | um campo a mais por item (a origem), e a asserção na `031` |
+| **P3** | A suíte **`015`** segue não executável: a guarda de SETUP pede **a conta da Juliana** especificamente. Desde 24/09 existe uma conta `br` ativa (Karime), então ela poderia passar a aceitar **qualquer perfil `br` ativo** | `015_roteiro_dados_reais.test.sql`, guarda de SETUP | trocar a constante por uma busca |
+| **P4** | `ob_li_budget` e `ob_li_in_window` estão **vivas no banco sem espelho em nenhum arquivo do repo** — não divergiram, simplesmente não há com o que comparar na conferência do #111 | `v2/implementacoes/` | snapshotar as duas |
+| **P5** | A edge de sonda **`ob-li-engage-probe`** (v7, morta, responde `410`) continua publicada | painel do Supabase | gesto manual da Karime — o MCP não apaga edge |
+
+⚠️ **P1 e P2 valem antes de medir a piloto pela meta de resposta**, porque é a taxa que eles distorcem. As
+consultas corrigidas, para usar enquanto a função não muda, estão em `../../GO-LIVE-comentarios-linkedin.md` §5.9.
+
 ## Princípios que valem para todas as tarefas
 
 - **Uma tarefa por vez.** Ao concluir: rodar o agente `task-reviewer` e tratar o review (`../../execute_task.md`),
