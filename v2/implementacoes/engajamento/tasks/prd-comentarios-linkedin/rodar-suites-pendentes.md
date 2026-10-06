@@ -1,0 +1,81 @@
+# As três suítes de banco pendentes (C1 do review, 01/10)
+
+> Escrito em 2026-10-06. **Por que existe:** as migrations `038`/`039` (C1) estão aplicadas e os espelhos batem
+> byte a byte com os corpos vivos, mas as três suítes que fixam essas funções **não rodaram do arquivo depois
+> delas** — conferido nos logs do Postgres da janela 01/10 → 02/10: nenhum placar. Enquanto não rodarem, o C1
+> está provado pelo md5 do corpo vivo e pelas suítes Node, **não** pela suíte de banco.
+>
+> **Quem roda:** você. Tentei pela ferramenta e a execução foi recusada (duas vezes) — é SQL que escreve em
+> produção, mesmo terminando em rollback. **Quem verifica sou eu:** depois da rodada eu confiro o placar e o
+> md5 nos logs, sem depender do que o terminal mostrou (é a mesma divisão do deploy da edge pela CLI, #162).
+
+## O que rodar, e o que tem de sair
+
+| Suíte | Placar esperado | md5 do arquivo (confira antes) |
+|---|---|---|
+| `031_ob_li_engagement_status.test.sql` | **39/39** | `1e76f7b24d0076d9718a68519fe33c14` |
+| `024_ob_li_engage_adiamento.test.sql` | **54/54** | `3ba541837be392511ca68f2ab7ab2ac3` |
+| `029_ob_li_comment_watch.test.sql` | **47/47** (40 numeradas + 7 cenários G) | `5b921ea5654db1c8c59d714c85850d9b` |
+
+⚠️ **Não compare com os md5 do `bugs.md`** (`d2401a86…`, `282d8290…`, `65126f4b…`): aqueles são os arquivos de
+25/09, antes do C1. Os de cima são os de agora. Confira na pasta `v2/implementacoes/engajamento`:
+
+```bash
+md5sum 031_ob_li_engagement_status.test.sql 024_ob_li_engage_adiamento.test.sql 029_ob_li_comment_watch.test.sql
+```
+
+**O que mudou em cada uma, e é isso que a rodada prova:**
+- **`031`** — asserção **39**, nova: `achado_por = 'reconcile'` é comentário que **esta campanha publicou**
+  (`origem = campanha`, conta na taxa, **ganha** a agenda de 14 dias), enquanto a linha da pré-conferência
+  segue fora dos dois e sem agenda. É a asserção que faltava no C1. O pin do corpo (`c_md5`) aponta para o
+  `038`.
+- **`024`** — o recorte de corpos capturados ganhou o cenário `comment_reconcile_achou_o_nosso` (53 → **54**),
+  e o pin do escritor aponta para a v6.
+- **`029`** — só o pin do escritor (v6). Ela é a que exercita a agenda e as oito transições de
+  acompanhamento, isto é, exatamente o código que o C1 mexeu.
+
+## Como rodar (qualquer canal que leia o arquivo do disco)
+
+A regra do projeto é **rodar o arquivo salvo** (#90/#110), e o placar vale quando sai de uma rodada real.
+Duas vias:
+
+**a) `psql`** — a mais direta, porque lê do disco:
+
+```bash
+cd v2/implementacoes/engajamento
+psql "$DB_URL" -v ON_ERROR_STOP=0 -f 031_ob_li_engagement_status.test.sql
+```
+
+**b) SQL Editor do painel do Supabase** — colar o arquivo inteiro e executar.
+
+**As três terminam em erro de propósito:** o `raise exception` final **é** o placar e é também a limpeza
+(rollback). Ler `PLACAR 031 … 39/39 PASS` na mensagem de erro é o resultado bom.
+
+## Quando rodar
+
+- **Fora dos minutos `:x5`, `:x9` e `:37`.** `ob_tick_linkedin` e `ob_eng_tick` reservam baldes das contas
+  reais, e `:37` é o cron `ob_li_comment_watch`.
+- A **`029` é a mais pesada**: chama `ob_li_comment_watch` em **modo real** (reserva leitura nas contas reais e
+  enfileira `pg_net` dentro da transação desfeita) e **apaga a linha `LI_PUSH_SECRET` do Vault numa
+  subtransação** que volta atrás na mesma asserção (a 23 confere a volta). Rode uma por vez, não em paralelo.
+- A **`031`** não tem nada disso: fixture sintética (`_t31`), sem modo real do cron.
+
+## Depois: o que eu confiro
+
+```sql
+-- placar e md5 do arquivo que rodou, direto do log do Postgres
+select timestamp, event_message from logs
+ where source = 'postgres_logs'
+   and (event_message like '%PLACAR%' or event_message like '%ARQUIVO md5%')
+ order by timestamp desc limit 20;
+```
+
+E, junto: zero resíduo (`_t31`, `_t24`, `_t29` não existem em `li_senders`, `ob_campaigns` e `ob_leads`),
+ledger de volta a **20 linhas**, `ob_tick` em `c2445bab…` e `ob_engine_alerts` em `684c0890…`.
+
+## O que isto NÃO cobre
+
+- A **`035` (E2E)** não precisa rodar de novo: ela não toca as duas funções do C1, e o último placar
+  (**50/50**, md5 `6a005768…`, 25/09 às 22:22 UTC) segue válido.
+- A medição da piloto pela meta de resposta depende dos **14 dias**, que fecham em **08/10 23:38 e 23:54
+  UTC**. Hoje: **0 respostas**, 6 leituras provadas em cada um dos dois comentários reais.
