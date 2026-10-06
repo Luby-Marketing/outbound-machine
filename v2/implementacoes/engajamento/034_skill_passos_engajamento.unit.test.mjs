@@ -44,8 +44,12 @@ const PLUGINJSON = read(join(PLUGIN, ".claude-plugin", "plugin.json"));
 const PLUGINREADME = read(join(PLUGIN, "README.md"));
 const CMD_NOVA = read(join(PLUGIN, "commands", "campanha-nova.md"));
 const CMD_STATUS = read(join(PLUGIN, "commands", "campanha-status.md"));
+// BUG-07 (QA de 2026-09-25): a segunda porta de entrada de leads tambem precisa avisar.
+const ADICIONAR = read(join(PLUGIN, "skills", "adicionar-leads-campanha", "SKILL.md"));
 // as fontes de verdade (producao), lidas daqui como o 013 fazia:
-const SQL_STATUS = read(join(HERE, "031_ob_li_engagement_status.sql"));
+// ⚠️ o 031 foi SUPERADO pelo 036 em 2026-09-25 (BUG-01/BUG-02). Ler o 031 aqui faria a suite
+// conferir a skill contra um corpo morto - que e justamente como o `origem` passaria batido.
+const SQL_STATUS = read(join(HERE, "036_ob_li_status_origem_pre_conferencia.sql"));
 const SQL_CHAVE = read(join(HERE, "018_ob_li_tetos_e_chave.sql"));
 const SQL_PASSO = read(join(HERE, "026_ob_li_engage_step.sql"));
 const EDGE = read(join(HERE, "edge-functions", "ob-li-engage", "index.ts"));
@@ -308,7 +312,14 @@ t("14 a skill de criar liga a chave numa fase propria, antes da lista", () => {
   ok(i("#### Fase 3c") < i("### Fase 5 — As pessoas"), "a fase da chave ficou depois da lista");
   const s = CRIAR.slice(i("#### Fase 3c"), i("### Fase 4"));
   has(s, /antes de qualquer pessoa entrar|antes\*\* de subir a lista/i, "nao diz que e antes das pessoas");
-  has(s, /única janela/i, "nao diz que e a unica janela aceita pelo banco");
+  // BUG-10 (QA de 2026-09-25): ate aqui esta asercao cobrava a frase "esta e a UNICA janela em
+  // que o banco aceita" - que e FALSA, e o review da 9.0 ja a tinha corrigido no reference sem
+  // corrigir a skill. O banco nao confere ordem: confere tres coisas no instante do update
+  // (#128), entao ligar a chave CEDO demais passa e nao protege nada. O que a skill tem de
+  // dizer e a trava que existe de verdade - depois que as pessoas entram, a chave nao volta.
+  ok(!/única janela/i.test(s), "voltou a afirmar que e a unica janela aceita pelo banco (e falso, #128)");
+  has(s, /não confere.*ordem|nao confere.*ordem/i, "nao diz que o banco nao confere ordem");
+  has(s, /depois que as pessoas entram|não volta mais/i, "nao diz qual e a trava de verdade");
 });
 
 t("15 mexer nos toques depois disso obriga a reconferir o idioma antes de ativar", () => {
@@ -743,8 +754,74 @@ t("54 nenhum doc do repo ainda diz que os tres passos sao ignorados sem citar a 
   }
 });
 
+// ── regressoes do QA de 2026-09-25 (bugs.md) ----------------------------------
+// Cada uma reprova se a correcao for revertida.
+
+t("57 BUG-02: a lista de remocao diz a ORIGEM de cada comentario, e traduz os dois valores", () => {
+  const s = STATUS.slice(STATUS.indexOf("`COMENTARIOS-PUBLICADOS`"), STATUS.indexOf("`PULADOS-E-DESCARTES`"));
+  // a funcao precisa devolver o campo...
+  has(SQL_STATUS, /'origem'/, "o 036 nao devolve `origem` em comentarios_publicados");
+  // ...e a skill precisa mostra-lo e traduzi-lo. Sem isso a lista de remocao do RF-41 mistura
+  // o que a campanha publicou com o comentario que a conta ja tinha no ar (contrato #180).
+  has(s, /\|\s*Origem\s*\|/, "a tabela da lista de remocao nao tem coluna Origem");
+  has(s, /\{origem\}/, "a tabela nao imprime o campo origem");
+  has(s, /ja_estava_no_ar/, "nao traduz o valor ja_estava_no_ar");
+  has(s, /não publicou nada|nao publicou nada/i, "nao diz que nesse caso a campanha nao publicou");
+});
+
+t("58 BUG-06: o motivo do passo PULADO tem onde aparecer, e os quatro sao traduzidos", () => {
+  const s = STATUS.slice(STATUS.indexOf("`PULADOS-E-DESCARTES`"), STATUS.indexOf("`RESPOSTAS-AOS-COMENTARIOS`"));
+  has(s, /\{motivo/, "a secao cita pulados_por_motivo como fonte mas nao imprime o motivo");
+  for (const m of ["sem_post_elegivel", "perfil_nao_encontrado", "opt_out", "sem_idioma"])
+    has(s, new RegExp("li_engage:" + m), `motivo de pulo sem tratamento no status: ${m}`);
+  // e a base tem de traduzir os dois que nao tinham traducao em lugar nenhum
+  has(UX, /li_engage:perfil_nao_encontrado/, "a base nao traduz perfil_nao_encontrado");
+  has(UX, /li_engage:sem_idioma/, "a base nao traduz sem_idioma");
+});
+
+t("59 BUG-08: a tabela de cotas nao imprime booleano cru", () => {
+  const s = STATUS.slice(STATUS.indexOf("`COTAS-POR-PERFIL`"));
+  const linhas = s.split("\n").filter((l) => l.startsWith("> |")).join("\n");
+  ok(!/\{janela_aberta_agora\}/.test(linhas), "a celula Janela imprime o booleano cru");
+  ok(!/\{ativa\}/.test(linhas), "a celula Situacao imprime o booleano cru");
+  has(s, /Aberta agora/, "nao da o rotulo textual da janela aberta");
+  has(s, /Conectado/, "nao da o rotulo textual do perfil conectado");
+});
+
+t("60 BUG-09: 'Le respostas?' nao e so um glifo", () => {
+  const linhas = CRIAR.split("\n").filter((l) => /\|\s*(Sim|Não|✅|⚠️)\s*\|?\s*$/.test(l));
+  for (const l of linhas)
+    ok(!/\|\s*✅\s*\|?\s*$/.test(l), `celula com ✅ sozinho, sem a palavra: "${l.trim()}"`);
+  has(CRIAR, /Sim ✅/, "nao usa a forma com palavra na tabela de remetentes");
+});
+
+t("61 BUG-07: adicionar-leads avisa do ato publico antes de matricular gente nova", () => {
+  for (const re of [/comentar um post|comentário/i, /permanente/i, /visit/i])
+    has(ADICIONAR, re, `a skill de adicionar leads nao fala do aquecimento: ${re}`);
+  // o aviso tem de vir ANTES do confirm, como o bloqueio ja vem
+  const iAviso = ADICIONAR.search(/### 3b/);
+  const iConfirm = ADICIONAR.search(/### 6\. Confirmar/);
+  ok(iAviso > 0 && iConfirm > 0 && iAviso < iConfirm, "o aviso de aquecimento nao vem antes do confirm");
+  ok(!/\{visita\.teto\}[^]{0,400}30\/15\/8/.test(ADICIONAR), "cita os tetos de cor em vez de ler da conta");
+  has(ADICIONAR, /\{comentario\.teto\}/, "nao le o teto do perfil (le de cor)");
+});
+
+// ── regressoes do review de 2026-10-01 (codereview.md) ------------------------
+
+t("62 M1: o bloco de volume diz que 'feitos' nao e 'a campanha publicou' quando ha item herdado", () => {
+  // Decisao escrita do review: `volume.comentario.concluidos` CONTINUA contando a linha herdada,
+  // porque o passo de fato terminou - quem separa e a lista de remocao, pelo `origem`. Sem a frase
+  // abaixo, a mesma tela mostra "3 comentarios" no volume e denominador 2 na taxa, sem explicacao.
+  const s = STATUS.slice(STATUS.indexOf("`ENGAJAMENTO-VOLUME`"), STATUS.indexOf("`COMENTARIOS-PUBLICADOS`"));
+  has(s, /ja_estava_no_ar/, "o bloco de volume nao manda contar os itens herdados da lista");
+  has(s, /não publicou nada|nao publicou nada/i, "nao diz que no item herdado a campanha nao publicou");
+  // \s+ e nao um espaco: a frase pode quebrar linha no meio ("taxa de\nresposta"), e um regex
+  // que assume a quebra reprova texto certo - foi o que aconteceu na primeira rodada desta asercao.
+  has(s, /taxa\s+de\s+resposta|taxa_de_resposta/i, "nao liga a diferenca ao numero da taxa, que e onde ela aparece");
+});
+
 // ── placar, com guarda de contagem (contrato #48) -----------------------------
-const ESPERADAS = 56;
+const ESPERADAS = 62;
 const total = pass + fails.length;
 console.log(`\n${pass}/${ESPERADAS} PASS`);
 if (total !== ESPERADAS) {

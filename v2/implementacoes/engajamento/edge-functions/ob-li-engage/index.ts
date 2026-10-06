@@ -1333,7 +1333,29 @@ async function recordFoundComment(exec: Execution, found: CommentItem, origin: s
     comment_id: found.id,
     payload: { achado_por: origin, texto_divergente: divergent },
   };
-  if (divergent) patch.comment_text = clip(found.text, 1250);
+  if (divergent) {
+    // BUG-02 / #180: `comment_text` passa a ser o que esta DE FATO no ar, para a lista de
+    // remocao do RF-41 nao mentir. Mas o texto que a campanha tinha escrito e aprovado
+    // (validador + juiz) se perdia aqui: ele nao existia em nenhum outro lugar, e com ele ia
+    // embora a rastreabilidade do que a maquina produziu. Guardamos o original no payload.
+    // Decisao da Karime, 2026-09-25.
+    // ATENCAO: `comment_language` continua descrevendo o texto DA CAMPANHA (o idioma do passo),
+    // e nao o texto encontrado - por isso os dois podem divergir numa linha herdada. Quem le a
+    // lista usa `origem` (do ob_li_engagement_status) para saber qual e qual.
+    // ⛔ 400, nao 1250. O payload tem CHECK de 2 KB e o escritor TRUNCA em vez de falhar -
+    // e a truncagem reconstroi o payload preservando so os carimbos da propria funcao, entre
+    // os quais `achado_por` NAO esta. Como `achado_por` hoje e o discriminador de tres
+    // leitores (a taxa de resposta, a `origem` da lista de remocao e a agenda do
+    // acompanhamento), perde-lo silenciosamente reintroduziria BUG-01 e BUG-02. Nosso texto e
+    // limitado pelo validador do RF-36 a 300 caracteres, entao 400 cabe com folga e o payload
+    // fica em ~500 bytes, longe do teto. Nunca aumente este numero sem antes tornar
+    // `achado_por` sobrevivente da truncagem (ver BUG-12 em bugs.md).
+    const anterior = typeof row.comment_text === "string" ? row.comment_text.trim() : "";
+    if (anterior) {
+      (patch.payload as Record<string, unknown>).texto_que_sairia = clip(anterior, 400);
+    }
+    patch.comment_text = clip(found.text, 1250);
+  }
   const res = await recordAccepted(exec, "done", patch);
   console.info(`ob-li-engage: ${row.action} achou o comentario (${origin}) engagement=${row.id} comment=${found.id}`);
   return reply(ctx, {

@@ -55,6 +55,9 @@ declare
     'comentarios_publicados[].texto', 'comentarios_publicados[].idioma',
     'comentarios_publicados[].conta_nome', 'comentarios_publicados[].comentado_em',
     'comentarios_publicados[].lead_respondeu_em', 'comentarios_publicados[].sumiu_em',
+    -- BUG-02 / #184: sem `origem` a lista de remocao nao diz o que ESTA campanha publicou e
+    -- o que a conta ja tinha no ar. A skill tem de consumir e traduzir os dois valores.
+    'comentarios_publicados[].origem',
     'pode_ter_sido_publicado[].lead_nome', 'pode_ter_sido_publicado[].post_url',
     'pode_ter_sido_publicado[].situacao', 'pode_ter_sido_publicado[].motivo',
     'pode_ter_sido_publicado[].desde',

@@ -1,4 +1,10 @@
 -- =============================================================================
+-- ⚠️⚠️ SUPERADO PELO `036_ob_li_status_origem_pre_conferencia.sql` em 2026-09-25. ⚠️⚠️
+-- Este arquivo fixa o corpo `85ac35fe...` (normalizado), morto desde entao, e a guarda dele
+-- RECUSA rodar contra o corpo vivo. Mantido como registro historico do que a 7.0 entregou.
+-- NAO E REGRESSAO: nao o reaplique e nao o "conserte". O vivo e o 036 (BUG-01 e BUG-02 do QA
+-- de 25/09: a taxa de resposta exclui `payload.achado_por`, e a lista de remocao traz `origem`).
+-- =============================================================================
 -- 031_ob_li_engagement_status.sql
 -- Visitar, curtir e comentar como passos da cadencia  |  Tarefa 7.0
 --

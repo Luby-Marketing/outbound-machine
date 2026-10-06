@@ -43,6 +43,14 @@ const MUTANTS = [
   ["pre-conferencia: achou o nosso e publica mesmo assim",
     'if (search.found) return recordFoundComment(exec, search.found, "pre_conferencia");',
     ""],
+  // m5 do review de 2026-10-01: o caminho da v8 (texto divergente) tinha asercao (82b) e nenhum
+  // mutante. Os dois abaixo sabotam as duas metades da garantia: guardar o texto, e guardar POUCO.
+  ["texto divergente: o que a campanha ia publicar nao e guardado (v8, BUG-02)",
+    '      (patch.payload as Record<string, unknown>).texto_que_sairia = clip(anterior, 400);',
+    "      void anterior;"],
+  ["texto divergente: o texto guardado vai a 1250 e aproxima o payload do teto de 2 KB (BUG-12)",
+    "(patch.payload as Record<string, unknown>).texto_que_sairia = clip(anterior, 400);",
+    "(patch.payload as Record<string, unknown>).texto_que_sairia = clip(anterior, 1250).padEnd(1200, \" x\");"],
   ["lookup do preparo notifica o lead",
     'query: { account_id: sc.enrollment.assigned_linkedin_account, notify: "false" },',
     'query: { account_id: sc.enrollment.assigned_linkedin_account, notify: "true" },'],

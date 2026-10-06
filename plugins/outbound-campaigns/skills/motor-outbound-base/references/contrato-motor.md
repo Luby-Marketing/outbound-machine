@@ -175,6 +175,16 @@ confere) ao ligar a chave.
    (publicação, texto exato, conta e data) é a **lista de remoção manual** e sai no status
    (`ob_li_engagement_status` → `comentarios_publicados`). **LGPD:** a remoção manual acontece **antes** de
    apagar o cadastro do lead — depois disso o registro some e o comentário continua público.
+   ⚠️ **Uma linha `done` não significa que aquela campanha publicou** (contrato #180, achado pela piloto).
+   Quando a pré-conferência do RF-27 encontra um comentário que **a conta já tinha feito naquele post**, a
+   linha nasce `done` apontando para o comentário existente, com **`payload.achado_por`**, e **nada é
+   publicado**; se o texto diferir, `comment_text` passa a ser **o que está de fato no ar**. Desde 25/09 cada
+   item da lista traz **`origem`** (`campanha` | `ja_estava_no_ar`) — use-a, e nunca conte essas linhas como
+   comentário desta campanha. Elas **ficam** na lista de remoção (para apagar à mão os dois contam), mas
+   **não** entram na taxa de resposta e **não** ganham acompanhamento de 14 dias.
+   ⛔ O discriminador é `payload.achado_por`. A linha **não** tem `payload.posted` — esse campo existe só no
+   corpo da resposta HTTP da edge. Nessas linhas `comment_language` ainda descreve o idioma do **passo**,
+   enquanto `comment_text` é o texto que está no ar: os dois podem estar em línguas diferentes.
 11. **Passo que não pode acontecer é PULADO com o motivo, e a cadência segue** — sem post elegível, perfil não
    encontrado, lead que pediu para parar, passo de comentário sem idioma. Não é erro, e convite e mensagem
    daquele lead seguem normalmente.

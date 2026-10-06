@@ -39,7 +39,7 @@ const STATUS_SQL_SUITE = join(HERE, "031_ob_li_engagement_status.test.sql");
 const UPDATE_BODIES = process.argv.includes("--atualizar-corpos");
 
 // Guarda de contagem (#48): placar que sai do que rodou esconde teste que sumiu.
-const ESPERADAS = 182;
+const ESPERADAS = 183;
 
 // ── 1. relogio fixo e Deno ---------------------------------------------------
 const clock = { now: Date.parse("2026-09-16T15:00:00.000Z") };
@@ -1266,6 +1266,29 @@ await t("82 pre-conferencia POSITIVA com o nosso fora da primeira posicao: done 
   capture("comment_pre_conferencia_achou", q, r.calls, { status: "done", eventos: ["li_post_commented"], comment_id: "7505719191321317378" });
 });
 
+await t("82b BUG-02: pre-conferencia com texto DIVERGENTE guarda o que a campanha ia publicar", async () => {
+  // Este caminho nao tinha teste nenhum ate o QA de 2026-09-25 - e e o mais consequente do
+  // #180: e ele que REESCREVE o comment_text da linha. Ao trocar o texto pelo que esta no ar
+  // (para a lista de remocao do RF-41 nao mentir), o texto que a campanha tinha escrito e
+  // aprovado (validador + juiz) desaparecia: nao existia em nenhum outro lugar do sistema.
+  const NO_AR = "Comentario que ja estava publicado nesse post, em outra lingua e com outro texto.";
+  const q = queuedRow("comment");
+  const page = { items: [commentItem({ id: "7505719191321317378", authorId: OWN_PROVIDER, text: NO_AR })], cursor: null, total_items: 1 };
+  const r = await run({ seed: seedDb({ engagements: [q] }), fetchCfg: { unipile: router({ commentPages: [page] }) }, body: { action: "comment", engagement_id: q.id } });
+  const l = row(r.db, q.id);
+  eq([posts(r.seen).length, r.json.posted, l.status], [0, false, "done"]);
+  // o texto da linha passa a ser o que esta NO AR...
+  eq(l.comment_text, NO_AR);
+  // ...e o nosso fica guardado, senao a rastreabilidade do RF-36 morre com ele
+  eq([l.payload.achado_por, l.payload.texto_divergente, l.payload.texto_que_sairia],
+     ["pre_conferencia", true, GOOD_COMMENT]);
+  // ⛔ o payload tem CHECK de 2 KB e o escritor TRUNCA preservando so os carimbos da funcao,
+  // entre os quais achado_por NAO esta. Se o texto guardado crescer, achado_por pode sumir -
+  // e com ele a taxa de resposta (BUG-01) e a origem da lista (BUG-02) voltam a mentir.
+  ok(JSON.stringify(l.payload).length < 1024,
+    `payload perto do teto de 2 KB (${JSON.stringify(l.payload).length}) - ver BUG-12`);
+});
+
 await t("83 pre-conferencia NAO provada, pagina com status 500: sem POST e a linha volta para a fila", async () => {
   const q = queuedRow("comment");
   const r = await run({ seed: seedDb({ engagements: [q] }), fetchCfg: { unipile: router({ commentPages: [reply(500, {})] }) }, body: { action: "comment", engagement_id: q.id } });
@@ -1436,11 +1459,30 @@ await t("96 erro interno DEPOIS do POST aceito: o comentario vira uncertain, nun
 // -----------------------------------------------------------------------------
 say("\nreconcile");
 
-await t("97 reconcile acha o nosso comentario e grava done com o comment_id", async () => {
-  const q = queuedRow("comment", { status: "uncertain", payload: { incerto_desde: ago(1) } });
+await t("97 reconcile acha o nosso comentario e grava done com achado_por=reconcile — que NAO e linha herdada (C1 do review de 2026-10-01)", async () => {
+  // Esta asercao conferia so `status` e `comment_id`, e foi por aqui que o C1 passou: o
+  // `reconcile` grava a MESMA chave `achado_por` que a pre-conferencia, com valor diferente, e
+  // os leitores do banco testavam a PRESENCA. Mas os dois casos sao opostos: aqui o POST SAIU
+  // (a linha estava `uncertain`), e a pre-conferencia provada, antes do POST, ja havia dito que
+  // a conta nao tinha comentario naquele post - logo o que o reconcile acha e o NOSSO
+  // comentario. Fixar o VALOR aqui, e capturar o cenario para a suite 031 reexecutar, e o que
+  // impede a volta: pela presenca, esta linha saia da taxa de resposta e nascia sem a agenda
+  // de 14 dias do RF-39.
+  const q = queuedRow("comment", { status: "in_flight" });
+  const { sb, db, calls } = makeDb(seedDb({ engagements: [q] }));
+  globalThis.__sb = sb;
+  fakeRecord(db, { p_engagement_id: q.id, p_transition: "uncertain", p_patch: {} });
+  const startCalls = calls.rpc.length;
   const page = { items: [commentItem(), commentItem({ id: "7505000000000000777", authorId: OWN_PROVIDER, text: GOOD_COMMENT })], cursor: null };
-  const r = await run({ seed: seedDb({ engagements: [q] }), fetchCfg: { unipile: router({ commentPages: [page] }) }, body: { action: "reconcile", engagement_id: q.id } });
-  eq([row(r.db, q.id).status, row(r.db, q.id).comment_id, posts(r.seen).length], ["done", "7505000000000000777", 0]);
+  const seen = installFetch({ unipile: router({ commentPages: [page] }) });
+  await callEdge({ action: "reconcile", engagement_id: q.id });
+  const l = row(db, q.id);
+  eq([l.status, l.comment_id, posts(seen).length], ["done", "7505000000000000777", 0]);
+  eq([l.payload.achado_por, l.payload.texto_divergente], ["reconcile", false],
+    "o valor de achado_por distingue o reconcile da pre-conferencia");
+  const edgeOnly = { rpc: calls.rpc.slice(startCalls) };
+  capture("comment_reconcile_achou_o_nosso", { ...q, status: "queued" }, { rpc: [{ name: "ob_li_record_engagement", args: { p_engagement_id: q.id, p_transition: "in_flight", p_patch: {} } }, { name: "ob_li_record_engagement", args: { p_engagement_id: q.id, p_transition: "uncertain", p_patch: {} } }, ...edgeOnly.rpc] },
+    { status: "done", eventos: ["li_comment_uncertain", "li_post_commented"], comment_id: "7505000000000000777" });
 });
 
 await t("98 reconcile: 3 buscas sem achar DENTRO de 1 h seguem uncertain; depois de 1 h, failed (vaga queimada)", async () => {
@@ -2388,7 +2430,7 @@ const bodiesText = JSON.stringify(bodiesDocument, null, 2) + "\n";
 
 await t("114 os cenarios capturados cobrem cada linha da decisao 4 e o 422 da decisao 5", async () => {
   const names = CAPTURED.map((c) => c.nome);
-  for (const needed of ["like_post_invalido", "like_conta_indisponivel", "like_limite_429", "comment_timeout_uncertain", "comment_422_desconhecido_duas_vezes", "comment_done", "visit_done", "comment_prepare_ready", "comment_fila_sem_texto_failed", "comment_reconferencia_antes_do_post", "visit_4xx_desconhecido_duas_vezes"]) {
+  for (const needed of ["like_post_invalido", "like_conta_indisponivel", "like_limite_429", "comment_timeout_uncertain", "comment_422_desconhecido_duas_vezes", "comment_done", "visit_done", "comment_prepare_ready", "comment_fila_sem_texto_failed", "comment_reconferencia_antes_do_post", "visit_4xx_desconhecido_duas_vezes", "comment_reconcile_achou_o_nosso"]) {
     ok(names.includes(needed), `falta o cenario ${needed}`);
   }
 });
@@ -2419,6 +2461,9 @@ const STATUS_LEDGER_SCENARIOS = [
   "like_conta_indisponivel", "comment_prepare_sem_idioma", "visit_perfil_inexistente", "like_prepare_descarte_e_ready",
   // review M1: o comentario devolvido a fila DEPOIS de a edge reivindicar a linha
   "comment_limite_429", "comment_reconcile_quatro_buscas_e_failed",
+  // C1 do review de 2026-10-01: o reconcile que ACHOU o nosso comentario grava
+  // achado_por='reconcile' e e publicacao DESTA campanha - conta na taxa e tem agenda.
+  "comment_reconcile_achou_o_nosso",
 ];
 const STATUS_WATCH_SCENARIOS = ["watch_resposta_do_lead_avisada", "watch_comentario_sumido"];
 const statusBodiesDocument = {

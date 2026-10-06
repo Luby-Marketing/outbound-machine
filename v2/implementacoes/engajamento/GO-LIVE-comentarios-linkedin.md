@@ -1,7 +1,14 @@
 # Go-live — Visitar, curtir e comentar como passos da cadência
 
-Tarefa 10.0 de `prd-comentarios-linkedin`. Estado conferido em **2026-09-22** contra o projeto
+Tarefa 10.0 de `prd-comentarios-linkedin`. A tabela do §1 é um retrato de **2026-09-22** contra o projeto
 `pbvjsixlqnuzcnqahbxu`. **Todo número aqui tem data. Reconfira antes de usar**, com as consultas de cada seção.
+
+> 🔄 **Mudou depois deste retrato (2026-09-25).** A piloto rodou, o QA achou 12 bugs e 11 foram corrigidos —
+> ver [`tasks/prd-comentarios-linkedin/bugs.md`](tasks/prd-comentarios-linkedin/bugs.md) e o §5.9 aqui. O que
+> invalida linhas da tabela abaixo: a edge está na **v8** (não v7), `ob_li_engagement_status` e
+> `ob_li_record_engagement` (**v5**) têm corpos novos, as campanhas são **35** e **uma** tem a chave ligada (a
+> piloto, pausada), e o ledger tem **20 linhas** em vez de zero. Os placares do §1.2 são os de 22/09; os de
+> 25/09 estão no `bugs.md`.
 
 > ⚠️ Ativar uma campanha com passo de comentário é o gesto que começa a publicar **texto público e permanente**
 > assinado por uma pessoa real da Luby, a partir de perfis que também mandam convite em campanha viva.
@@ -21,7 +28,7 @@ Tarefa 10.0 de `prd-comentarios-linkedin`. Estado conferido em **2026-09-22** co
 | 3 | Ledger, cache de triagem e cota vazios | ✅ 0 linhas em `ob_li_engagements`, `ob_li_post_screenings` e `li_sender_engagement_usage` | a feature inteira está **inerte**: nada nunca foi publicado por ela |
 | 4 | Tetos por conta | ✅ **30 / 15 / 8** nas 13 contas | `select display_name, daily_visit_cap, daily_step_like_cap, daily_comment_cap from li_senders` |
 | 5 | Balde de leitura semeado (#94) | ✅ nas 9 contas ativas, `read_tokens_max` 20 e recarga **60/h** | Rodrigo e Tiago estavam em 1,0 às 18h UTC, mas 1 token/min enche em ~19 min — **não é gargalo** |
-| 6 | Edge publicada = snapshot | ✅ **v7**, 136.417 bytes, md5 `2ddb879d…`, `diff` vazio | baixada por `get_edge_function` e comparada com `cmp` byte a byte contra `edge-functions/ob-li-engage/index.ts` |
+| 6 | Edge publicada = snapshot | ✅ em 22/09: **v7**, 136.417 bytes, `2ddb879d…`. **Hoje é a v8** (25/09): 138.010 bytes, `da22f879…`, `cmp` e `diff` vazios | baixada por `get_edge_function` e comparada com `cmp` byte a byte contra `edge-functions/ob-li-engage/index.ts`. A v8 acrescentou `payload.texto_que_sairia` (BUG-02) |
 | 7 | Funções do banco = arquivo (#111) | ✅ **13/13 das que têm espelho** | md5 do corpo normalizado igual entre banco e arquivo em 12 `ob_li_*` e em `ob_lead_opt_out`. ⚠️ `ob_li_budget` e `ob_li_in_window` estão **vivas no banco sem `create or replace` em nenhum arquivo do repo** — não divergiram, simplesmente não há com o que comparar |
 | 8 | `ob_engine_alerts` = espelho vivo | ✅ **byte a byte** (`684c0890…`) | o espelho é `../motor/ob_engine_alerts_campanha_parada.sql`, 18 condições. Construa a 19ª a partir dele (#168) |
 | 9 | `ob_tick` = o patch da 5.0 | ✅ `c2445bab…` bruto / `aab0265b…` normalizado | são os md5 registrados pela migration `027`; a `027` é o último patch do corpo |
@@ -416,7 +423,7 @@ a desconexão da conta, pelo alerta que já existe.
 
 A piloto descobriu isto na prática. Quando a pré-conferência do RF-27 encontra um comentário que **a conta já
 tinha feito naquele post**, a edge grava a linha `done` com o `comment_id` do comentário existente,
-`payload.achado_por = 'pre_conferencia'` e **`posted: false`** — e, se o texto diferir, **substitui o
+`payload.achado_por = 'pre_conferencia'` — e, se o texto diferir, **substitui o
 `comment_text` pelo que está de fato no ar** (`texto_divergente: true`), para a lista de remoção do RF-41 não
 mentir. Tudo isso está certo.
 
@@ -437,11 +444,52 @@ select g.id, g.post_url, g.comment_id, g.payload->>'achado_por' as origem, g.com
  where g.campaign_id = '<CAMPANHA>' and g.payload->>'achado_por' is not null;
 ```
 
-**Dois ajustes pendentes**, nascidos daqui:
+⛔ **O discriminador é `payload.achado_por`, e só ele.** A linha **não** carrega `payload.posted` — esse campo
+existe apenas no **corpo da resposta HTTP** da edge, nunca no registro. Uma auditoria escrita como
+`where (payload->>'posted')::boolean is false` devolve **zero linhas** e faz quem a leu concluir que não houve
+nenhuma linha herdada. (Até 2026-09-25 este documento, o `README.md`, o `CLAUDE.md` da pasta e o `10_task.md`
+afirmavam o contrário — BUG-04 do QA.)
 
-1. **`ob_li_engagement_status` conta essas linhas na taxa de resposta.** Na piloto,
+**Os ajustes que nasceram daqui — os quatro já feitos em 2026-09-25:**
+
+1. ✅ **`ob_li_engagement_status` contava essas linhas na taxa de resposta.** Na piloto,
    `metricas.taxa_de_resposta.leads_comentados` mostrou **3** quando só **2** receberam comentário desta
-   campanha. O denominador precisa do mesmo filtro.
-2. **A lista de remoção manual (RF-41) mistura as duas coisas** — o que a campanha publicou e o que já estava
-   lá. Para remoção manual isso é até correto (os dois são comentários da conta no ar), mas a lista deveria
-   **dizer qual é qual**.
+   campanha. **Corrigido** pela migration `ob_li_status_origem_pre_conferencia` (snapshot
+   `036_ob_li_status_origem_pre_conferencia.sql`): o denominador **e** o numerador excluem `achado_por`. O
+   `aproveitamento_da_triagem` **não** mudou, de propósito — ele mede o funil da IA, que de fato aconteceu.
+2. ✅ **A lista de remoção manual (RF-41) misturava as duas coisas.** Cada item agora traz **`origem`**
+   (`campanha` | `ja_estava_no_ar`), e a skill de status ganhou a coluna. Os dois seguem na lista, porque
+   para remover à mão os dois contam.
+3. ✅ **O acompanhamento de 14 dias rodava sobre a linha herdada** (BUG-03): a thread do comentário antigo foi
+   lida duas vezes, e uma resposta viraria aviso no Discord dizendo "Comentário que publicamos". **Corrigido**
+   na `ob_li_record_engagement` v5 (snapshot `037_ob_li_record_engagement_herdado.sql`): `done` com
+   `achado_por` não agenda, e a linha da piloto foi encerrada com `watch_expired {"motivo":"herdado"}`.
+
+4. ✅ **O texto que a campanha tinha escrito se perdia** quando a pré-conferência trocava o `comment_text`.
+   **Corrigido** na edge **v8** (25/09): `payload.texto_que_sairia` guarda o original, aprovado pelo validador
+   e pelo juiz. Publicado = snapshot byte a byte (`da22f879…`, 138.010 bytes).
+
+⚠️ **O que NÃO mudou, de propósito:** na linha herdada, `comment_language` segue sendo o idioma do **passo**
+enquanto `comment_text` é o texto que está **no ar** — podem ser línguas diferentes (na piloto: campo `en-US`,
+texto em pt-BR). Quem conta a história é o par `origem` + `texto_que_sairia`, não a coluna de idioma.
+
+### 5.9.1 — O conserto do conserto (C1 do review, 2026-10-01): exclua pelo VALOR, não pela chave
+
+⛔ **A consulta de auditoria é `payload->>'achado_por' = 'pre_conferencia'`, nunca `payload ? 'achado_por'`.**
+As três correções de 25/09 testavam a presença da chave, e a edge grava essa mesma chave num caso **oposto**:
+
+| `achado_por` | o que houve | conta como publicação desta campanha? |
+|---|---|---|
+| `pre_conferencia` | a conta **já tinha** o comentário no post; a campanha não publicou | **não** |
+| `reconcile` | o POST **saiu**, deu timeout/5xx, a linha virou `uncertain` e o reconcile achou **o nosso** comentário (a pré-conferência provada, antes do POST, já dizia que a conta não tinha comentário ali) | **sim** |
+
+Pela presença, a linha do `reconcile` saía da taxa de resposta dos dois lados, era rotulada "a campanha não
+publicou nada" na lista de remoção e **nascia sem a agenda de 14 dias** — RF-39 e RF-40 deixavam de valer **em
+silêncio** justo no comentário de envio incerto. Corrigido nas migrations
+`ob_li_status_herdado_so_pre_conferencia` (espelho `038`) e `ob_li_record_engagement_herdado_so_pre_conferencia`
+(escritor **v6**, espelho `039`), com o contrato **#187**. Valor desconhecido = "a campanha publicou".
+Nenhuma linha viva mudou de classificação (a única com `achado_por` em 01/10 é a da piloto, `pre_conferencia`).
+
+⚠️ **E ao ler o volume:** `volume.comentario.concluidos` **conta** a linha herdada, de propósito — o passo
+terminou. Na piloto isso dá **3** concluídos com **2** publicados pela campanha. A diferença sai da própria
+lista de remoção (`origem = ja_estava_no_ar`), e a skill de status é obrigada a dizê-la na mesma linha.

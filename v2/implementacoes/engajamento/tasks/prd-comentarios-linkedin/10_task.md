@@ -209,6 +209,14 @@ depois de as 4 matrículas chegarem ao fim sozinhas.
 | Teto | `daily_comment_cap` 8 → **5** |
 | Janela | mercado `br` aberto para 0–24h **só durante a piloto**, e revertido para 9h–18h seg–sex em 25/09 11:37:40 UTC |
 
+**O que fica como está depois da piloto** (decisões da Karime em 2026-09-25, depois do QA):
+
+| Pré-condição | Estado | Decisão |
+|---|---|---|
+| `li_senders.active` da conta Karime | **`true`** (era `false` antes da piloto) | **FICA `true`.** Ela é remetente de `IA Agêntica - BR - Daniel - Ago/26`, hoje `paused`, e **nenhuma matrícula viva** aponta para ela — então ligar a conta não ressuscitou nada. Se aquela campanha for reativada, ela passa a ser conta elegível: é isso que a decisão aceita |
+| `daily_comment_cap` da conta Karime | **5** (o anterior era 8) | Fica em 5 enquanto a piloto está em acompanhamento. Devolver para 8 é decisão separada, depois que os 14 dias fecharem |
+| Janela do mercado `br` | 9h–18h seg–sex | **Já revertida** em 25/09 11:37:40 UTC |
+
 **O que saiu:** 4 visitas, 3 curtidas e **2 comentários publicados**.
 
 | Post | Texto | Quando |
@@ -238,7 +246,8 @@ por comentário.
 comentário do Rodrigo caiu num post que **a conta da Karime já tinha comentado antes** (o post da Febraban,
 `urn:li:activity:7498558229036331009`, o mesmo da curtida viva da 3.0 do v1). A edge achou o comentário,
 gravou a linha `done` com o `comment_id` **dele**, `payload.achado_por = 'pre_conferencia'`, e **não publicou
-nada** (`posted: false`). Como o texto encontrado diferia do que ia sair, ela **substituiu o `comment_text`
+nada** (o `posted: false` sai no corpo da resposta HTTP da edge, **não** no registro — ver BUG-04). Como o
+texto encontrado diferia do que ia sair, ela **substituiu o `comment_text`
 pelo texto que está de fato no ar** (`texto_divergente: true`) — para a lista de remoção do RF-41 não mentir.
 Isso está certo, e tem uma consequência que **ninguém tinha percebido**: uma linha `done` **não significa que
 esta campanha publicou**. Portanto a **auditoria do RF-36 e a taxa de resposta têm de excluir as linhas com

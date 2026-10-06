@@ -886,6 +886,56 @@
       }
     },
     {
+      "nome": "comment_reconcile_achou_o_nosso",
+      "linha_inicial": {
+        "transition": "queued",
+        "patch": {
+          "action": "comment",
+          "campaign_id": "00000000-0000-4000-8000-0000000c2401",
+          "enrollment_id": "00000000-0000-4000-8000-0000000e2401",
+          "step_id": "00000000-0000-4000-8000-0000000a2403",
+          "lead_id": "00000000-0000-4000-8000-0000000d2401",
+          "unipile_account_id": "_t24_conta",
+          "post_id": "urn:li:activity:7498558229036331009",
+          "post_url": "https://www.linkedin.com/feed/update/urn:li:activity:7498558229036331009/",
+          "posted_at": "2026-09-11T15:00:00.000Z",
+          "comment_text": "Rodar os dois sistemas em paralelo por tres meses e comparar transacao por transacao e o que da seguranca para desligar o legado.",
+          "comment_language": "pt-BR"
+        }
+      },
+      "chamadas": [
+        {
+          "alvo": "linha",
+          "transition": "in_flight",
+          "patch": {}
+        },
+        {
+          "alvo": "linha",
+          "transition": "uncertain",
+          "patch": {}
+        },
+        {
+          "alvo": "linha",
+          "transition": "done",
+          "patch": {
+            "comment_id": "7505000000000000777",
+            "payload": {
+              "achado_por": "reconcile",
+              "texto_divergente": false
+            }
+          }
+        }
+      ],
+      "espera": {
+        "status": "done",
+        "eventos": [
+          "li_comment_uncertain",
+          "li_post_commented"
+        ],
+        "comment_id": "7505000000000000777"
+      }
+    },
+    {
       "nome": "comment_reconcile_quatro_buscas_e_failed",
       "linha_inicial": {
         "transition": "queued",

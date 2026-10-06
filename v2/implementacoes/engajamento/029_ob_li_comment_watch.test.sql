@@ -674,7 +674,7 @@ begin
    where p.oid in (to_regprocedure('public.ob_li_record_engagement(uuid, text, jsonb)'),
                    to_regprocedure('public.ob_li_comment_watch(integer, boolean)'));
   insert into _t29_res values ('39 as duas funcoes blindadas (#117) e arquivo = banco pelo md5 normalizado (#111)',
-    v_n = 2 and v_txt = 'ob_li_comment_watch=1fe63368bdc2bc304deab412d478da94,ob_li_record_engagement=5b6e81ffb79d3387fecc36872d353edc',
+    v_n = 2 and v_txt = 'ob_li_comment_watch=1fe63368bdc2bc304deab412d478da94,ob_li_record_engagement=9ad402feb859f4f794fe6593f581e0a4',
     v_n || ' ' || coalesce(v_txt, '(nada)'));
 
   insert into _t29_res values ('40 template semeado em br e us = texto do arquivo (e = padrao da edge, teste 122 da Node), e a fila dos avisos tem indice',

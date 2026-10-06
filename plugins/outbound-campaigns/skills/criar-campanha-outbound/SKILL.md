@@ -83,8 +83,12 @@ Monte a tabela com `sql-receitas.md §0` (já agrupa por pessoa + domínio) — 
 
 | Remetente | Domínio (o que a pessoa vê) | Caixas | Capacidade/dia | Lê respostas? |
 |---|---|---|---|---|
-| Wagner Lopes | **@lubysoftware.com** | 5 | 125/dia | ✅ |
-| Wagner Lopes | **@nearsmarter.com** | 5 | 125/dia | ✅ |
+| Wagner Lopes | **@lubysoftware.com** | 5 | 125/dia | Sim ✅ |
+| Wagner Lopes | **@nearsmarter.com** | 5 | 125/dia | Sim ✅ |
+
+⛔ **"Lê respostas?" é palavra, não só símbolo:** escreva **"Sim ✅"** ou **"Não ⚠️"**. O ✅ sozinho carrega
+sentido demais para um glifo — e essa coluna é uma decisão de negócio (ver o aviso de detecção de resposta
+abaixo), não enfeite. A mesma regra vale para qualquer tabela desta skill: número e estado sempre rotulados.
 
 E pergunte de forma que a escolha de marca fique explícita:
 > "De qual identidade essa campanha deve sair? **@lubysoftware.com** (marca Luby) ou **@nearsmarter.com**
@@ -129,7 +133,11 @@ dá para fazer uma campanha **só de aquecimento**, sem convite e sem mensagem.
 > "Quer incluir aquecimento antes do convite? Eu posso **visitar o perfil** da pessoa, **curtir um post** dela e
 > **comentar um post** dela — cada um é um toque da sequência, como o convite. Um caminho que funciona bem:
 > visitar o perfil → 2 dias depois, curtir um post → 4 dias depois, comentar um post → convite. Quer assim,
-> outra ordem, ou seguimos sem aquecimento?"
+> **outra ordem**, uma campanha **só de aquecimento** (sem convite e sem mensagem), ou **seguimos sem
+> aquecimento**?"
+
+⛔ **Ofereça as quatro saídas, inclusive a de só aquecimento.** Ela é permitida de propósito e é o que a
+piloto usou — mas um usuário não-técnico não adivinha que existe se a pergunta só falar em "antes do convite".
 
 ⛔ **Diga o que é permanente ANTES de ele escolher** — não deixe para o resumo:
 > "Um aviso antes de você decidir: **o comentário é público e permanente**. Sai assinado pela pessoa dona do
@@ -167,9 +175,12 @@ Logo depois de gravar os toques, e **antes** de subir a lista, ligue a chave dos
 (`sql-receitas.md §3b (b)`). Isto é bastidor — não anuncie a chave; se precisar dizer algo, diga
 *"deixei a campanha pronta para esses toques"*.
 
-⛔ **Esta é a única janela em que o banco aceita.** Ele recusa ligar depois que as pessoas entraram, e a
-correção seria começar outra campanha do zero. Se a recusa aparecer, traduza pela tabela do `§3b (b)` e **nunca
-tente contornar**.
+⛔ **Ligue a chave AQUI, com a sequência montada e antes das pessoas.** O banco **não confere ordem** — ele
+confere três coisas no instante do `update`: campanha pausada, **zero pessoas carregadas** e idioma em todo
+passo de comentário **que já exista** (`sql-receitas.md §3b`). Por isso ligar cedo demais **passa** e não
+protege nada: num passo de comentário criado *depois*, o idioma nunca é conferido. A trava de verdade é a
+outra ponta — **depois que as pessoas entram, a chave não volta mais nessa campanha**, e a correção seria
+começar outra do zero. Se a recusa aparecer, traduza pela tabela do `§3b (b)` e **nunca tente contornar**.
 
 ⚠️ **Se você mexer nos toques depois disso** (acrescentar um comentário, trocar o idioma), a conferência do
 idioma **não roda de novo**. Antes de ativar, confira na Fase 7 que `resumo_ativacao.comentarios_sem_idioma` é

@@ -44,6 +44,32 @@ Se a campanha está **no ar**, diga com clareza: *"Essa campanha já está envia
 a receber em alguns minutos, sem etapa de revisão. Confirma?"* Só prossiga com o "sim". Se pausada, avise que
 entram paradas (seguro).
 
+### 3b. ⛔ Se a campanha tem toques de aquecimento, AVISE — o consentimento não foi dado para estas pessoas
+
+No passo 2 você descobriu os toques. Se houver **visitar o perfil**, **curtir um post** ou **comentar um post**
+(a campanha tem a chave de aquecimento ligada), **não siga em silêncio.** Quem autorizou essa campanha
+autorizou **para a lista de antes**; estas pessoas são outras, e um comentário é **público e permanente**,
+assinado por uma pessoa real.
+
+Mostre, antes de pedir o CSV, e peça um "sim" próprio:
+
+> "Essa campanha tem toques de aquecimento: **{os toques, na ordem, em português}**. Isso quer dizer que, para
+> cada pessoa nova que entrar:
+> - **{perfil}** vai **visitar o perfil** dela, e a visita **aparece para ela**;
+> - vai **curtir** e **comentar** um post dela, em **{idioma da campanha}**;
+> - o **comentário é permanente** — depois de publicado **eu não consigo apagar nem editar**. Só {perfil}
+>   consegue, à mão, entrando no post.
+>
+> Os limites por dia são do perfil, não da campanha: **{visita.teto} visitas, {curtida.teto} curtidas e
+> {comentario.teto} comentários**, somando todas as campanhas.
+>
+> Quer seguir e incluir essas pessoas?"
+
+Os toques e os tetos saem do status da campanha (`resumo_ativacao.passos` e `cotas`) — **nunca de cor**: o teto
+é do perfil e pode ter sido baixado. ⛔ Este "sim" é **separado** do "sim" do passo 3 e do 4a: um autoriza
+envio, outro o destino dos bloqueados, este o **ato público e irreversível**. Nunca junte os três numa
+pergunta só.
+
 ### 4. A planilha (CSV)
 **Primeiro MOSTRE o formato.** ⛔ **Reproduza o BLOCO CANÔNICO de `csv-leads.md` ("Modelo para MOSTRAR")** —
 o mesmo que a skill de criar usa —, escolhendo o exemplo dos canais DESTA campanha (descobertos no passo 2) e
@@ -77,15 +103,17 @@ O que **não** pode mudar na apresentação: **tirar só desta campanha** é a *
 mesmo assim** existe como opção e **nunca vem sugerida**; casamento por nome aparece como *"nome parecido (pode
 ser homônimo)"*; motivo vazio aparece como *não informado* — e você **diz** que isso enfraquece a decisão.
 
-> ### ⛔ São DUAS confirmações separadas — nenhuma engole a outra
-> | passo | o "sim" é sobre |
-> |---|---|
-> | **3** | o **estado da campanha** — "ela já está enviando, as pessoas novas recebem em minutos" |
-> | **4a** | **quem entra** — o destino de cada empresa bloqueada |
+> ### ⛔ São confirmações separadas — nenhuma engole a outra
+> | passo | o "sim" é sobre | quando existe |
+> |---|---|---|
+> | **3** | o **estado da campanha** — "ela já está enviando, as pessoas novas recebem em minutos" | sempre |
+> | **3b** | o **ato público e irreversível** — visita visível, curtida e **comentário permanente** | só se a campanha tiver toques de aquecimento |
+> | **4a** | **quem entra** — o destino de cada empresa bloqueada | se houver empresa bloqueada |
 >
-> O "sim" do passo 3 **não** vale como decisão de bloqueio, e a decisão do 4a **não** vale como autorização de
-> envio. ⛔ **Nunca junte as duas numa pergunta só** ("confirma tudo?") — isso faz o usuário aprovar envio e
-> destino de bloqueados no mesmo "sim". As duas acontecem **antes do `confirm`**.
+> Cada "sim" vale só pelo que foi perguntado: o do passo 3 **não** autoriza comentário público nem decide
+> bloqueio, e o do 4a **não** autoriza envio. ⛔ **Nunca junte duas numa pergunta só** ("confirma tudo?") —
+> isso faz o usuário aprovar, no mesmo "sim", coisas que ele avaliaria de formas diferentes. Todas acontecem
+> **antes do `confirm`**.
 
 **Nunca aplique uma decisão que o usuário não escolheu.** Com a resposta dele, uma chamada de
 `ob_block_apply_decision(job, block_id, decisao)` **por empresa**. No relato:

@@ -56,6 +56,9 @@ declare
   c_teto   constant text := '_t35_teto';
   c_fora   constant text := '_t35_fora';
   c_velho  constant timestamptz := '2000-01-01 00:00:00+00';
+  -- RF-19: o corte da feature. Campanha criada ANTES disto nao pode ter chave, passo novo
+  -- nem linha no registro. E a data do PRD desta feature (prd-comentarios-linkedin, 13/09).
+  c_corte_feature constant timestamptz := '2026-09-13 00:00:00+00';
   -- o texto do comentario vem do cenario comment_prepare_ready (corpo real da edge)
   c_text   constant text := 'Rodar os dois sistemas em paralelo por tres meses e comparar transacao por transacao e o que da seguranca para desligar o legado.';
   c_post_c constant text := 'urn:li:activity:7498558229036331009';
@@ -71,7 +74,7 @@ declare
   v_row public.ob_li_engagements%rowtype;
   v_enr public.ob_enrollments%rowtype;
   v_id uuid; v_id2 uuid;
-  v_txt text; v_n int; v_n2 int; v_q0 int; v_md5 text;
+  v_txt text; v_n int; v_n2 int; v_n3 int; v_n4 int; v_q0 int; v_md5 text;
   v_ts timestamptz; v_ts2 timestamptz; v_ts3 timestamptz;
   v_pass int := 0; v_fail int := 0; v_msgs text;
 begin
@@ -826,16 +829,39 @@ begin
     and not exists (select 1 from public.ob_li_engagements g where g.enrollment_id = v_e_off),
     v_tick::text);
 
-  -- ==================== 48: RF-44 / inercia =================================
+  -- ==================== 48: RF-44 / RF-19, pelo criterio LITERAL =============
+  -- ⚠️ Esta asercao media "zero em QUALQUER campanha real", e a PILOTO do RF-45 (24/09) tornou
+  -- essa premissa falsa: ela tem a chave ligada e os tres passos, de proposito. O criterio do
+  -- PRD nunca foi "zero em qualquer lugar" — e "0 passos novos executados em campanha criada
+  -- ANTES desta feature" (RF-19), e o corte e `created_at`, que `ob_campaigns` tem. E o mesmo
+  -- achado M-15 do review da 10.0, que ja tinha corrigido o §5.6 do GO-LIVE e nao chegou aqui.
+  -- Medir "zero em qualquer lugar" agora so teria duas saidas: reprovar para sempre, ou ser
+  -- afrouxada para nao medir nada. O criterio literal e mais forte e nao envelhece.
   select count(*) into v_n from public.ob_campaigns c
-   where c.li_engagement_steps and c.name not like '\_t35%';
+   where c.li_engagement_steps
+     and c.name not like '\_t35%'
+     and c.created_at < c_corte_feature;
   select count(*) into v_n2 from public.ob_steps s
     join public.ob_sequences q on q.id = s.sequence_id
     join public.ob_campaigns c on c.id = q.campaign_id
    where s.type in ('linkedin_visit','linkedin_react_post','linkedin_comment_post','linkedin_reply_comment')
-     and c.name not like '\_t35%';
-  insert into _t35_res values ('48 RF-44/RF-19: fora do cenario sintetico, NENHUMA campanha real tem a chave nem um passo novo na sequencia',
-    v_n = 0 and v_n2 = 0, format('com_chave=%s com_passo=%s', v_n, v_n2));
+     and c.name not like '\_t35%'
+     and c.created_at < c_corte_feature;
+  -- E o ledger fecha o circulo: nenhuma linha de engajamento pode existir em campanha anterior
+  -- a feature. Sem isto, uma campanha antiga que alguem tivesse ligado e desligado passaria.
+  select count(*) into v_n3 from public.ob_li_engagements g
+    join public.ob_campaigns c on c.id = g.campaign_id
+   where c.name not like '\_t35%' and c.created_at < c_corte_feature;
+  -- `linkedin_reply_comment` NAO esta implementado (e pulado em silencio): ele tem de ser zero
+  -- em TODA campanha, nova inclusive — aqui o "zero em qualquer lugar" continua sendo o certo.
+  select count(*) into v_n4 from public.ob_steps s
+    join public.ob_sequences q on q.id = s.sequence_id
+    join public.ob_campaigns c on c.id = q.campaign_id
+   where s.type = 'linkedin_reply_comment' and c.name not like '\_t35%';
+  insert into _t35_res values ('48 RF-44/RF-19: nenhuma campanha ANTERIOR a feature tem a chave, passo novo ou linha no registro — e reply_comment (nao implementado) e zero em qualquer campanha',
+    v_n = 0 and v_n2 = 0 and v_n3 = 0 and v_n4 = 0,
+    format('anteriores: com_chave=%s com_passo=%s com_ledger=%s | reply_comment em qualquer campanha=%s',
+           v_n, v_n2, v_n3, v_n4));
 
   -- ===================== PLACAR, com guarda (#48) ============================
   select count(*) filter (where ok), count(*) filter (where ok is not true) into v_pass, v_fail from _t35_res;

@@ -236,14 +236,41 @@ piloto do RF-45 descobriu ao cair num post que a conta já tinha comentado.
 
 | # | O que está errado | Onde | Tamanho |
 |---|---|---|---|
-| **P1** | `ob_li_engagement_status` conta na **taxa de resposta** linhas que **não publicaram** (as de `payload.achado_por`). Na piloto deu `leads_comentados = 3` quando só **2** receberam comentário daquela campanha — o denominador da meta de ≥ 8% do PRD fica inflado | `031_ob_li_engagement_status.sql`, bloco `metricas` | uma condição no `where`, e a asserção correspondente na suíte `031` |
-| **P2** | A **lista de remoção do RF-41** mistura o que a campanha publicou com o comentário que já estava no ar. Para remoção manual os dois contam — mas a lista **não diz qual é qual**, e quem for remover não sabe o que a máquina fez | mesma função, bloco `comentarios_publicados` | um campo a mais por item (a origem), e a asserção na `031` |
+| ~~**P1**~~ | ✅ **FEITO em 2026-09-25** (BUG-01 do QA). `metricas.taxa_de_resposta` exclui `payload.achado_por` **dos dois lados**; na piloto `leads_comentados` foi de 3 para **2**. `aproveitamento_da_triagem` **não** mudou, de propósito: ele mede o funil da IA, que de fato aconteceu | migration `ob_li_status_origem_pre_conferencia`, espelho `../../036_ob_li_status_origem_pre_conferencia.sql` | — |
+| ~~**P2**~~ | ✅ **FEITO em 2026-09-25** (BUG-02 do QA). Cada item de `comentarios_publicados` traz **`origem`** (`campanha` \| `ja_estava_no_ar`), e a skill de status ganhou a coluna e a tradução. A metade da edge saiu na **v8** (25/09): `payload.texto_que_sairia` guarda o texto que a campanha tinha escrito, que antes se perdia. Publicado = repositório byte a byte | mesma migration + edge v8 | — |
 | **P3** | A suíte **`015`** segue não executável: a guarda de SETUP pede **a conta da Juliana** especificamente. Desde 24/09 existe uma conta `br` ativa (Karime), então ela poderia passar a aceitar **qualquer perfil `br` ativo** | `015_roteiro_dados_reais.test.sql`, guarda de SETUP | trocar a constante por uma busca |
 | **P4** | `ob_li_budget` e `ob_li_in_window` estão **vivas no banco sem espelho em nenhum arquivo do repo** — não divergiram, simplesmente não há com o que comparar na conferência do #111 | `v2/implementacoes/` | snapshotar as duas |
 | **P5** | A edge de sonda **`ob-li-engage-probe`** (v7, morta, responde `410`) continua publicada | painel do Supabase | gesto manual da Karime — o MCP não apaga edge |
 
-⚠️ **P1 e P2 valem antes de medir a piloto pela meta de resposta**, porque é a taxa que eles distorcem. As
-consultas corrigidas, para usar enquanto a função não muda, estão em `../../GO-LIVE-comentarios-linkedin.md` §5.9.
+✅ **P1 e P2 foram feitas em 2026-09-25**, antes de a piloto ser medida pela meta de resposta — era a taxa que
+elas distorciam. O `../../GO-LIVE-comentarios-linkedin.md` §5.9 registra o que foi corrigido e o que sobrou.
+
+## O QA de 2026-09-25 (`qa_report.md`, `bugs.md`)
+
+Rodado sobre a piloto em produção: **25 dos 28 requisitos passaram**, e nenhum critério de parada do RF-45
+disparou. Reprovou por **dois defeitos Alta na medição e na lista de remoção**, mais RF-41 e RF-43 pela metade.
+Abriu **12 bugs** (2 Alta, 3 Média, 7 Baixa), dos quais P1 e P2 já estavam nesta fila como pendências.
+
+**Corrigidos no mesmo dia:** BUG-01, BUG-02 (metade de banco), BUG-03, BUG-05 (não precisou de código — o
+evento já carregava a origem), BUG-04, BUG-06, BUG-07, BUG-08, BUG-09, BUG-10, BUG-11.
+**Aberto:** só o BUG-12 (fragilidade conhecida: `achado_por` não sobrevive à truncagem de 2 KB do payload — hoje inalcançável,
+com guarda na suíte Node).
+
+**O review do bugfix (2026-10-01, [`codereview.md`](./codereview.md)): aprovado com ressalvas, tratado no
+mesmo dia.** O achado C1 (Alta) era que as três correções discriminavam a linha herdada pela **presença** de
+`payload.achado_por`, chave que a edge grava em dois casos opostos — `pre_conferencia` e **`reconcile`**, onde a
+campanha publicou. Pela presença, o `reconcile` saía da taxa dos dois lados, era rotulado "a campanha não
+publicou nada" e **nascia sem a agenda de 14 dias** (RF-39/RF-40 em silêncio). Corrigido pelo valor, nas
+migrations `ob_li_status_herdado_so_pre_conferencia` (`038`) e
+`ob_li_record_engagement_herdado_so_pre_conferencia` (escritor **v6**, `039`), contrato **#187**; mais M1 (o
+volume conta o herdado de propósito, e a skill passa a dizer a diferença), M2 (a justificativa de
+`c_end_motives` estava errada: quem impede o re-despacho é `next_watch_at = null`) e m1–m5. Nenhuma linha viva
+mudou de classificação. **Pendente:** rodar do arquivo as suítes de banco `024` (54), `029` (47) e `031`
+(**39**), já repontadas para os md5 novos — as de Node estão verdes (183/183, 62/62, 81/81 mutantes).
+
+⚠️ **O que o QA não conseguiu medir, e continua valendo:** a **taxa de resposta** precisa dos 14 dias
+(acompanhamento até 08–09/10) e **"0 contas restringidas" não tem consulta** — é observação dos perfis no
+LinkedIn. O RF-40 **nunca foi exercitado**: nenhum lead respondeu.
 
 ## Princípios que valem para todas as tarefas
 
@@ -266,7 +293,7 @@ consultas corrigidas, para usar enquanto a função não muda, estão em `../../
   com o corpo que a edge ou o tick de fato mandam.
 - **Espelho honesto.** Cada migration e cada versão de edge publicada ganha snapshot em `../../` (próximo número livre a
   partir de `021_`; a edge em `../../edge-functions/ob-li-engage/index.ts`). O `../../../INDEX.md` é atualizado, e os
-  contratos novos entram no `../../README.md` continuando a numeração (próximo: **#183**).
+  contratos novos entram no `../../README.md` continuando a numeração (próximo: **#188** — o bugfix de 25/09 usou #184, #185 e #186, e o C1 do review dele, em 01/10, usou #187).
   ⚠️ **Desde a 7.0, republicar a edge não cabe numa chamada da ferramenta** (#162): o `index.ts` tem 136.417 bytes —
   o caminho provado é a CLI do Supabase, que lê do disco. Toda
   tarefa que mexer nela precisa combinar antes por onde vai publicar (painel, CLI, ou outra via que leia do disco).

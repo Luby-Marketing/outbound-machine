@@ -1,4 +1,11 @@
 -- =============================================================================
+-- ⚠️⚠️ PARCIALMENTE SUPERADO em 2026-09-25 (BUG-03 do QA). ⚠️⚠️
+-- `ob_li_record_engagement` aqui e a **v4** (`19582e53...`), morta desde 25/09: o vivo e a
+-- **v5**, em `037_ob_li_record_engagement_herdado.sql` (um `done` de comentario com
+-- `payload.achado_por` NAO agenda o acompanhamento, e `herdado` entrou em `c_end_motives`).
+-- A guarda deste arquivo recusa rodar contra o corpo vivo - NAO E REGRESSAO, nao o reaplique.
+-- O que continua VALENDO aqui: `ob_li_comment_watch` (inalterada) e o restante do arquivo.
+-- =============================================================================
 -- 029_ob_li_comment_watch.sql
 -- Visitar, curtir e comentar como passos da cadencia  |  Tarefa 6.0
 --

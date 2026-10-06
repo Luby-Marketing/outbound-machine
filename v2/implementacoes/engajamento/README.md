@@ -3542,13 +3542,96 @@ passam na reaplicação do validador do RF-36. O detalhe está em
 de verdade: o passo de comentário do Rodrigo caiu no post da Febraban
 (`urn:li:activity:7498558229036331009`, o mesmo da curtida viva da 3.0 do v1), que **a conta da Karime já tinha
 comentado antes**. A edge achou o comentário, gravou `done` com o `comment_id` dele,
-`payload.achado_por = 'pre_conferencia'`, **`posted: false`**, e — como o texto encontrado diferia do que ia
+`payload.achado_por = 'pre_conferencia'`, e — como o texto encontrado diferia do que ia
 sair — **substituiu o `comment_text` pelo que está de fato no ar** (`texto_divergente: true`), para a lista de
 remoção do RF-41 não mentir. Isso está correto. A consequência não estava prevista: **a auditoria do RF-36 e a
 taxa de resposta precisam excluir as linhas com `payload.achado_por`**, senão medem texto que a feature não
 escreveu. Na piloto, `metricas.taxa_de_resposta.leads_comentados` deu **3** quando só **2** receberam comentário
-daquela campanha. As consultas corrigidas estão em `GO-LIVE-comentarios-linkedin.md` §5.9, com os dois ajustes
-pendentes.
+daquela campanha.
+
+⛔ **O discriminador é `payload.achado_por`, e só ele.** A linha **não** carrega `payload.posted`: esse campo
+só existe no corpo da resposta HTTP da edge (`index.ts:1341` e `:1359`), nunca no registro. Até 2026-09-25
+quatro documentos afirmavam o contrário, e uma auditoria escrita a partir deles (`payload->>'posted'`) devolve
+zero linhas e conclui que nada foi herdado — BUG-04 do QA de 25/09.
+
+**184. O leitor da linha herdada é que decide o que ela significa — e cada um decidiu diferente.** O QA de
+2026-09-25 achou **cinco** leitores tratando a linha herdada como publicação desta campanha. Os três
+corrigidos no mesmo dia:
+- `ob_li_engagement_status.metricas.taxa_de_resposta` **exclui** `achado_por` dos dois lados (migration
+  `ob_li_status_origem_pre_conferencia`, snapshot `036`). `aproveitamento_da_triagem` **não** exclui, de
+  propósito: ele mede o funil da IA, que de fato analisou, aprovou e escreveu.
+- `comentarios_publicados` ganhou **`origem`** (`campanha` | `ja_estava_no_ar`), e a skill de status, a coluna.
+  Os dois tipos seguem na lista de remoção do RF-41, porque para apagar à mão os dois contam.
+- O evento `li_post_commented` **já carregava** `achado_por` no payload (o evento herda o payload da linha) —
+  não precisou de mudança; o que faltava era alguém dizer isso e uma asserção fixando.
+
+**185. `done` de comentário da PRÉ-CONFERÊNCIA não agenda o acompanhamento** (`ob_li_record_engagement` **v5**,
+migration `ob_li_record_engagement_nao_acompanha_herdado`, snapshot `037`; **corrigido em 01/10 pela v6 /
+`039`, #187** — a condição era a presença de `achado_por` e passou a ser o valor `'pre_conferencia'`, porque o
+`reconcile` grava a mesma chave num caso oposto). Antes agendava sempre, e na piloto a
+thread do comentário antigo foi lida **duas vezes**: uma resposta teria virado `li_comment_reply_received` mais
+um aviso no Discord dizendo "Campanha: …" e "Comentário que publicamos", as duas falsas — e ler a thread é
+tratamento de dado pessoal de terceiro por um ato que não houve (a mesma razão da decisão 12). `herdado` entrou
+em `c_end_motives`, o que libera o `watch_expired` a encerrar uma linha já agendada. ⚠️ **Esta frase dizia
+"o que também impede o re-despacho, porque a guarda do `watch_dispatched` já consulta essa lista", e isso é
+falso** (M2 do review de 01/10): aquela guarda olha `lead_replied_at`, `comment_gone_at` e `next_watch_at is
+null`; quem consulta `c_end_motives` é o `watch_read`. **Quem impede o re-despacho é `next_watch_at = null`.**
+A linha da piloto foi encerrada pelo **escritor único**
+(#16) com `watch_expired {"motivo":"herdado"}`, nunca por `UPDATE`. Custo aceito e escrito: se o lead responder
+ao comentário herdado, ninguém fica sabendo. Decisão da Karime, 2026-09-25.
+
+**186. O texto que a campanha escreveu não se perde mais quando a pré-conferência troca o `comment_text`**
+(edge `ob-li-engage` **v8**, publicada pela CLI em 2026-09-25 — 138.010 bytes, `da22f879…`, publicado =
+snapshot byte a byte). Quando o comentário encontrado tem texto diferente, a edge continua trocando o
+`comment_text` pelo que está **de fato no ar** (para a lista de remoção do RF-41 não mentir) — mas agora
+guarda o original em **`payload.texto_que_sairia`**. Antes ele desaparecia: o texto aprovado pelo validador e
+pelo juiz não existia em nenhum outro lugar do sistema, e com ele ia embora a rastreabilidade do que a máquina
+produziu.
+- ⚠️ **Limitado a 400 caracteres, não a 1250** — e isso é contrato, não arbitrariedade. O `payload` tem CHECK de
+  2 KB e o escritor **trunca** em vez de falhar, reconstruindo o payload só com os carimbos da função. `achado_por`
+  **não é carimbo**: um payload que estourasse o teto o perderia em silêncio, e com ele voltariam a taxa errada
+  (#184), a origem errada e a agenda indevida (#185). Nosso texto é limitado pelo validador do RF-36 a 300
+  caracteres, então 400 cabe com folga. **Nunca aumente esse número** sem antes fazer `achado_por` sobreviver à
+  truncagem — e note que pô-lo em `c_stamps` **não serve**: os carimbos são tirados do patch e restaurados da
+  linha, o que impediria a edge de gravá-lo. Registrado como BUG-12 em `tasks/prd-comentarios-linkedin/bugs.md`.
+- ⚠️ **`comment_language` continua descrevendo o idioma do PASSO**, de propósito. Numa linha herdada ele pode
+  divergir do `comment_text`. Quem conta a história é o par `origem` (#184) + `texto_que_sairia`.
+- **O caminho de texto divergente não tinha teste nenhum** até 25/09 — nem Node, nem banco —, e é o que
+  reescreve o registro. Agora tem: asserção **82b** da `ob-li-engage.unit.test.mjs` (183/183).
+
+**187. `payload.achado_por` tem DOIS autores na edge, e eles querem coisas opostas — o discriminador é o
+VALOR, nunca a presença da chave.** (C1 do review de 2026-10-01; migrations
+`ob_li_status_herdado_so_pre_conferencia` e `ob_li_record_engagement_herdado_so_pre_conferencia`, espelhos
+`038` e `039`, escritor **v6**.) O bugfix de 25/09 (#184, #185) testou `payload ? 'achado_por'`, e a edge grava
+essa chave em dois casos **opostos**:
+
+| valor | o que aconteceu | o que os leitores devem fazer |
+|---|---|---|
+| `pre_conferencia` (`index.ts:1298`) | a conta **já tinha** aquele comentário no post; esta campanha **não publicou nada** | fora da taxa de resposta, `origem = ja_estava_no_ar`, **sem** acompanhamento |
+| `reconcile` (`index.ts:1451`) | **o POST SAIU** e deu timeout/rede/5xx; a linha virou `uncertain`, e o reconcile foi procurar. A pré-conferência **provada**, antes do POST, já havia dito que a conta não tinha comentário ali — logo o que o reconcile acha é **o nosso** | conta na taxa, `origem = campanha`, **com** acompanhamento de 14 dias |
+
+Pela presença, a linha do `reconcile` saía da taxa pelos dois lados, aparecia na lista de remoção do RF-41
+dizendo "a campanha não publicou nada" e **nascia sem agenda** — isto é, **RF-39 e RF-40 deixavam de valer em
+silêncio justamente no comentário cujo envio foi incerto**. Nenhuma linha viva estava nesse caso (a única com
+`achado_por` em 01/10 era a da piloto, `pre_conferencia`), então o conserto não mudou dado nenhum.
+- **Valor desconhecido é tratado como "a campanha publicou"** nos três leitores: só o marcador explícito da
+  pré-conferência tira uma linha do que a campanha fez. É a direção segura — o erro que sobra é contar demais
+  na lista de remoção, não deixar um comentário sem acompanhamento nem fora da auditoria do RF-36.
+- **Por que nenhum teste pegou:** a asserção 97 da suíte Node exercitava `reconcile → done` conferindo só
+  `status` e `comment_id`, e a 38 da `031` — escrita no mesmo dia **para este assunto** — usava a fixture da
+  pré-conferência. Agora a 97 fixa o valor e **captura o cenário** `comment_reconcile_achou_o_nosso` (#77), que
+  a `031` reexecuta na asserção **39**: `origem = campanha`, agenda presente, denominador 5 → 6 e
+  acompanhamento 1 → 2, com a linha herdada seguindo fora dos dois.
+- ⚠️ **Decisão escrita, do mesmo review (M1):** `volume.comentario.concluidos` e `leads_alcancados`
+  **continuam** contando a linha herdada, porque o **passo** de fato terminou. Quem separa é a lista de remoção,
+  pelo `origem` — e a skill de status passou a escrever a diferença na mesma linha ("3 toques concluídos, dos
+  quais 1 já estava no ar ⇒ 2 publicados"), senão a mesma tela mostra 3 no volume e 2 na taxa sem explicação.
+- ⚠️ **Correção de registro (M2):** o cabeçalho do `037` e o contrato #185 diziam que `herdado` em
+  `c_end_motives` "impede o re-despacho, porque a guarda do `watch_dispatched` já consulta essa lista". **É
+  falso:** essa guarda olha `lead_replied_at`, `comment_gone_at` e `next_watch_at is null` — quem consulta
+  `c_end_motives` é o `watch_read`. Quem impede o re-despacho é **`next_watch_at = null`**, que o
+  `watch_expired` grava e que a fila do cron nunca seleciona. O comportamento sempre esteve certo; o registro é
+  que estava errado — e é dele que sai o próximo patch (#168).
 
 **181. `net._http_response` não é fonte de verdade sobre um passo — o ledger é.** Uma resposta sem status
 (timeout de 5.000 ms) apareceu durante a piloto e foi atribuída ao ramo de engajamento; estava **errado**.

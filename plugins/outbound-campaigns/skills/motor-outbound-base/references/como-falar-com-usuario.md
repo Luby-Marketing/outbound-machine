@@ -32,6 +32,10 @@ detalhe de negócio e PERGUNTE**, oferecendo um default como ponto de partida qu
 | "`daily_visit_cap` / `daily_step_like_cap` / `daily_comment_cap`" | "quantas visitas / curtidas / comentários por dia, por perfil" |
 | "triagem / `screening` / descarte por família" | "a leitura que a IA faz do post antes de comentar" |
 | "`li_engage:sem_post_elegivel`" | "não achei nenhum post que dê para comentar" |
+| "`li_engage:perfil_nao_encontrado`" | "não consegui abrir o perfil dessa pessoa" |
+| "`li_engage:opt_out`" | "a pessoa pediu para não receber" |
+| "`li_engage:sem_idioma`" | "esse toque ficou sem idioma definido, e por isso nunca comenta" |
+| "`achado_por` / `origem: ja_estava_no_ar`" | "esse perfil já tinha comentado esse post antes — a campanha só encontrou, e não publicou nada" |
 
 Se precisar citar um dado técnico por transparência, cite entre parênteses e curto — nunca como a mensagem
 principal.
