@@ -51,14 +51,27 @@ md5sum 031_ob_li_engagement_status.test.sql 024_ob_li_engage_adiamento.test.sql 
 A regra do projeto é **rodar o arquivo salvo** (#90/#110), e o placar vale quando sai de uma rodada real.
 Duas vias:
 
-**a) `psql`** — a mais direta, porque lê do disco:
+**a) SQL Editor do painel — o caminho recomendado** (não precisa instalar nada nem digitar senha; `psql`
+não está instalado nesta máquina, conferido em 08/10):
+
+1. Abra <https://supabase.com/dashboard/project/pbvjsixlqnuzcnqahbxu/sql/new>
+2. Abra o arquivo da suíte no editor de texto, **Ctrl+A**, **Ctrl+C** (são 50–71 KB; copie tudo)
+3. Cole no SQL Editor e rode (**Ctrl+Enter**)
+4. **O resultado bom é um ERRO vermelho** com `PLACAR … PASS`. O `raise exception` final é o placar **e** a
+   limpeza: é ele que desfaz tudo. Se aparecer "Success, no rows returned", algo foi colado pela metade.
+
+**b) `psql`**, se um dia estiver instalado — lê do disco direto:
 
 ```bash
 cd v2/implementacoes/engajamento
 psql "$DB_URL" -v ON_ERROR_STOP=0 -f 031_ob_li_engagement_status.test.sql
 ```
 
-**b) SQL Editor do painel do Supabase** — colar o arquivo inteiro e executar.
+Antes de colar, se quiser que o placar seja **prova** e não só um número, confirme que o arquivo é o certo:
+
+```bash
+cd v2/implementacoes/engajamento && md5sum 031_ob_li_engagement_status.test.sql
+```
 
 **As três terminam em erro de propósito:** o `raise exception` final **é** o placar e é também a limpeza
 (rollback). Ler `PLACAR 031 … 39/39 PASS` na mensagem de erro é o resultado bom.
@@ -71,6 +84,12 @@ psql "$DB_URL" -v ON_ERROR_STOP=0 -f 031_ob_li_engagement_status.test.sql
   enfileira `pg_net` dentro da transação desfeita) e **apaga a linha `LI_PUSH_SECRET` do Vault numa
   subtransação** que volta atrás na mesma asserção (a 23 confere a volta). Rode uma por vez, não em paralelo.
 - A **`031`** não tem nada disso: fixture sintética (`_t31`), sem modo real do cron.
+
+⚠️ **Janela a evitar para a `029` enquanto a piloto não fecha:** amanhã (09/10) entre **09:00 e 09:40 SP** as
+duas últimas checagens da piloto estarão **vencidas e dentro da janela** da conta `br`. O modo real da `029`
+as pegaria na própria transação — nada persiste (o `pg_net` é transacional, #51), mas se ela estiver segurando
+a linha quando o cron das `:37` rodar, o cron pula (`SKIP LOCKED`) e a leitura final atrasa uma hora. Rode a
+`029` **hoje** (as checagens só vencem às 20:38/20:54 SP) **ou depois das 09:45 SP de amanhã**.
 
 ## Depois: o que eu confiro
 
