@@ -4,14 +4,15 @@ description: >-
   Base do motor de outbound da Luby (ob_*, Supabase nearsmart pbvjsixlqnuzcnqahbxu): contrato das tabelas e dos
   tipos de toque, receitas SQL, guia de copy/idioma, contrato de CSV, enriquecimento, e a REGRA DE LINGUAGEM com
   o usuário. Esta é a skill-base — as skills criar-campanha-outbound, adicionar-leads-campanha,
-  status-campanha-outbound e engajamento carregam ELA PRIMEIRO. Triggers: contrato do motor ob_*, como funciona a outbound
-  machine, receitas de campanha, referência do motor de campanhas.
+  status-campanha-outbound, bloqueio-empresas, engajamento e lista-cold-call carregam ELA PRIMEIRO. Triggers:
+  contrato do motor ob_*, como funciona a outbound machine, receitas de campanha, referência do motor de campanhas.
 ---
 
 # Base do motor de outbound (`ob_*`)
 
-Skill-base do plugin `outbound-campaigns`. As skills de tarefa (criar / adicionar leads / status /
-engajamento) **carregam esta skill primeiro** para ter o contrato do motor e a forma certa de falar com o usuário.
+Skill-base do plugin `outbound-campaigns`. As skills de tarefa (criar / adicionar leads / status / bloqueio /
+engajamento / lista de ligação) **carregam esta skill primeiro** para ter o contrato do motor e a forma certa de
+falar com o usuário.
 
 **Projeto-alvo:** Supabase `pbvjsixlqnuzcnqahbxu` (nearsmart), sempre via `execute_sql`. Nunca outro projeto.
 

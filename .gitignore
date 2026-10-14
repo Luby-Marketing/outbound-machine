@@ -13,6 +13,8 @@ v2/campanhas/
 !plugins/outbound-campaigns/skills/motor-outbound-base/assets/modelo-leads.csv
 *.xlsx
 *.xls
+# Painéis da lista de ligação gerados pela skill (o modelo, sem dados, é painel-template.html)
+cold-call-*.html
 
 # Segredos e config local
 .env
