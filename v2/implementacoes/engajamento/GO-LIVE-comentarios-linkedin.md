@@ -524,3 +524,20 @@ em `br` e `us`) e a cobertura das suítes `029` (47/47) e Node. **Isto é uma la
 
 **Decisões que isto abre, e que não são técnicas:** devolver ou não o teto de comentário da conta da Karime
 para 8 (hoje 5), e se a próxima rodada vai ter volume suficiente para a meta de ≥ 8% querer dizer algo.
+
+### 5.10.1 — O teto da conta: DECIDIDO em 2026-10-14
+
+**O `daily_comment_cap` da conta da Karime FICA em 5.** Não é mais “teto de piloto”: é o teto normal daquela
+conta. As outras 14 seguem em 8 — conferido no `li_senders` em 14/10, com os tetos de visita (30) e de reação
+(80) iguais em todas.
+
+Duas consequências que importam, e nenhuma delas pede código:
+
+- O resumo de ativação continua **certo** ao dizer que a piloto roda com **5 comentários**
+  (`criar-campanha-outbound/SKILL.md`; a suíte `034` trava esse literal). Se o teto subisse, o texto e a suíte
+  mudariam juntos.
+- O passo “devolver o `daily_comment_cap` ao valor anterior” do §5 **não tem mais o que devolver** nesta
+  conta. Ele continua valendo para qualquer conta que receba um teto de piloto no futuro.
+
+A decisão de **volume da próxima rodada** continua aberta — é ela, não o teto, que decide se a meta de ≥ 8%
+passa a querer dizer algo.

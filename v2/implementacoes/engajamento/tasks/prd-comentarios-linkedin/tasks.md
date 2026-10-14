@@ -121,6 +121,10 @@ depois de 2026-10-02 pode não haver o que pausar, ou pode haver rotina nova.
 1. **(2026-09-14) O plugin 0.5.0 só é publicado depois do resultado da piloto.** A 9.0 escreve as skills numa branch
    sem merge em `main`; o roteiro e a piloto da 10.0 rodam com o plugin local (`claude --plugin-dir`). Publicar é um ato
    de git (#113), e é nesse momento que o time passa a conseguir montar campanha com comentário em qualquer conta.
+   - ✅ **Publicado em 2026-10-14, como 0.6.0** (PR **#12**). A 0.6.0 **contém** a 0.5.0: o branch
+     `feat/passos-engajamento-plugin-0.5.0` é ancestral do `feat/cold-call-plugin-0.6.0`, então o ato de git que
+     faltava publicou as duas frentes de uma vez. O time passa a ver a versão nova com `/plugin marketplace update`.
+     A frente **conexões** ficou fora de propósito (em construção, só na árvore de trabalho).
 2. **(2026-09-14) A 4.0 inclui uma avaliação dos prompts** com um conjunto rotulado de publicações e textos sintéticos,
    contra os modelos reais. Os testes com mock provam o código; só a avaliação mede a barreira que existe antes do ato
    público.
@@ -228,6 +232,15 @@ depois de 2026-10-02 pode não haver o que pausar, ou pode haver rotina nova.
       do RF-42**, lida por uma pessoa antes de ativar a campanha. Registrado como limite, não como bug aberto.
     - **Onde está a prova:** `../../ob-li-engage.prompt-eval.json`, em `resultados.revisao_humana_rodada_5` e no
       campo `revisao_humana` de cada um dos 6 textos.
+
+14. **(2026-10-14, decisão da Karime) O teto de comentário da conta dela FICA em 5**, e não volta para 8. O 5 deixa de
+    ser “teto de piloto” e passa a ser o teto normal daquela conta; as outras 14 seguem em 8.
+    - **Por quê:** a piloto fechou **0 de 2** (§5.10 do GO-LIVE). Subir o teto aumentaria o volume de ato público
+      **permanente** por dia numa conta cujo retorno ainda não tem evidência nenhuma; o que falta para a meta de ≥ 8%
+      significar algo é **volume de leads na rodada**, que não depende deste teto.
+    - **O que isto fecha:** o resumo de ativação continua certo ao dizer **5 comentários** (a `034` trava o literal) e
+      o “devolver o teto ao valor anterior” do §5 do GO-LIVE não tem mais o que devolver nesta conta.
+    - **O que continua aberto:** o **volume da próxima rodada**.
 
 ## Pendências abertas, achadas pela piloto (2026-09-25)
 
