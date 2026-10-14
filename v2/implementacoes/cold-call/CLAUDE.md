@@ -69,9 +69,7 @@ arranjo que a regra going-forward do [`../../README.md`](../../README.md) proíb
 conferência de negócio do dono pendente; a 6.0 — régua no início, planilha com 21 colunas, cargo e LinkedIn
 pelo cadastro — veio de um pedido do dono depois da 5.0). O QA de 14/10 reprovou a 0.6.0 por cinco bugs, todos
 corrigidos no mesmo dia ([`bugs.md`](tasks/prd-cold-call/bugs.md); migração `020`, D37 e D38). Próximos passos,
-todos do dono: **responder a 5.6** (o resumo bate e o topo da lista serve ao comercial?); o commit (a 0.6.0
-está por cima da 0.5.0, ainda fora da `main`, e o `git status` mistura outras frentes — inventário no
-[`05_task.md`](tasks/prd-cold-call/05_task.md)); depois do merge, alguém do time instalar pelo GitHub e
+todos do dono: **responder a 5.6** (o resumo bate e o topo da lista serve ao comercial?); alguém do time instalar pelo GitHub (a 0.6.0 está na `main` desde 14/10, PR #12) e
 gerar uma lista; conferir a primeira execução agendada da busca de telefone (15/10); e, se quiser, mudar o
 tratamento da cópia da lista que o Claude Code guarda no histórico da sessão (hoje a skill avisa e não
 mexe). Depois disso, o que sobra é a fase 2 do PRD.
@@ -131,19 +129,16 @@ ela toca ganhou dado real, **rode o bloco 3 do arquivo** antes de confiar nele �
 subtransação encerrada por exceção proposital. Uma escrita real concorrente nas tabelas de apoio (o webhook do
 Apollo, uma entrega registrada) faz a 110 falhar; rode de novo.
 
-## A skill e o comando ainda não estão publicados
+## Publicação (PR #12, 14/10/2026)
 
 `/cold-call` e a skill `lista-cold-call` existem em
-[`../../../plugins/outbound-campaigns/`](../../../plugins/outbound-campaigns/) e estão commitados na branch
-`feat/cold-call-plugin-0.6.0` (14/10), **sem merge** na `main`. Ou seja: **só funcionam na máquina onde o plugin é
-carregado da pasta local**; ninguém do time os vê pelo marketplace até o merge e o
-`/plugin marketplace update`.
+[`../../../plugins/outbound-campaigns/`](../../../plugins/outbound-campaigns/) e estão na `main` desde 14/10/2026
+(PR #12, junto com a 0.5.0). Cada máquina recebe pelo `/plugin marketplace update`.
 
-Desde a tarefa 5.0 (14/10) está tudo **pronto para publicar**: `plugin.json` na **0.6.0** (é a mudança de
-versão que faz o time receber os arquivos), README do plugin com os limites, catálogo do marketplace e
-`INDEX.md` atualizados. Duas coisas a saber antes do merge: a 0.6.0 foi escrita **por cima da 0.5.0**,
-que ainda não está na `main` (publicar uma é publicar a outra); e o caminho do GitHub nunca foi testado
-de ponta a ponta — depois do merge, alguém do time roda `/plugin marketplace update` e um `/cold-call us`.
+`plugin.json` na **0.6.0** (é a mudança de versão que faz o time receber os arquivos), README do plugin
+com os limites, catálogo do marketplace e `INDEX.md` atualizados. A 0.6.0 foi escrita **por cima da 0.5.0**
+e as duas saíram juntas. O caminho do GitHub ainda não foi testado de ponta a ponta: alguém do time roda
+`/plugin marketplace update` e um `/cold-call us`.
 
 Publicar é o gesto que entrega a feature ao time — e, como a skill lê dado pessoal e grava entrega, é também
 o gesto que precisa de decisão, não de inércia.

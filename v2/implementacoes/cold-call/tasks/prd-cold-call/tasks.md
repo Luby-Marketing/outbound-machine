@@ -6,7 +6,7 @@
 - [x] 2.0 Skill `/cold-call` no plugin: resumo, CSV e registro da lista — [02_task.md](02_task.md)
 - [x] 3.0 Painel de consulta (artifact) — [03_task.md](03_task.md) *(desde 14/10/2026, só em arquivo: D29)*
 - [x] 4.0 Enriquecimento de telefone: recebimento, disparo, piloto e cron — [04_task.md](04_task.md) *(14/10/2026; review tratado; a primeira execução agendada, em 15/10, fica por conferir)*
-- [x] 5.0 Publicação e validação de ponta a ponta — [05_task.md](05_task.md) *(14/10/2026; review tratado; ficam com o dono a conferência de negócio da 5.6, o commit da 0.6.0 e, depois do merge, a instalação pelo GitHub)*
+- [x] 5.0 Publicação e validação de ponta a ponta — [05_task.md](05_task.md) *(14/10/2026; review tratado; commit e merge feitos em 14/10, PR #12; ficam com o dono a conferência de negócio da 5.6 e a primeira instalação pelo GitHub)*
 - [x] 6.0 Lista mais completa e régua à vista (pedido do dono depois da 5.0) — [06_task.md](06_task.md) *(14/10/2026; o M1 do review virou a migração `020` no bugfix do QA, D37)*
 
 ## Ordem e dependências
