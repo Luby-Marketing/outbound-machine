@@ -80,6 +80,10 @@ REVOKE ALL ON public.ob_campaign_metrics FROM anon, authenticated, PUBLIC;
 GRANT SELECT ON public.ob_campaign_metrics TO service_role;
 
 -- ── 2) HEALTH de campanha: está fluindo? backlog, erros, parkeados, último envio ──
+-- ⚠️ SUPERADA em 2026-09-17 por ../engajamento/028_ob_campaign_health_engajamento.sql
+--    (prd-comentarios-linkedin, tarefa 5.0): last_dispatch_at passou a contar também
+--    li_profile_visited, li_post_liked e li_post_commented. O texto abaixo é o de ANTES
+--    (md5 do pg_get_viewdef 5358ad6b…); a definição viva é a da 028 (1baf6c76…).
 CREATE OR REPLACE VIEW public.ob_campaign_health AS
 SELECT
   c.id AS campaign_id, c.name AS campaign_name, c.status AS campaign_status,

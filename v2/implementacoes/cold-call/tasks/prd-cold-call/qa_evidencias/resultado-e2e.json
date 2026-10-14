@@ -1,0 +1,344 @@
+[
+ {
+  "id": "T00",
+  "desc": "testes.html (suíte do projeto, modelo atual): placar",
+  "ok": true,
+  "detalhe": "240 de 240 testes passaram"
+ },
+ {
+  "id": "E01",
+  "desc": "cheio: aba Todos mostra todas as pessoas, na ordem da planilha",
+  "ok": true,
+  "detalhe": "120/120"
+ },
+ {
+  "id": "E02",
+  "desc": "cheio: resumo do topo com as 4 faixas e as contagens",
+  "ok": true,
+  "detalhe": "Ligar urgente4 | Ligar16 | Aquecer20 | Cadência80 |  | Com telefone60 | Novas96 | Subiram de faixa4 | Com ponto de atenção3"
+ },
+ {
+  "id": "E03",
+  "desc": "cheio: rótulos das abas",
+  "ok": true,
+  "detalhe": "(120) (50)"
+ },
+ {
+  "id": "E04",
+  "desc": "cheio: nenhum erro de JavaScript no console",
+  "ok": true,
+  "detalhe": ""
+ },
+ {
+  "id": "E05",
+  "desc": "cheio: nenhuma requisição para fora (dado pessoal não sai)",
+  "ok": true,
+  "detalhe": ""
+ },
+ {
+  "id": "E06",
+  "desc": "título da página = título da lista",
+  "ok": true,
+  "detalhe": "Lista de ligação Brasil e EUA 13/10/2026 (fictícia)"
+ },
+ {
+  "id": "E07",
+  "desc": "cheio: 12 combinações de filtro (mercado × novos × telefone), clicadas, nas duas abas",
+  "ok": true,
+  "detalhe": "12/12 "
+ },
+ {
+  "id": "E08",
+  "desc": "cheio: \"Limpar filtros\" aparece com filtro ligado, devolve a lista inteira e põe o foco no primeiro filtro",
+  "ok": true,
+  "detalhe": "visivel=true n=120 foco=m-todos"
+ },
+ {
+  "id": "E09",
+  "desc": "abas: setas, Home e End trocam a aba e o foco (padrão ARIA tabs); #top50 na URL",
+  "ok": true,
+  "detalhe": "[[\"aba-top50\",\"true\",false,\"#top50\"],[\"aba-todos\",\"true\",false],\"aba-top50\",\"aba-todos\"]"
+ },
+ {
+  "id": "E10",
+  "desc": "abas: só a aba ativa entra na ordem do Tab (roving tabindex)",
+  "ok": true,
+  "detalhe": "0,-1"
+ },
+ {
+  "id": "E11",
+  "desc": "copiar telefone: botão confirma, leitor de tela é avisado e o número vai para a área de transferência",
+  "ok": true,
+  "detalhe": "rotulo=Copiado aviso=\"Telefone de Ana \"Nina\" Exemplo copiado\" igual=true"
+ },
+ {
+  "id": "E12",
+  "desc": "copiar telefone: o botão volta a \"Copiar\" depois de 2,5 s",
+  "ok": true,
+  "detalhe": ""
+ },
+ {
+  "id": "E13",
+  "desc": "copiar telefone: nome acessível diz de quem é o telefone",
+  "ok": true,
+  "detalhe": "Copiar telefone de Ana \"Nina\" Exemplo"
+ },
+ {
+  "id": "E14",
+  "desc": "links (site, LinkedIn da empresa e da pessoa): só https, nova aba com noopener/noreferrer e aviso \"abre em nova aba\" para leitor de tela",
+  "ok": true,
+  "detalhe": "265 links, 0 fora"
+ },
+ {
+  "id": "E15",
+  "desc": "LinkedIn da pessoa: quantos viram link (esperado do gerador)",
+  "ok": true,
+  "detalhe": "96/96"
+ },
+ {
+  "id": "E16",
+  "desc": "site e LinkedIn da empresa: quantos viram link (esperado do gerador)",
+  "ok": true,
+  "detalhe": "site 84/84 · li 85/85"
+ },
+ {
+  "id": "E17",
+  "desc": "texto hostil do conjunto fictício (<script>, \"><img>) aparece como texto, sem executar",
+  "ok": true,
+  "detalhe": "[true,0]"
+ },
+ {
+  "id": "E18",
+  "desc": "pontos em branco: traço visível e \"sem sinal no período\" para leitor de tela",
+  "ok": true,
+  "detalhe": ""
+ },
+ {
+  "id": "A01",
+  "desc": "axe-core WCAG 2.2 A/AA — cheio, tema claro, desktop",
+  "ok": true,
+  "detalhe": "[]"
+ },
+ {
+  "id": "A01i",
+  "desc": "axe-core — itens para revisão manual (incomplete), tema claro",
+  "ok": true,
+  "detalhe": "[]"
+ },
+ {
+  "id": "A02",
+  "desc": "axe-core boas práticas (não é WCAG) — cheio, claro",
+  "ok": true,
+  "detalhe": "[]"
+ },
+ {
+  "id": "K01",
+  "desc": "teclado: todo elemento focado pelo Tab tem contorno de foco visível (2.4.7)",
+  "ok": true,
+  "detalhe": "60 paradas; sem contorno: []"
+ },
+ {
+  "id": "K02",
+  "desc": "teclado: ordem do Tab do topo (ajuda → filtros → abas → painel → pessoas)",
+  "ok": true,
+  "detalhe": "Como ler esta lista → m-todos → f-novos → f-tel → aba-todos → painel-todos → Site da empresa Empresa Exemplo 2 (abre  → LinkedIn da empresa Empresa Exemplo 2 (a → Copiar telefone de Ana \"Nina\" Exemplo → LinkedIn de Ana \"Nina\" Exemplo (abre em  → Site da empresa Acme; Filial Fictícia (a → LinkedIn da empresa Acme; Filial Fictíci → Copiar telefone de Pessoa Fictícia 002 → LinkedIn de Pessoa Fictícia 002 (abre em"
+ },
+ {
+  "id": "K03",
+  "desc": "tamanho de alvo ≥ 24×24 px nos controles focáveis (2.5.8, verificação direta)",
+  "ok": false,
+  "detalhe": "[{\"tag\":\"summary\",\"id\":\"\",\"cls\":\"\",\"nome\":\"Como ler esta lista\",\"contorno\":true,\"w\":141,\"h\":22},{\"tag\":\"input\",\"id\":\"m-todos\",\"cls\":\"\",\"nome\":\"\",\"contorno\":true,\"w\":17,\"h\":17},{\"tag\":\"input\",\"id\":\"f-novos\",\"cls\":\"\",\"nome\":\"\",\"contorno\":true,\"w\":17,\"h\":17},{\"tag\":\"input\",\"id\":\"f-tel\",\"cls\":\"\",\"nome\":\"\",\"contorno\":true,\"w\":17,\"h\":17},{\"tag\":\"a\",\"id\":\"\",\"cls\":\"\",\"nome\":\"Site da empresa Empresa Exemplo 2 (abre \",\"contorno\":true,\"w\":23,\"h\":24},{\"tag\":\"a\",\"id\":\"\",\"cls\":\"\",\"nome\":\"LinkedIn de Ana \\\"Nina\\\" Exemplo (abre em \",\"contorno\":true,\"w\":56,\"h\":20}]"
+ },
+ {
+  "id": "E19",
+  "desc": "\"Voltar ao topo\" sobe e devolve o foco à aba ativa",
+  "ok": true,
+  "detalhe": "[0,\"aba-top50\"]"
+ },
+ {
+  "id": "E20",
+  "desc": "filtro sem ninguém: (sem combinação vazia no conjunto cheio)",
+  "ok": true,
+  "detalhe": "coberto no us.html"
+ },
+ {
+  "id": "V-cheio, escuro (prefers-color-scheme), desktop",
+  "desc": "sem rolagem horizontal — cheio, escuro (prefers-color-scheme), desktop",
+  "ok": true,
+  "detalhe": "1280 ≤ 1280"
+ },
+ {
+  "id": "V-fundo-cheio, escuro (prefers-color-scheme), desktop",
+  "desc": "tema escuro aplicado pela preferência do sistema — cheio, escuro (prefers-color-scheme), desktop",
+  "ok": true,
+  "detalhe": "rgb(15, 21, 27)"
+ },
+ {
+  "id": "A-cheio, escuro (prefers-color-scheme), desktop",
+  "desc": "axe-core WCAG 2.2 A/AA — cheio, escuro (prefers-color-scheme), desktop",
+  "ok": true,
+  "detalhe": "[]"
+ },
+ {
+  "id": "V-cheio, claro, celular 375 px",
+  "desc": "sem rolagem horizontal — cheio, claro, celular 375 px",
+  "ok": true,
+  "detalhe": "375 ≤ 375"
+ },
+ {
+  "id": "A-cheio, claro, celular 375 px",
+  "desc": "axe-core WCAG 2.2 A/AA — cheio, claro, celular 375 px",
+  "ok": true,
+  "detalhe": "[]"
+ },
+ {
+  "id": "V-cheio, escuro, celular 375 px",
+  "desc": "sem rolagem horizontal — cheio, escuro, celular 375 px",
+  "ok": true,
+  "detalhe": "375 ≤ 375"
+ },
+ {
+  "id": "V-fundo-cheio, escuro, celular 375 px",
+  "desc": "tema escuro aplicado pela preferência do sistema — cheio, escuro, celular 375 px",
+  "ok": true,
+  "detalhe": "rgb(15, 21, 27)"
+ },
+ {
+  "id": "A-cheio, escuro, celular 375 px",
+  "desc": "axe-core WCAG 2.2 A/AA — cheio, escuro, celular 375 px",
+  "ok": true,
+  "detalhe": "[]"
+ },
+ {
+  "id": "V-cheio, claro, 320 px (refluxo 1.4.10)",
+  "desc": "sem rolagem horizontal — cheio, claro, 320 px (refluxo 1.4.10)",
+  "ok": true,
+  "detalhe": "320 ≤ 320"
+ },
+ {
+  "id": "A-cheio, claro, 320 px (refluxo 1.4.10)",
+  "desc": "axe-core WCAG 2.2 A/AA — cheio, claro, 320 px (refluxo 1.4.10)",
+  "ok": true,
+  "detalhe": "[]"
+ },
+ {
+  "id": "V-espacamento",
+  "desc": "espaçamento de texto ampliado (1.4.12): nada cortado, sem rolagem horizontal",
+  "ok": false,
+  "detalhe": "cortados=715 largura=1280≤1280"
+ },
+ {
+  "id": "V-zoom200",
+  "desc": "zoom de 200% (1280 px → 640 CSS px): sem rolagem horizontal (1.4.4/1.4.10)",
+  "ok": true,
+  "detalhe": "640 ≤ 640"
+ },
+ {
+  "id": "S01",
+  "desc": "vazio: mensagem \"Ninguém nesta lista\", sem lista e sem erro",
+  "ok": true,
+  "detalhe": ""
+ },
+ {
+  "id": "A-vazio",
+  "desc": "axe-core WCAG 2.2 A/AA — painel vazio",
+  "ok": true,
+  "detalhe": "[]"
+ },
+ {
+  "id": "S02",
+  "desc": "pequeno (7 pessoas): Top 50 traz todas, com o texto certo",
+  "ok": true,
+  "detalhe": "Todas as 7 pessoas da lista, do sinal mais recente para o mais antigo."
+ },
+ {
+  "id": "S03",
+  "desc": "us: filtrar Brasil mostra o estado vazio com o motivo",
+  "ok": true,
+  "detalhe": "Não há pessoa do mercado Brasil nesta lista."
+ },
+ {
+  "id": "S04",
+  "desc": "us: \"Limpar filtros\" do estado vazio devolve a lista",
+  "ok": true,
+  "detalhe": ""
+ },
+ {
+  "id": "S-cab-19",
+  "desc": "cab-19: a página se recusa a mostrar (alerta, sem lista)",
+  "ok": true,
+  "detalhe": "Este painel não foi montado corretamente e pode estar incompleto. Não use esta página: peça uma nova geração da lista."
+ },
+ {
+  "id": "S-cab-trocada",
+  "desc": "cab-trocada: a página se recusa a mostrar (alerta, sem lista)",
+  "ok": true,
+  "detalhe": "Este painel não foi montado corretamente e pode estar incompleto. Não use esta página: peça uma nova geração da lista."
+ },
+ {
+  "id": "S-cab-faltando",
+  "desc": "cab-faltando: a página se recusa a mostrar (alerta, sem lista)",
+  "ok": true,
+  "detalhe": "Este painel não foi montado corretamente e pode estar incompleto. Não use esta página: peça uma nova geração da lista."
+ },
+ {
+  "id": "S-cab-sobrando",
+  "desc": "cab-sobrando: a página se recusa a mostrar (alerta, sem lista)",
+  "ok": true,
+  "detalhe": "Este painel não foi montado corretamente e pode estar incompleto. Não use esta página: peça uma nova geração da lista."
+ },
+ {
+  "id": "S-cab-renomeada",
+  "desc": "cab-renomeada: a página se recusa a mostrar (alerta, sem lista)",
+  "ok": true,
+  "detalhe": "Este painel não foi montado corretamente e pode estar incompleto. Não use esta página: peça uma nova geração da lista."
+ },
+ {
+  "id": "S-linha-curta",
+  "desc": "linha-curta: a página se recusa a mostrar (alerta, sem lista)",
+  "ok": true,
+  "detalhe": "Este painel não foi montado corretamente e pode estar incompleto. Não use esta página: peça uma nova geração da lista."
+ },
+ {
+  "id": "S-quebrado",
+  "desc": "quebrado: a página se recusa a mostrar (alerta, sem lista)",
+  "ok": true,
+  "detalhe": "Este painel não foi montado corretamente e pode estar incompleto. Não use esta página: peça uma nova geração da lista."
+ },
+ {
+  "id": "S05",
+  "desc": "modelo sem dados: avisa que é o modelo",
+  "ok": true,
+  "detalhe": ""
+ },
+ {
+  "id": "S06",
+  "desc": "abrir com #top50 na URL já mostra a aba Top 50",
+  "ok": true,
+  "detalhe": ""
+ },
+ {
+  "id": "R-real, claro, desktop",
+  "desc": "painel real (R4, aberto do disco) — real, claro, desktop: lista inteira, sem recusa, sem erro, sem requisição externa, sem rolagem lateral",
+  "ok": true,
+  "detalhe": "pessoas=290 recusa=false externos=0 erros=0 largura=1280≤1280 links={\"total\":601,\"https\":601,\"site\":290,\"liEmp\":142,\"liPessoa\":169} valores_como_texto=0"
+ },
+ {
+  "id": "RA-real, claro, desktop",
+  "desc": "painel real — real, claro, desktop: axe-core WCAG 2.2 A/AA (só ids das regras)",
+  "ok": true,
+  "detalhe": "[]"
+ },
+ {
+  "id": "R-real, escuro, celular 375",
+  "desc": "painel real (R4, aberto do disco) — real, escuro, celular 375: lista inteira, sem recusa, sem erro, sem requisição externa, sem rolagem lateral",
+  "ok": true,
+  "detalhe": "pessoas=290 recusa=false externos=0 erros=0 largura=375≤375 links={\"total\":601,\"https\":601,\"site\":290,\"liEmp\":142,\"liPessoa\":169} valores_como_texto=0"
+ },
+ {
+  "id": "RA-real, escuro, celular 375",
+  "desc": "painel real — real, escuro, celular 375: axe-core WCAG 2.2 A/AA (só ids das regras)",
+  "ok": true,
+  "detalhe": "[]"
+ }
+]

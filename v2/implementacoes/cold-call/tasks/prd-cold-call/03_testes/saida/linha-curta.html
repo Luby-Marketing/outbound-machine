@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lista de ligação Brasil e EUA 13/10/2026 (fictícia)</title>
+<style>
+/* Folha de ligação: o resumo no alto, duas abas, e uma pessoa por linha em quatro zonas
+   (faixa e pontos · pessoa · motivo · contato) que viram uma coluna só no celular.
+   Nenhum recurso de fora: a página carrega telefone e e-mail de pessoas. */
+:root {
+  --bg: #f2f5f7; --surface: #ffffff; --fg: #15202b; --muted: #4a5967; --line: #d3dbe2;
+  --accent: #0b5a88; --accent-fg: #ffffff; --accent-soft: #e1eef6;
+  --urgente-bg: #fbdcd6; --urgente-fg: #7d1a10;
+  --ligar-bg: #fde6c8; --ligar-fg: #6f3800;
+  --aquecer-bg: #f7efba; --aquecer-fg: #554500;
+  --cadencia-bg: #e3e9ee; --cadencia-fg: #3f4c59;
+  --subiu-bg: #d9f0e4; --subiu-fg: #0c5236;
+  --atencao-bg: #fff3d1; --atencao-fg: #5e4200; --atencao-line: #d9b548;
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-num: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151b; --surface: #172029; --fg: #e7edf3; --muted: #9fadba; --line: #2a3641;
+    --accent: #74bde8; --accent-fg: #08222f; --accent-soft: #16303f;
+    --urgente-bg: #5c1c15; --urgente-fg: #ffd5ce;
+    --ligar-bg: #56310b; --ligar-fg: #ffdcae;
+    --aquecer-bg: #453a06; --aquecer-fg: #f3e29b;
+    --cadencia-bg: #25303a; --cadencia-fg: #bcc8d3;
+    --subiu-bg: #113a2b; --subiu-fg: #a6e4c6;
+    --atencao-bg: #3b2f08; --atencao-fg: #f2dc9a; --atencao-line: #8a6f1c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151b; --surface: #172029; --fg: #e7edf3; --muted: #9fadba; --line: #2a3641;
+  --accent: #74bde8; --accent-fg: #08222f; --accent-soft: #16303f;
+  --urgente-bg: #5c1c15; --urgente-fg: #ffd5ce;
+  --ligar-bg: #56310b; --ligar-fg: #ffdcae;
+  --aquecer-bg: #453a06; --aquecer-fg: #f3e29b;
+  --cadencia-bg: #25303a; --cadencia-fg: #bcc8d3;
+  --subiu-bg: #113a2b; --subiu-fg: #a6e4c6;
+  --atencao-bg: #3b2f08; --atencao-fg: #f2dc9a; --atencao-line: #8a6f1c;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 0.9375rem/1.45 var(--font-ui); }
+h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+fieldset { border: 0; min-width: 0; }
+button { font: inherit; color: inherit; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.pagina { max-width: 80rem; margin-inline: auto; padding-inline: 1rem; padding-block: 1.25rem 3rem; display: grid; gap: 1.25rem; }
+.pagina > * { min-width: 0; }
+
+/* cabeçalho e resumo */
+.topo { display: grid; gap: 0.6rem; }
+.topo h1 { font-size: 1.5rem; line-height: 1.2; font-weight: 650; text-wrap: balance; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6rem; }
+.topo h1 .mercado { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); padding: 0.15rem 0.5rem; border-radius: 3px; }
+.meta { color: var(--muted); }
+.resumo { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; align-items: center; }
+.resumo li { display: flex; align-items: baseline; gap: 0.4rem; }
+.resumo b { font: 600 1rem var(--font-num); font-variant-numeric: tabular-nums; }
+.resumo .sep { width: 1px; align-self: stretch; background: var(--line); }
+
+/* avisos e ajuda de leitura */
+.avisos { display: grid; gap: 0.35rem; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--atencao-line); padding: 0.75rem 1rem; max-width: 62rem; }
+.leitura { max-width: 62rem; color: var(--muted); }
+.leitura summary { cursor: pointer; color: var(--accent); font-weight: 600; width: fit-content; }
+.leitura ul { display: grid; gap: 0.35rem; margin-top: 0.6rem; padding-left: 1.1rem; list-style: disc; }
+.leitura strong, .avisos strong { color: var(--fg); }
+
+/* abas */
+.abas { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); }
+.abas button { background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; padding: 0.55rem 0.9rem; cursor: pointer; color: var(--muted); font-weight: 600; }
+.abas button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.abas .n, .filtros .n { font: 500 0.8125rem var(--font-num); color: var(--muted); }
+
+.painel { display: grid; gap: 0.9rem; }
+.painel > * { min-width: 0; }
+.explica { color: var(--muted); }
+
+/* filtros */
+.filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.5rem; }
+.filtros fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; }
+.filtros legend { float: left; margin-right: 0.9rem; font-weight: 600; padding: 0; }
+.filtros label { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; padding-block: 0.2rem; }
+.filtros input { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; margin: 0; }
+.botao { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0.3rem 0.7rem; cursor: pointer; }
+.botao:hover { border-color: var(--accent); }
+.contagem { color: var(--muted); }
+
+/* a lista: uma pessoa por linha */
+.colunas, .pessoa { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6rem 0.75rem; }
+.colunas { display: none; }
+.lista { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.pessoa { padding: 0.9rem 1rem; border-top: 1px solid var(--line); align-items: start; }
+.pessoa:first-child { border-top: 0; }
+.pessoa > * { min-width: 0; overflow-wrap: anywhere; }
+.pessoa .z-pessoa, .pessoa .z-motivo, .pessoa .z-contato { grid-column: 1 / -1; }
+.pos { font: 500 0.8125rem var(--font-num); color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 0.2rem; min-width: 1.6rem; }
+
+.z-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.faixa { display: inline-block; font-size: 0.8125rem; font-weight: 650; padding: 0.15rem 0.55rem; border-radius: 3px; white-space: nowrap; }
+.faixa--urgente { background: var(--urgente-bg); color: var(--urgente-fg); }
+.faixa--ligar { background: var(--ligar-bg); color: var(--ligar-fg); }
+.faixa--aquecer { background: var(--aquecer-bg); color: var(--aquecer-fg); }
+.faixa--cadencia { background: var(--cadencia-bg); color: var(--cadencia-fg); }
+.pts { display: flex; gap: 0.9rem; }
+.pts div { display: grid; justify-items: center; }
+.pts dt { font-size: 0.6875rem; letter-spacing: 0.03em; color: var(--muted); }
+.pts dd { font: 600 0.9375rem var(--font-num); font-variant-numeric: tabular-nums; }
+.pts dd.sem { color: var(--muted); font-weight: 400; }
+
+.z-pessoa, .z-motivo, .z-contato { display: grid; gap: 0.25rem; align-content: start; }
+.nome { font-size: 1rem; font-weight: 650; line-height: 1.3; }
+.cargo, .local, .sinal, .email { color: var(--muted); font-size: 0.875rem; }
+.empresa-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; font-size: 0.875rem; }
+.empresa-links > * { min-width: 0; }
+.empresa-links a { display: inline-flex; align-items: center; min-height: 1.5rem; }
+.empresa-texto { color: var(--muted); }
+.marcas { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.15rem; }
+.marca { font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.45rem; border-radius: 3px; }
+.marca--novo { background: var(--accent); color: var(--accent-fg); }
+.marca--antigo { border: 1px solid var(--line); color: var(--muted); }
+.marca--subiu { background: var(--subiu-bg); color: var(--subiu-fg); }
+.atencao { background: var(--atencao-bg); color: var(--atencao-fg); border-left: 3px solid var(--atencao-line); padding: 0.35rem 0.6rem; font-size: 0.875rem; display: grid; gap: 0.15rem; }
+
+.tel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.tel-num { font: 600 1rem var(--font-num); font-variant-numeric: tabular-nums; user-select: all; }
+.tel--vazio { color: var(--muted); font-size: 0.875rem; }
+.copiar { background: var(--accent-soft); border: 1px solid transparent; color: var(--accent); border-radius: 4px; padding: 0.15rem 0.6rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; min-width: 6.5rem; min-height: 2rem; }
+.copiar:hover { border-color: var(--accent); }
+.email { user-select: all; }
+
+.vazio { background: var(--surface); border: 1px dashed var(--line); border-radius: 6px; padding: 1.5rem 1rem; display: grid; gap: 0.75rem; justify-items: start; }
+.rodape { color: var(--muted); font-size: 0.875rem; }
+
+@media (min-width: 62rem) {
+  .colunas, .pessoa { grid-template-columns: 2rem 10.5rem minmax(0, 1.1fr) minmax(0, 1.35fr) minmax(0, 15.5rem); gap: 0.5rem 1.25rem; }
+  .colunas { display: grid; padding: 0 1rem; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+  .pessoa .z-pessoa, .pessoa .z-motivo, .pessoa .z-contato { grid-column: auto; }
+  .z-faixa { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+}
+</style>
+
+<div class="pagina" id="topo">
+  <header class="topo">
+    <h1>Lista de ligação <span class="mercado" id="mercado" hidden></span></h1>
+    <p class="meta" id="meta"></p>
+    <ul class="resumo" id="resumo" aria-label="Resumo da lista"></ul>
+  </header>
+
+  <noscript><p class="vazio">Esta página precisa de JavaScript para mostrar a lista.</p></noscript>
+
+  <div id="erro" class="vazio" role="alert" hidden></div>
+
+  <div id="vazio-lista" class="vazio" hidden>
+    <p><strong>Ninguém nesta lista.</strong> Nenhuma pessoa deste recorte deu sinal real de interesse nos últimos 30 dias.</p>
+  </div>
+
+  <main id="conteudo" class="painel" hidden>
+    <aside class="avisos" aria-label="Antes de ligar">
+      <p><strong>“Antigo” não quer dizer “já ligado”.</strong> A marca só diz que a pessoa já saiu numa lista anterior. Aqui não fica registrado se a ligação foi feita nem como terminou.</p>
+      <p><strong>O aviso de HubSpot cobre pouco.</strong> Pessoa sem aviso pode ter negócio aberto lá. Na dúvida, confira no HubSpot antes de ligar.</p>
+      <p><strong>Esta página tem telefone e e-mail de pessoas.</strong> Não compartilhe por link público.</p>
+    </aside>
+
+    <details class="leitura">
+      <summary>Como ler esta lista</summary>
+      <ul>
+        <li><strong>Faixas:</strong> ligar urgente (5 pontos ou mais), ligar (4), aquecer (3) e cadência (até 2). A faixa de cada pessoa é a dos últimos 30 dias.</li>
+        <li><strong>Pontos:</strong> vêm de abertura real de e-mail, clique e aceite de convite no LinkedIn. Abertura e clique automáticos, dos programas de segurança de e-mail, não contam.</li>
+        <li><strong>Um traço não é zero.</strong> Nos pontos de 14 e de 7 dias, o traço quer dizer que a pessoa não deu sinal naquele período. Zero quer dizer que deu, mas fraco demais para pontuar.</li>
+        <li><strong>Sem telefone é esperado.</strong> A pessoa entra na lista mesmo sem número. Ele aparece numa lista futura, se for encontrado.</li>
+        <li><strong>Mercado não é país.</strong> O mercado é o da campanha em que a pessoa está (Brasil ou EUA). O país é onde ela está, quando conhecido.</li>
+        <li><strong>Top 50</strong> são os 50 sinais mais recentes, não os 50 com mais pontos.</li>
+        <li><strong>Os filtros valem para as duas abas.</strong> Com um filtro ligado, a Top 50 mostra os 50 sinais mais recentes entre quem passa nele.</li>
+      </ul>
+    </details>
+
+    <form class="filtros" id="filtros" aria-label="Filtros">
+      <fieldset>
+      <legend>Mercado</legend>
+      <label><input type="radio" name="mercado" id="m-todos" value="" checked> Todos</label>
+      <label><input type="radio" name="mercado" id="m-br" value="BR"> Brasil <span class="n" id="n-br"></span></label>
+      <label><input type="radio" name="mercado" id="m-us" value="US"> EUA <span class="n" id="n-us"></span></label>
+      </fieldset>
+      <label><input type="checkbox" id="f-novos"> Só novos ou que subiram de faixa <span class="n" id="n-novos"></span></label>
+      <label><input type="checkbox" id="f-tel"> Só com telefone <span class="n" id="n-tel"></span></label>
+      <button type="button" class="botao" id="limpar" hidden>Limpar filtros</button>
+    </form>
+
+    <div class="abas" role="tablist" aria-label="Recorte da lista">
+      <button type="button" role="tab" id="aba-todos" aria-controls="painel-todos" aria-selected="true">Todos <span class="n" id="n-todos"></span></button>
+      <button type="button" role="tab" id="aba-top50" aria-controls="painel-top50" aria-selected="false" tabindex="-1">Top 50 <span class="n" id="n-top50"></span></button>
+    </div>
+
+    <div id="vazio-filtro" class="vazio" hidden>
+      <p><strong>Ninguém com esses filtros.</strong> <span id="vazio-filtro-motivo"></span></p>
+      <button type="button" class="botao" id="limpar-vazio">Limpar filtros</button>
+    </div>
+
+    <section class="painel" role="tabpanel" id="painel-todos" aria-labelledby="aba-todos" tabindex="0">
+      <h2 class="sr">Todas as pessoas, da mais quente para a mais fria</h2>
+      <p class="contagem" id="contagem" role="status"></p>
+      <div class="colunas" id="colunas-todos" aria-hidden="true"><span>Nº</span><span>Faixa e pontos</span><span>Pessoa</span><span>Motivo do contato</span><span>Contato</span></div>
+      <ol class="lista" id="lista-todos" role="list"></ol>
+    </section>
+
+    <section class="painel" role="tabpanel" id="painel-top50" aria-labelledby="aba-top50" tabindex="0" hidden>
+      <h2 class="sr">Top 50: os sinais mais recentes</h2>
+      <p class="explica" id="explica-top50" role="status"></p>
+      <div class="colunas" id="colunas-top50" aria-hidden="true"><span>Nº</span><span>Faixa e pontos</span><span>Pessoa</span><span>Motivo do contato</span><span>Contato</span></div>
+      <ol class="lista" id="lista-top50" role="list"></ol>
+    </section>
+
+    <p class="rodape"><button type="button" class="botao" id="subir">Voltar ao topo</button></p>
+  </main>
+
+  <p class="sr" id="aviso" role="status"></p>
+</div>
+
+<pre id="dados" hidden translate="no">titulo: Lista de ligação Brasil e EUA 13/10/2026 (fictícia)
+mercado: todos
+gerado_em: 13/10/2026 17:00 (horário de Brasília)
+pessoas_na_lista: 7
+recencia: 1,2,3,4,7,5,6
+
+status;primeira_entrega;subiu_de_faixa;faixa_anterior;faixa;pts_30d;pts_14d;pts_7d;nome;empresa;cargo;telefone;linkedin;email;mercado;pais;motivo;ultimo_sinal;atencao;site_empresa;linkedin_empresa
+novo;;não;;ligar urgente;6;1;1;"Ana ""Nina"" Exemplo";Empresa Exemplo 2;VP of Engineering;+1 415-555-0101;https://www.linkedin.com/in/pessoa-ficticia-001;pessoa001@empresa-exemplo.example;US;United States;abriu 3× em 2 dias, 2 e-mails;12/10/2026;;empresa-exemplo-2.example
+novo;;não;;ligar urgente;6;2;;Pessoa Fictícia 002;"Acme; Filial Fictícia";Head de Tecnologia;+1 415-555-0102;http://www.linkedin.com/in/pessoa-ficticia-002;pessoa002@empresa-exemplo.example;US;United States;abriu 4× em 3 dias, 1 e-mails;10/10/2026;;empresa-exemplo-3.example;https://www.linkedin.com/company/empresa-exemplo-3
+novo;;não;;ligar urgente;5;3;0;Pessoa Fictícia 003;Empresa Exemplo 4;'-Head of Engineering;;https://www.linkedin.com/in/pessoa-ficticia-003;pessoa003@empresa-exemplo.example;BR;Brazil;abriu 5× em 1 dias, 2 e-mails;08/10/2026;;www.empresa-exemplo-4.example;https://www.linkedin.com/company/empresa-exemplo-4
+novo;;não;;ligar urgente;5;;;Pessoa Fictícia 004;Empresa Exemplo 5;CTO;;http://www.linkedin.com/in/pessoa-ficticia-004;pessoa004@empresa-exemplo.example;US;United States;abriu 2× em 2 dias, 1 e-mails;07/10/2026;;;https://linkedin.com/company/empresa-exemplo-5/
+novo;;não;;ligar;4;1;;Pessoa Fictícia 006;Empresa Exemplo 7;Head de Tecnologia;(11) 0000-0006;http://www.linkedin.com/in/pessoa-ficticia-006;pessoa006@empresa-exemplo.example;BR;;abriu 4× em 1 dias, 1 e-mails;03/10/2026;;empresa-exemplo-7.example;http://www.linkedin.com/company/empresa-exemplo-7
+novo;;não;;ligar;4;2;1;Pessoa Fictícia 007;Empresa Exemplo 8;&lt;b>CTO&lt;/b> &amp; Co;;;pessoa007@empresa-exemplo.example;US;United States;abriu 5× em 2 dias, 2 e-mails;02/10/2026;;empresa-exemplo-8.example;http://www.linkedin.com/company/empresa-exemplo-8
+antigo;06/09/2026;não;ligar;ligar;4;0;0;Pessoa Fictícia 005;Empresa Exemplo 6;VP of Engineering;'+55 11 0000-0005 ramal 3;https://www.linkedin.com/in/pessoa-ficticia-005;pessoa005@empresa-exemplo.example;US;United States;abriu 3× em 3 dias, 2 e-mails;05/10/2026;;empresa-exemplo-6.example;</pre>
+
+<script>
+(function () {
+  'use strict';
+
+  // o contrato da planilha (csv-cold-call.md), nesta ordem; cabeçalho diferente, a página se recusa a mostrar
+  var COLUNAS = ['status', 'primeira_entrega', 'subiu_de_faixa', 'faixa_anterior', 'faixa', 'pts_30d', 'pts_14d',
+    'pts_7d', 'nome', 'empresa', 'cargo', 'telefone', 'linkedin', 'email', 'mercado', 'pais', 'motivo',
+    'ultimo_sinal', 'atencao', 'site_empresa', 'linkedin_empresa'];
+  var FAIXAS = [
+    { valor: 'ligar urgente', classe: 'urgente', rotulo: 'Ligar urgente' },
+    { valor: 'ligar', classe: 'ligar', rotulo: 'Ligar' },
+    { valor: 'aquecer', classe: 'aquecer', rotulo: 'Aquecer' },
+    { valor: 'cadência', classe: 'cadencia', rotulo: 'Cadência' }
+  ];
+  var MERCADOS = { BR: 'Brasil', US: 'EUA' };
+  var TOP = 50;
+
+  document.documentElement.lang = 'pt-BR';
+
+  function id(x) { return document.getElementById(x); }
+
+  function el(tag, classe, texto) {
+    var e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texto != null) e.textContent = texto;
+    return e;
+  }
+
+  function plural(n, um, varios) { return n + ' ' + (n === 1 ? um : varios); }
+
+  function erro(mensagem) {
+    var caixa = id('erro');
+    caixa.textContent = '';
+    caixa.appendChild(el('p', null, mensagem));
+    caixa.hidden = false;
+    id('conteudo').hidden = true;
+    id('vazio-lista').hidden = true;
+  }
+
+  // Uma linha da planilha: campos separados por ponto e vírgula; aspas só no campo que tem ";" ou aspas.
+  function campos(linha) {
+    var out = [], v = '', aspas = false, c, i;
+    for (i = 0; i < linha.length; i++) {
+      c = linha[i];
+      if (aspas) {
+        if (c !== '"') v += c;
+        else if (linha[i + 1] === '"') { v += '"'; i++; }
+        else aspas = false;
+      } else if (c === '"' && v === '') aspas = true;
+      else if (c === ';') { out.push(v); v = ''; }
+      else v += c;
+    }
+    if (aspas) throw new Error('aspas sem fechar');
+    out.push(v);
+    return out;
+  }
+
+  // A planilha põe um apóstrofo na frente do texto que o Excel leria como fórmula; aqui ele sai.
+  function semProtecao(v) { return /^'[=+@\-]/.test(v) ? v.slice(1) : v; }
+
+  function ler(texto) {
+    var corte = texto.indexOf('\n\n');
+    if (corte < 0) throw new Error('sem cabeçalho');
+    var meta = {};
+    texto.slice(0, corte).split('\n').forEach(function (l) {
+      var m = /^([a-z0-9_]+):\s*(.*)$/.exec(l);
+      if (m) meta[m[1]] = m[2];
+    });
+    var linhas = texto.slice(corte + 2).split('\n');
+    while (linhas.length && linhas[linhas.length - 1] === '') linhas.pop();
+    if (linhas.shift() !== COLUNAS.join(';')) throw new Error('colunas fora do contrato');
+
+    var pessoas = linhas.map(function (linha, i) {
+      var c = campos(linha).map(semProtecao);
+      if (c.length !== COLUNAS.length) throw new Error('linha ' + (i + 1));
+      var p = { n: i + 1 };
+      COLUNAS.forEach(function (nome, k) { p[nome] = c[k]; });
+      p.faixaDef = FAIXAS.filter(function (f) { return f.valor === p.faixa; })[0];
+      if (!p.faixaDef) throw new Error('faixa na linha ' + (i + 1));
+      p.novo = p.status === 'novo';
+      p.subiu = p.subiu_de_faixa === 'sim';
+      return p;
+    });
+    if (String(pessoas.length) !== meta.pessoas_na_lista) throw new Error('total');
+
+    // a ordem do sinal mais recente: todas as linhas, cada uma uma vez
+    var ordem = meta.recencia ? meta.recencia.split(',').map(Number) : [];
+    var vistos = {};
+    ordem.forEach(function (n) {
+      if (!(n >= 1 && n <= pessoas.length) || n !== Math.floor(n) || vistos[n]) throw new Error('recência');
+      vistos[n] = true;
+    });
+    if (ordem.length !== pessoas.length) throw new Error('recência');
+    return { meta: meta, pessoas: pessoas, recentes: ordem.map(function (n) { return pessoas[n - 1]; }) };
+  }
+
+  // LinkedIn, da pessoa e da empresa: http ou https (o export do Apollo traz http://), só em linkedin.com ou
+  // www.linkedin.com, sem usuário nem porta; o link sai sempre em https. O da pessoa também aceita o endereço
+  // sem esquema (linkedin.com/in/...), ao qual se acrescenta https://. Qualquer outra coisa fica como texto.
+  function enderecoLinkedin(v, aceitaSemEsquema) {
+    var u = /^https?:\/\//i.test(v) ? v : (aceitaSemEsquema && /^(www\.)?linkedin\.com\//i.test(v) ? 'https://' + v : '');
+    if (!/^https?:\/\/[^\s"'<>\\]+$/i.test(u)) return '';
+    try {
+      var x = new URL(u);
+      if (!/^https?:$/.test(x.protocol) || !/^(www\.)?linkedin\.com$/.test(x.hostname) || x.username || x.password || x.port) return '';
+      x.protocol = 'https:';
+      return x.protocol === 'https:' ? x.href : '';
+    } catch (e) { return ''; }
+  }
+
+  // Site da empresa: a planilha traz só o domínio (acme.com). Vira link só se for um domínio e nada mais:
+  // rótulos de letras, números e hífen, separados por ponto, terminando em letras. Esquema, caminho, porta,
+  // espaço, "@" ou endereço numérico ficam de fora, e o valor aparece como texto.
+  var DOMINIO = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+  function enderecoSite(v) {
+    if (!DOMINIO.test(v)) return '';
+    var d = v.toLowerCase();
+    try {
+      var x = new URL('https://' + d + '/');
+      return x.protocol === 'https:' && x.hostname === d && x.pathname === '/' && !x.username && !x.password
+        && !x.port && !x.search && !x.hash ? x.href : '';
+    } catch (e) { return ''; }
+  }
+
+  // um link discreto, que abre em nova aba e diz de quem é; endereço que não passou na conferência vira texto
+  function linkEmpresa(visivel, deQuem, url, valor) {
+    if (!valor) return null;
+    if (!url) return el('span', 'empresa-texto', visivel + ': ' + valor);
+    var a = el('a', null, visivel);
+    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.appendChild(el('span', 'sr', deQuem + ' (abre em nova aba)'));
+    return a;
+  }
+
+  function pontos(rotulo, descricao, valor) {
+    var d = el('div');
+    var dt = el('dt');
+    dt.appendChild(el('span', null, rotulo)).setAttribute('aria-hidden', 'true');
+    dt.appendChild(el('span', 'sr', descricao));
+    var dd = el('dd', valor === '' ? 'sem' : null);
+    if (valor === '') {
+      dd.appendChild(el('span', null, '–')).setAttribute('aria-hidden', 'true');
+      dd.appendChild(el('span', 'sr', 'sem sinal no período'));
+    } else dd.textContent = valor;
+    d.appendChild(dt); d.appendChild(dd);
+    return d;
+  }
+
+  function item(p, posicao) {
+    var li = el('li', 'pessoa');
+    li.dataset.n = p.n;
+    li.appendChild(el('span', 'pos', posicao)).setAttribute('aria-hidden', 'true');
+
+    var zf = el('div', 'z-faixa');
+    zf.appendChild(el('span', 'faixa faixa--' + p.faixaDef.classe, p.faixaDef.rotulo));
+    var dl = el('dl', 'pts');
+    dl.appendChild(pontos('30d', 'Pontos em 30 dias', p.pts_30d));
+    dl.appendChild(pontos('14d', 'Pontos em 14 dias', p.pts_14d));
+    dl.appendChild(pontos('7d', 'Pontos em 7 dias', p.pts_7d));
+    zf.appendChild(dl);
+    li.appendChild(zf);
+
+    var nome = p.nome || 'Sem nome';
+    var zp = el('div', 'z-pessoa');
+    zp.appendChild(el('h3', 'nome', nome));
+    var cargo = [p.cargo, p.empresa].filter(Boolean).join(' · ');
+    if (cargo) zp.appendChild(el('p', 'cargo', cargo));
+    var quem = p.empresa || 'de ' + nome;
+    var daEmpresa = [
+      linkEmpresa('Site', ' da empresa ' + quem, enderecoSite(p.site_empresa), p.site_empresa),
+      linkEmpresa('LinkedIn da empresa', ' ' + quem, enderecoLinkedin(p.linkedin_empresa, false), p.linkedin_empresa)
+    ].filter(Boolean);
+    if (daEmpresa.length) {
+      var pe = el('p', 'empresa-links');
+      daEmpresa.forEach(function (x) { pe.appendChild(x); });
+      zp.appendChild(pe);
+    }
+    zp.appendChild(el('p', 'local', [p.pais, 'mercado ' + (MERCADOS[p.mercado] || p.mercado)].filter(Boolean).join(' · ')));
+    var marcas = el('p', 'marcas');
+    if (p.novo) marcas.appendChild(el('span', 'marca marca--novo', 'Novo'));
+    else marcas.appendChild(el('span', 'marca marca--antigo',
+      'Antigo' + (p.primeira_entrega ? ' · 1ª lista em ' + p.primeira_entrega : '')));
+    if (p.subiu) marcas.appendChild(el('span', 'marca marca--subiu',
+      'Subiu de faixa' + (p.faixa_anterior ? ' · era ' + p.faixa_anterior : '')));
+    zp.appendChild(marcas);
+    li.appendChild(zp);
+
+    var zm = el('div', 'z-motivo');
+    if (p.motivo) zm.appendChild(el('p', 'motivo', p.motivo));
+    if (p.ultimo_sinal) zm.appendChild(el('p', 'sinal', 'Último sinal em ' + p.ultimo_sinal));
+    if (p.atencao) {
+      var at = el('div', 'atencao');
+      p.atencao.split(' | ').forEach(function (nota, k) {
+        var linha = el('p');
+        if (k === 0) linha.appendChild(el('strong', null, 'Atenção: '));
+        linha.appendChild(document.createTextNode(nota));
+        at.appendChild(linha);
+      });
+      zm.appendChild(at);
+    }
+    li.appendChild(zm);
+
+    var zc = el('div', 'z-contato');
+    if (p.telefone) {
+      var tel = el('p', 'tel');
+      tel.appendChild(el('span', 'tel-num', p.telefone));
+      var b = el('button', 'copiar', 'Copiar');
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Copiar telefone de ' + nome);
+      b.dataset.nome = nome;
+      tel.appendChild(b);
+      zc.appendChild(tel);
+    } else zc.appendChild(el('p', 'tel tel--vazio', 'Sem telefone'));
+    if (p.email) zc.appendChild(el('p', 'email', p.email));
+    if (p.linkedin) {
+      var url = enderecoLinkedin(p.linkedin, true);
+      var pl = el('p', 'linkedin');
+      if (url) {
+        var a = el('a', null, 'LinkedIn');
+        a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.appendChild(el('span', 'sr', ' de ' + nome + ' (abre em nova aba)'));
+        pl.appendChild(a);
+      } else pl.textContent = p.linkedin;
+      zc.appendChild(pl);
+    }
+    li.appendChild(zc);
+    return li;
+  }
+
+  function montarLista(alvo, pessoas, posicao) {
+    var frag = document.createDocumentFragment();
+    pessoas.forEach(function (p, i) { frag.appendChild(item(p, posicao(p, i))); });
+    alvo.appendChild(frag);
+  }
+
+  function resumo(pessoas) {
+    var ul = id('resumo');
+    function chip(conteudo, n) {
+      var li = el('li');
+      li.appendChild(conteudo);
+      li.appendChild(el('b', null, n));
+      ul.appendChild(li);
+    }
+    FAIXAS.forEach(function (f) {
+      chip(el('span', 'faixa faixa--' + f.classe, f.rotulo),
+        pessoas.filter(function (p) { return p.faixaDef === f; }).length);
+    });
+    ul.appendChild(el('li', 'sep')).setAttribute('aria-hidden', 'true');
+    function conta(fn) { return pessoas.filter(fn).length; }
+    chip(el('span', null, 'Com telefone'), conta(function (p) { return p.telefone; }));
+    chip(el('span', null, 'Novas'), conta(function (p) { return p.novo; }));
+    chip(el('span', null, 'Subiram de faixa'), conta(function (p) { return p.subiu; }));
+    chip(el('span', null, 'Com ponto de atenção'), conta(function (p) { return p.atencao; }));
+  }
+
+  // os filtros valem para as duas abas; o estado é sempre o que está marcado nos controles
+  function aplicarFiltros(pessoas, recentes) {
+    var mercado = (document.querySelector('input[name="mercado"]:checked') || {}).value || '';
+    var soNovos = id('f-novos').checked, soTel = id('f-tel').checked;
+    function passa(p) {
+      return (!mercado || p.mercado === mercado) && (!soNovos || p.novo || p.subiu) && (!soTel || !!p.telefone);
+    }
+    var itens = id('lista-todos').children, visiveis = 0, i, ok;
+    for (i = 0; i < itens.length; i++) {
+      ok = passa(pessoas[i]);
+      itens[i].hidden = !ok;
+      if (ok) visiveis++;
+    }
+    // Top 50: os primeiros 50, pela ordem do sinal mais recente, entre quem passa nos filtros
+    var noTopo = 0;
+    itens = id('lista-top50').children;
+    for (i = 0; i < itens.length; i++) {
+      ok = noTopo < TOP && passa(recentes[i]);
+      itens[i].hidden = !ok;
+      if (ok) itens[i].firstChild.textContent = ++noTopo;
+    }
+    var filtrando = !!mercado || soNovos || soTel;
+    id('n-todos').textContent = '(' + visiveis + ')';
+    id('n-top50').textContent = '(' + noTopo + ')';
+    id('limpar').hidden = !filtrando;
+    ['lista-todos', 'colunas-todos', 'contagem', 'lista-top50', 'colunas-top50', 'explica-top50'].forEach(function (x) {
+      id(x).hidden = visiveis === 0;
+    });
+    id('vazio-filtro').hidden = visiveis !== 0;
+    if (!filtrando) {
+      id('explica-top50').textContent = noTopo < TOP
+        ? 'Todas as ' + plural(noTopo, 'pessoa', 'pessoas') + ' da lista, do sinal mais recente para o mais antigo.'
+        : 'Os ' + TOP + ' sinais mais recentes, do mais novo para o mais antigo.';
+    } else {
+      id('explica-top50').textContent = visiveis > TOP
+        ? 'Os ' + TOP + ' sinais mais recentes entre as ' + visiveis + ' pessoas que passam nos filtros.'
+        : plural(visiveis, 'pessoa passa', 'pessoas passam') + ' nos filtros. Do sinal mais recente para o mais antigo.';
+    }
+    if (visiveis === 0) {
+      var partes = [];
+      if (mercado) partes.push('do mercado ' + MERCADOS[mercado]);
+      if (soNovos) partes.push('nova ou que subiu de faixa');
+      if (soTel) partes.push('com telefone');
+      id('vazio-filtro-motivo').textContent = 'Não há pessoa ' + partes.join(', ') + ' nesta lista.';
+    }
+    id('contagem').textContent = filtrando
+      ? 'Mostrando ' + visiveis + ' de ' + plural(pessoas.length, 'pessoa', 'pessoas')
+      : plural(pessoas.length, 'pessoa', 'pessoas') + ', da mais quente para a mais fria';
+  }
+
+  function limparFiltros(pessoas, recentes) {
+    id('m-todos').checked = true;
+    id('f-novos').checked = false;
+    id('f-tel').checked = false;
+    aplicarFiltros(pessoas, recentes);
+    id('m-todos').focus();
+  }
+
+  function abas() {
+    var lista = [id('aba-todos'), id('aba-top50')];
+    function ativar(aba, focar) {
+      lista.forEach(function (a) {
+        var ativa = a === aba;
+        a.setAttribute('aria-selected', ativa ? 'true' : 'false');
+        a.tabIndex = ativa ? 0 : -1;
+        id(a.getAttribute('aria-controls')).hidden = !ativa;
+      });
+      if (focar) aba.focus();
+      try { history.replaceState(null, '', aba === lista[1] ? '#top50' : '#todos'); } catch (e) { /* sem histórico */ }
+    }
+    lista.forEach(function (aba, i) {
+      aba.addEventListener('click', function () { ativar(aba, false); });
+      aba.addEventListener('keydown', function (ev) {
+        var alvo = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: lista.length - 1 }[ev.key];
+        if (alvo == null) return;
+        ev.preventDefault();
+        ativar(lista[(alvo + lista.length) % lista.length], true);
+      });
+    });
+    if (location.hash === '#top50') ativar(lista[1], false);
+  }
+
+  function selecionar(no) {
+    var r = document.createRange();
+    r.selectNodeContents(no);
+    var s = window.getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+  }
+
+  function copiar(botao) {
+    var no = botao.parentNode.querySelector('.tel-num');
+    var numero = no.textContent;
+    function pronto(texto, aviso) {
+      botao.textContent = texto;
+      id('aviso').textContent = aviso;
+      clearTimeout(botao._t);
+      botao._t = setTimeout(function () { botao.textContent = 'Copiar'; }, 2500);
+    }
+    function copiado() { pronto('Copiado', 'Telefone de ' + botao.dataset.nome + ' copiado'); }
+    function reserva() {
+      selecionar(no);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      if (ok) copiado();
+      else pronto('Selecionado', 'O número está selecionado: copie com Ctrl+C, ou Command+C no Mac');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(numero).then(copiado, reserva);
+    } else reserva();
+  }
+
+  function iniciar() {
+    var texto = id('dados').textContent;
+    if (texto.slice(0, 2) === '{{') {
+      erro('Este é o modelo do painel, ainda sem lista. O painel é montado a cada geração da lista de ligação.');
+      return;
+    }
+    var d;
+    try { d = ler(texto); } catch (e) {
+      erro('Este painel não foi montado corretamente e pode estar incompleto. Não use esta página: peça uma nova geração da lista.');
+      return;
+    }
+    var pessoas = d.pessoas, meta = d.meta;
+    var nomeMercado = { br: 'Brasil', us: 'EUA', todos: 'Brasil e EUA' }[meta.mercado];
+    if (nomeMercado) { id('mercado').textContent = nomeMercado; id('mercado').hidden = false; }
+    id('meta').textContent = 'Gerada em ' + (meta.gerado_em || '') + ' · sinais de interesse dos últimos 30 dias';
+
+    if (!pessoas.length) { id('vazio-lista').hidden = false; return; }
+
+    resumo(pessoas);
+    montarLista(id('lista-todos'), pessoas, function (p) { return p.n; });
+    montarLista(id('lista-top50'), d.recentes, function (p, i) { return i + 1; });
+
+    function conta(fn) { return '(' + pessoas.filter(fn).length + ')'; }
+    id('n-br').textContent = conta(function (p) { return p.mercado === 'BR'; });
+    id('n-us').textContent = conta(function (p) { return p.mercado === 'US'; });
+    id('n-novos').textContent = conta(function (p) { return p.novo || p.subiu; });
+    id('n-tel').textContent = conta(function (p) { return p.telefone; });
+    id('filtros').addEventListener('submit', function (ev) { ev.preventDefault(); });
+    id('filtros').addEventListener('change', function () { aplicarFiltros(pessoas, d.recentes); });
+    id('limpar').addEventListener('click', function () { limparFiltros(pessoas, d.recentes); });
+    id('limpar-vazio').addEventListener('click', function () { limparFiltros(pessoas, d.recentes); });
+    id('subir').addEventListener('click', function () {
+      window.scrollTo(0, 0);
+      (document.querySelector('.abas [aria-selected="true"]') || id('aba-todos')).focus();
+    });
+    id('conteudo').addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('.copiar') : null;
+      if (b) copiar(b);
+    });
+
+    abas();
+    aplicarFiltros(pessoas, d.recentes);
+    id('conteudo').hidden = false;
+  }
+
+  iniciar();
+})();
+</script>

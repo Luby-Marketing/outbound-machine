@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Testes do painel de ligação (dados fictícios)</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 1rem; }
+  li.ok { color: #1a6b2f; } li.falha { color: #a01818; font-weight: 600; }
+  #palco iframe { border: 1px solid #999; height: 700px; display: block; }
+  textarea { width: 30rem; height: 2rem; }
+</style>
+<h1>Testes do painel de ligação (dados fictícios)</h1>
+<p>Abre os painéis gerados por <code>gera_ficticio.py</code> (pasta <code>saida/</code>) e confere o que a tarefa 3.0 pede,
+   mais o site e o LinkedIn da empresa (colunas 20 e 21, desde 14/10/2026).
+   Sirva esta pasta por HTTP (<code>python -m http.server</code>) e abra esta página.</p>
+<p id="placar">rodando…</p>
+<p><label>Área para colar (teste manual da cópia do telefone): <textarea id="colar"></textarea></label></p>
+<ol id="resultado"></ol>
+<div id="palco"></div>
+<script>
+const resultados = [];
+const palco = document.getElementById('palco');
+
+function anota(nome, ok, detalhe) {
+  resultados.push({ nome, ok, detalhe: detalhe || '' });
+  const li = document.createElement('li');
+  li.className = ok ? 'ok' : 'falha';
+  li.textContent = (ok ? 'OK — ' : 'FALHA — ') + nome + (ok || !detalhe ? '' : ' → ' + detalhe);
+  document.getElementById('resultado').appendChild(li);
+}
+function igual(nome, obtido, esperado) {
+  const a = JSON.stringify(obtido), b = JSON.stringify(esperado);
+  anota(nome, a === b, 'obtido ' + a.slice(0, 300) + ' · esperado ' + b.slice(0, 300));
+}
+async function abrir(arquivo, largura, tema) {
+  // o gerador regrava os painéis nos mesmos endereços: busca de novo, para nunca testar a versão anterior em cache
+  await fetch('saida/' + arquivo.split('#')[0], { cache: 'reload' });
+  return new Promise((resolve) => {
+    const f = document.createElement('iframe');
+    f.style.width = (largura || 1280) + 'px';
+    f.onload = () => {
+      if (tema) f.contentDocument.documentElement.setAttribute('data-theme', tema);
+      resolve({ doc: f.contentDocument, win: f.contentWindow, fechar: () => f.remove() });
+    };
+    f.src = 'saida/' + arquivo;
+    palco.appendChild(f);
+  });
+}
+const visiveis = (doc, lista) => [...doc.querySelectorAll('#' + lista + ' > li')].filter((li) => !li.hidden);
+const nomes = (itens) => itens.map((li) => li.querySelector('.nome').textContent);
+const item = (doc, n) => doc.querySelector('#lista-todos > li[data-n="' + n + '"]');
+function filtrar(doc, f) {
+  doc.getElementById(f.mercado === 'BR' ? 'm-br' : f.mercado === 'US' ? 'm-us' : 'm-todos').checked = true;
+  doc.getElementById('f-novos').checked = f.novos;
+  doc.getElementById('f-tel').checked = f.tel;
+  doc.getElementById('filtros').dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+// contraste (WCAG): cor do texto contra o primeiro fundo opaco dos ancestrais
+function rgb(s) { const m = s.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 }; }
+function lum(c) { return [c.r, c.g, c.b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0); }
+function fundo(el, win) {
+  for (let e = el; e; e = e.parentElement) { const c = rgb(win.getComputedStyle(e).backgroundColor); if (c.a === 1) return c; }
+  return { r: 255, g: 255, b: 255, a: 1 };
+}
+function contraste(el, win) {
+  const a = lum(rgb(win.getComputedStyle(el).color)), b = lum(fundo(el, win));
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+const TEXTOS = ['h1', '.topo .mercado', '.meta', '.resumo li span', '.resumo b', '.avisos p', '.leitura summary', '.leitura li',
+  '.abas button[aria-selected="true"]', '.abas button[aria-selected="false"]', '.abas .n', '.filtros legend', '.filtros label',
+  '.contagem', '.pos', '.faixa--urgente', '.faixa--ligar', '.faixa--aquecer', '.faixa--cadencia', '.pts dt', '.pts dd',
+  '.pts dd.sem', '.nome', '.cargo', '.local', '.marca--novo', '.marca--antigo', '.marca--subiu', '.motivo', '.sinal',
+  '.atencao p', '.tel-num', '.tel--vazio', '.copiar', '.email', '.linkedin a', '.rodape .botao', '.botao',
+  '.empresa-links a', '.empresa-texto'];
+// site e LinkedIn da empresa: o texto que se vê (sem a parte só para leitor de tela) e a linha inteira de uma pessoa
+const visivel = (a) => [...a.childNodes].filter((n) => !(n.classList && n.classList.contains('sr'))).map((n) => n.textContent).join('');
+const daEmpresa = (li) => [...li.querySelectorAll('.empresa-links > *')].map((e) => e.tagName === 'A'
+  ? 'link|' + visivel(e) + '|' + e.getAttribute('href') + '|' + e.textContent : 'texto|' + e.textContent);
+const focaveis = (raiz) => [...raiz.querySelectorAll('a[href], button, input, summary, [tabindex]')]
+  .filter((e) => e.tabIndex >= 0 && !e.disabled && !e.closest('[hidden]'));
+
+async function rodar() {
+  const esperado = await (await fetch('saida/esperado.json', { cache: 'no-store' })).json();
+
+  {
+    const E = esperado.cheio;
+    const p = await abrir('cheio.html');
+    const { doc, win } = p;
+    const t = (nome) => 'cheio: ' + nome;
+
+    // contagem por aba; Top 50 limitada e ordenada
+    igual(t('aba Todos tem todas as pessoas'), visiveis(doc, 'lista-todos').length, E.n);
+    igual(t('aba Todos na ordem da entrega'), nomes(visiveis(doc, 'lista-todos')), E.ordem);
+    igual(t('aba Top 50 tem no máximo 50'), visiveis(doc, 'lista-top50').length, 50);
+    igual(t('aba Top 50 na ordem do sinal mais recente'), nomes(visiveis(doc, 'lista-top50')), E.top);
+    const datas = visiveis(doc, 'lista-top50').map((li) => li.querySelector('.sinal').textContent.slice(-10).split('/').reverse().join(''));
+    anota(t('datas do Top 50 nunca crescem'), datas.every((d, i) => i === 0 || d <= datas[i - 1]), datas.join(' '));
+    igual(t('rótulos das abas trazem as contagens'), [doc.getElementById('n-todos').textContent, doc.getElementById('n-top50').textContent], ['(' + E.n + ')', '(50)']);
+    igual(t('numeração da aba Top 50 vai de 1 a 50'), visiveis(doc, 'lista-top50').map((li) => li.querySelector('.pos').textContent).join(','), Array.from({ length: 50 }, (_, i) => i + 1).join(','));
+
+    // resumo
+    const chips = [...doc.querySelectorAll('#resumo li:not(.sep)')].map((li) => li.firstChild.textContent + '=' + li.querySelector('b').textContent);
+    igual(t('resumo do cabeçalho'), chips, ['Ligar urgente=' + E.faixas['ligar urgente'], 'Ligar=' + E.faixas.ligar, 'Aquecer=' + E.faixas.aquecer,
+      'Cadência=' + E.faixas['cadência'], 'Com telefone=' + E.com_tel, 'Novas=' + E.novas, 'Subiram de faixa=' + E.subiram, 'Com ponto de atenção=' + E.com_atencao]);
+
+    // cada filtro e as combinações
+    for (const f of E.filtros) {
+      filtrar(doc, f);
+      const v = visiveis(doc, 'lista-todos');
+      const rot = 'filtro mercado=' + (f.mercado || 'todos') + ' novos=' + f.novos + ' telefone=' + f.tel;
+      igual(t(rot + ': quantidade'), v.length, f.n);
+      igual(t(rot + ': primeira pessoa'), v.length ? nomes(v)[0] : null, f.primeiro);
+      const filtrando = !!(f.mercado || f.novos || f.tel);
+      igual(t(rot + ': botão de limpar e contagem'), [doc.getElementById('limpar').hidden, doc.getElementById('contagem').textContent],
+        [!filtrando, filtrando ? 'Mostrando ' + f.n + ' de ' + E.n + ' pessoas' : E.n + ' pessoas, da mais quente para a mais fria']);
+      igual(t(rot + ': estado vazio só quando não sobra ninguém'), doc.getElementById('vazio-filtro').hidden, f.n !== 0);
+      const topo = visiveis(doc, 'lista-top50');
+      igual(t(rot + ': aba Top 50 = os 50 sinais mais recentes entre quem passa'), nomes(topo), f.top);
+      igual(t(rot + ': numeração e rótulos das abas acompanham o filtro'), [topo.map((li) => li.querySelector('.pos').textContent).join(','), doc.getElementById('n-todos').textContent, doc.getElementById('n-top50').textContent],
+        [f.top.map((_, i) => i + 1).join(','), '(' + f.n + ')', '(' + f.top.length + ')']);
+      if (f.n > 0) igual(t(rot + ': texto da aba Top 50'), doc.getElementById('explica-top50').textContent,
+        !filtrando ? 'Os 50 sinais mais recentes, do mais novo para o mais antigo.'
+          : f.n > 50 ? 'Os 50 sinais mais recentes entre as ' + f.n + ' pessoas que passam nos filtros.'
+            : (f.n === 1 ? '1 pessoa passa' : f.n + ' pessoas passam') + ' nos filtros. Do sinal mais recente para o mais antigo.');
+    }
+    doc.getElementById('limpar').click();
+    igual(t('limpar filtros devolve a lista inteira'), [visiveis(doc, 'lista-todos').length, doc.getElementById('m-todos').checked,
+      doc.getElementById('f-novos').checked, doc.getElementById('f-tel').checked], [E.n, true, false, false]);
+    igual(t('limpar filtros devolve a aba Top 50 inteira'), nomes(visiveis(doc, 'lista-top50')), E.top);
+    anota(t('a aba Top 50 guarda a lista inteira para poder filtrar'), doc.querySelectorAll('#lista-top50 > li').length === E.n);
+    anota(t('os filtros ficam fora das abas (valem para as duas)'), !doc.getElementById('filtros').closest('[role="tabpanel"]') && !doc.getElementById('vazio-filtro').closest('[role="tabpanel"]'));
+
+    // pessoa a pessoa: telefone, marcas, textos difíceis
+    const P = E.pessoas, li = (pk) => item(doc, P[pk].n);
+    igual(t('botões de copiar = pessoas com telefone'), doc.querySelectorAll('#lista-todos .copiar').length, E.com_tel);
+    igual(t('"Sem telefone" = pessoas sem telefone'), [...doc.querySelectorAll('#lista-todos .tel--vazio')].map((e) => e.textContent).filter((x) => x === 'Sem telefone').length, E.n - E.com_tel);
+    const telefones = Object.values(P).filter((x) => x.telefone).every((x) => item(doc, x.n).querySelector('.tel-num').textContent === x.telefone);
+    anota(t('todo telefone aparece igual ao da lista (sem apóstrofo, sem alteração)'), telefones);
+    igual(t('telefone que a planilha protegeu com apóstrofo sai limpo'), li('ficticio-005').querySelector('.tel-num').textContent, '+55 11 0000-0005 ramal 3');
+    igual(t('cargo que a planilha protegeu com apóstrofo sai limpo'), li('ficticio-003').querySelector('.cargo').textContent.split(' · ')[0], '-Head of Engineering');
+    igual(t('nome com aspas'), li('ficticio-001').querySelector('.nome').textContent, 'Ana "Nina" Exemplo');
+    anota(t('empresa com ponto e vírgula'), li('ficticio-002').querySelector('.cargo').textContent.endsWith('Acme; Filial Fictícia'));
+    igual(t('pessoa sem nome'), li('ficticio-031').querySelector('.nome').textContent, 'Sem nome');
+    anota(t('marcação no texto aparece como texto'), li('ficticio-007').querySelector('.cargo').textContent.startsWith('<b>CTO</b> & Co') && !li('ficticio-007').querySelector('b'));
+    anota(t('script dentro de um campo não roda'), win.__xss === undefined && li('ficticio-009').querySelector('.cargo').textContent.includes('</pre><script>'));
+    igual(t('marca Novo'), doc.querySelectorAll('#lista-todos .marca--novo').length, E.novas);
+    const antigos = Object.values(P).filter((x) => x.status === 'antigo');
+    anota(t('marca Antigo com a data da primeira lista'), antigos.length === E.antigas && antigos.every((x) => item(doc, x.n).querySelector('.marca--antigo').textContent === 'Antigo · 1ª lista em ' + x.primeira_entrega));
+    const subiram = Object.values(P).filter((x) => x.subiu_de_faixa === 'sim');
+    anota(t('marca Subiu de faixa com a faixa anterior'), subiram.length === E.subiram && subiram.length > 0 && doc.querySelectorAll('#lista-todos .marca--subiu').length === E.subiram
+      && subiram.every((x) => item(doc, x.n).querySelector('.marca--subiu').textContent === 'Subiu de faixa · era ' + x.faixa_anterior));
+    const pts = Object.values(P).every((x) => [...item(doc, x.n).querySelectorAll('.pts dd')].map((d) => d.classList.contains('sem') ? '' : d.textContent).join('|') === [x.pts_30d, x.pts_14d, x.pts_7d].join('|'));
+    anota(t('pontos nas três janelas; em branco vira traço, não zero'), pts && doc.querySelectorAll('#lista-todos .pts dd.sem').length > 0);
+    const faixas = Object.values(P).every((x) => item(doc, x.n).querySelector('.faixa').textContent.toLowerCase() === x.faixa);
+    anota(t('faixa de cada pessoa'), faixas);
+    igual(t('notas de atenção, uma por linha'), [...li('ficticio-025').querySelectorAll('.atencao p')].map((e) => e.textContent),
+      ['Atenção: empresa na lista de bloqueio: Empresa Exemplo 9 · cliente · domínio do e-mail', 'negócio aberto no HubSpot']);
+    igual(t('pessoas com ponto de atenção'), doc.querySelectorAll('#lista-todos .atencao').length, E.com_atencao);
+    anota(t('motivo, país e mercado de cada pessoa'), Object.values(P).every((x) => item(doc, x.n).querySelector('.motivo').textContent === x.motivo
+      && item(doc, x.n).querySelector('.local').textContent === [x.pais, 'mercado ' + (x.mercado === 'BR' ? 'Brasil' : 'EUA')].filter(Boolean).join(' · ')));
+
+    // LinkedIn
+    const links = [...doc.querySelectorAll('#lista-todos .linkedin a')];
+    igual(t('links de LinkedIn'), links.length, E.com_link);
+    anota(t('todo link abre em nova aba, é https e não vaza a origem'), links.length > 0 && links.every((a) => a.protocol === 'https:' && a.getAttribute('href').startsWith('https://') && a.target === '_blank' && a.rel === 'noopener noreferrer'));
+    anota(t('endereço perigoso não vira link'), !li('ficticio-017').querySelector('.linkedin a') && li('ficticio-017').querySelector('.linkedin').textContent === 'javascript:alert(1)');
+    igual(t('endereço sem https ganha https'), li('ficticio-019').querySelector('.linkedin a').href, 'https://linkedin.com/in/sem-esquema-019');
+    anota(t('texto que não é endereço fica como texto'), !li('ficticio-023').querySelector('.linkedin a'));
+    anota(t('endereço de outro site não vira link chamado LinkedIn'), !li('ficticio-033').querySelector('.linkedin a') && li('ficticio-033').querySelector('.linkedin').textContent === 'https://exemplo.example/perfil-033');
+    anota(t('todo link é de linkedin.com ou www.linkedin.com, sem usuário nem porta'), links.every((a) => /^(www\.)?linkedin\.com$/.test(a.hostname) && !a.port && !a.username && !a.password));
+    const linkedinDe = (x) => { const e = item(doc, x.n).querySelector('.linkedin'); const a = e && e.querySelector('a');
+      return !e ? 'nada' : a ? 'link|' + a.getAttribute('href') : 'texto|' + e.textContent; };
+    const linkedinErrado = Object.entries(P).filter(([, x]) => linkedinDe(x) !== (!x.linkedin ? 'nada' : x.linkedin_href ? 'link|' + x.linkedin_href : 'texto|' + x.linkedin))
+      .map(([pk, x]) => pk + ': ' + linkedinDe(x));
+    igual(t('LinkedIn da pessoa de cada uma: link em https, texto ou nada, como esperado'), linkedinErrado, []);
+    const hrefPessoa = (pk) => { const a = li(pk).querySelector('.linkedin a'); return a ? a.getAttribute('href') : 'texto: ' + li(pk).querySelector('.linkedin').textContent; };
+    igual(t('LinkedIn da pessoa em http:// (formato do Apollo) vira link com href https'), hrefPessoa('ficticio-041'), 'https://www.linkedin.com/in/pessoa-ficticia-041');
+    const pessoasHttp = Object.values(P).filter((x) => /^http:\/\/www\.linkedin\.com\/in\/[^:@]*$/.test(x.linkedin));
+    anota(t('todo LinkedIn da pessoa em http:// vira link com o mesmo endereço em https://'), pessoasHttp.length > 10
+      && pessoasHttp.every((x) => { const a = item(doc, x.n).querySelector('.linkedin a'); return !!a && a.getAttribute('href') === 'https://' + x.linkedin.slice('http://'.length); }), pessoasHttp.length);
+    igual(t('LinkedIn da pessoa sem esquema, com www, ganha https'), hrefPessoa('ficticio-045'), 'https://www.linkedin.com/in/sem-esquema-045');
+    igual(t('LinkedIn da pessoa em maiúsculas vira link normalizado em https'), hrefPessoa('ficticio-047'), 'https://www.linkedin.com/in/pessoa-ficticia-047');
+    igual(t('LinkedIn da pessoa com usuário e senha (user:pass@) ou só usuário fica como texto'), [hrefPessoa('ficticio-043'), hrefPessoa('ficticio-049')],
+      ['texto: ' + P['ficticio-043'].linkedin, 'texto: ' + P['ficticio-049'].linkedin]);
+    igual(t('LinkedIn da pessoa em outro subdomínio, com ou sem esquema, fica como texto'), [hrefPessoa('ficticio-044'), hrefPessoa('ficticio-048')],
+      ['texto: ' + P['ficticio-044'].linkedin, 'texto: ' + P['ficticio-048'].linkedin]);
+    igual(t('LinkedIn da pessoa com porta fica como texto'), hrefPessoa('ficticio-046'), 'texto: ' + P['ficticio-046'].linkedin);
+    anota(t('rótulo acessível do LinkedIn da pessoa continua: "LinkedIn de <nome> (abre em nova aba)"'), links.every((a) => {
+      const nome = a.closest('li.pessoa').querySelector('.nome').textContent;
+      return visivel(a) === 'LinkedIn' && a.textContent === 'LinkedIn de ' + nome + ' (abre em nova aba)'; }));
+    anota(t('ajuda: abertura e clique automáticos não contam'), /Abertura e clique automáticos, dos programas de segurança de e-mail, não contam\./.test(doc.querySelector('.leitura').textContent));
+
+    // site e LinkedIn da empresa (colunas 20 e 21)
+    const erradas = Object.entries(P).filter(([, x]) => JSON.stringify(daEmpresa(item(doc, x.n))) !== JSON.stringify(x.links_empresa))
+      .map(([pk, x]) => pk + ': ' + JSON.stringify(daEmpresa(item(doc, x.n))) + ' em vez de ' + JSON.stringify(x.links_empresa));
+    igual(t('site e LinkedIn da empresa de cada pessoa: link, texto ou nada, como esperado'), erradas, []);
+    const parte = (pk, rotulo) => [...li(pk).querySelectorAll('.empresa-links > *')]
+      .find((e) => (e.tagName === 'A' ? visivel(e) : e.textContent.split(': ')[0]) === rotulo) || null;
+    const ehLink = (pk, r, href) => { const e = parte(pk, r); return !!e && e.tagName === 'A' && e.getAttribute('href') === href; };
+    const ehTexto = (pk, r) => { const e = parte(pk, r);
+      return !!e && e.tagName === 'SPAN' && !e.children.length && e.textContent === r + ': ' + P[pk][r === 'Site' ? 'site_empresa' : 'linkedin_empresa']; };
+    anota(t('site: domínio vira link para https://<domínio>/'), ehLink('ficticio-001', 'Site', 'https://' + P['ficticio-001'].site_empresa + '/'));
+    anota(t('site: domínio com www vira link'), ehLink('ficticio-003', 'Site', 'https://www.empresa-exemplo-4.example/'));
+    anota(t('site: subdomínio de vários níveis vira link'), ehLink('ficticio-015', 'Site', 'https://loja.br.empresa-exemplo-15.example/'));
+    anota(t('site: maiúsculas viram minúsculas no link'), ehLink('ficticio-014', 'Site', 'https://empresa-exemplo-maiuscula.example/'));
+    anota(t('site: javascript: fica como texto'), ehTexto('ficticio-008', 'Site'));
+    anota(t('site: <script> depois do domínio fica como texto e não roda'), ehTexto('ficticio-010', 'Site') && win.__xss_site === undefined);
+    anota(t('site: "><img> fica como texto, sem imagem e sem rodar nada'), ehTexto('ficticio-012', 'Site') && win.__xss_img === undefined && !li('ficticio-012').querySelector('img'));
+    igual(t('site: com esquema, espaço, @, porta, caminho, sem ponto, IP, hífen no começo, ponto no fim, sublinhado, consulta, ponto duplo ou ftp: tudo texto'),
+      ['016', '018', '020', '022', '024', '026', '028', '029', '030', '032', '034', '037', '038', '039'].filter((n) => !ehTexto('ficticio-' + n, 'Site')), []);
+    anota(t('LinkedIn da empresa: https em www.linkedin.com vira link'), ehLink('ficticio-014', 'LinkedIn da empresa', 'https://www.linkedin.com/company/empresa-exemplo-14'));
+    anota(t('LinkedIn da empresa: https em linkedin.com, sem www, vira link'), ehLink('ficticio-026', 'LinkedIn da empresa', 'https://linkedin.com/company/empresa-exemplo-26'));
+    anota(t('LinkedIn da empresa: esquema e domínio em maiúsculas viram link normalizado'), ehLink('ficticio-032', 'LinkedIn da empresa', 'https://www.linkedin.com/company/empresa-exemplo-32'));
+    anota(t('LinkedIn da empresa: outro domínio fica como texto'), ehTexto('ficticio-010', 'LinkedIn da empresa'));
+    anota(t('LinkedIn da empresa: http://www.linkedin.com/company/x vira link com href https://www.linkedin.com/company/x'), ehLink('ficticio-012', 'LinkedIn da empresa', 'https://www.linkedin.com/company/x'));
+    anota(t('LinkedIn da empresa: http:// sem www vira link em https'), ehLink('ficticio-040', 'LinkedIn da empresa', 'https://linkedin.com/company/empresa-exemplo-40'));
+    const emHttp = Object.values(P).filter((x) => /^http:\/\/(www\.)?linkedin\.com\/[^:]*$/.test(x.linkedin_empresa));
+    anota(t('LinkedIn da empresa: todo valor em http:// (formato do Apollo) vira link com o mesmo endereço em https://'), emHttp.length > 10
+      && emHttp.every((x) => { const a = [...item(doc, x.n).querySelectorAll('.empresa-links a')].find((e) => visivel(e) === 'LinkedIn da empresa');
+        return !!a && a.getAttribute('href') === 'https://' + x.linkedin_empresa.slice('http://'.length); }), emHttp.length);
+    anota(t('LinkedIn da empresa: javascript: e data: ficam como texto e não rodam'), ehTexto('ficticio-008', 'LinkedIn da empresa') && ehTexto('ficticio-030', 'LinkedIn da empresa') && win.__xss_data === undefined);
+    anota(t('LinkedIn da empresa: "><img> fica como texto, sem imagem'), ehTexto('ficticio-029', 'LinkedIn da empresa') && win.__xss_img2 === undefined && !li('ficticio-029').querySelector('img'));
+    igual(t('LinkedIn da empresa: subdomínio que não é www, domínio parecido ou que só termina em linkedin.com, @, usuário, sem esquema, //, ftp:, porta (inclusive 443 em http), espaço, barra invertida: tudo texto'),
+      ['015', '016', '018', '020', '022', '024', '028', '034', '035', '037', '038', '039', '042'].filter((n) => !ehTexto('ficticio-' + n, 'LinkedIn da empresa')), []);
+    const vazias = Object.values(P).filter((x) => !x.site_empresa && !x.linkedin_empresa);
+    anota(t('campo vazio: sem site nem LinkedIn da empresa, nada aparece (nem a linha)'), vazias.length === E.sem_nada_da_empresa && vazias.length > 0
+      && vazias.every((x) => !item(doc, x.n).querySelector('.empresa-links')), vazias.length);
+    const umSo = Object.values(P).filter((x) => !x.site_empresa !== !x.linkedin_empresa);
+    anota(t('campo vazio: com só um dos dois, só ele aparece'), umSo.length > 0 && umSo.every((x) => item(doc, x.n).querySelectorAll('.empresa-links > *').length === 1), umSo.length);
+    const sites = [...doc.querySelectorAll('#lista-todos .empresa-links a')].filter((a) => visivel(a) === 'Site');
+    const lisEmp = [...doc.querySelectorAll('#lista-todos .empresa-links a')].filter((a) => visivel(a) === 'LinkedIn da empresa');
+    igual(t('links de site da empresa'), sites.length, E.com_link_site);
+    igual(t('links de LinkedIn da empresa'), lisEmp.length, E.com_link_linkedin_empresa);
+    igual(t('na linha da empresa, todo link é o site ou o LinkedIn dela'), doc.querySelectorAll('#lista-todos .empresa-links a').length, sites.length + lisEmp.length);
+    const novos = [...sites, ...lisEmp];
+    anota(t('links da empresa: href só https:, abrem em nova aba e não vazam a origem'), novos.length > 0 && novos.every((a) => a.protocol === 'https:'
+      && a.getAttribute('href').startsWith('https://') && a.target === '_blank' && a.rel === 'noopener noreferrer'));
+    anota(t('link do site: só o domínio, sem caminho, consulta, porta ou usuário'), sites.every((a) => a.pathname === '/' && !a.search && !a.hash
+      && !a.port && !a.username && !a.password && a.getAttribute('href') === 'https://' + a.hostname + '/'));
+    anota(t('link do LinkedIn da empresa: só linkedin.com ou www.linkedin.com'), lisEmp.every((a) => /^(www\.)?linkedin\.com$/.test(a.hostname) && !a.port && !a.username && !a.password));
+    anota(t('nenhum link da página leva a javascript:, data: ou outro esquema'), [...doc.querySelectorAll('a[href]')].every((a) => /^https?:$/.test(a.protocol)));
+    anota(t('nada da planilha vira elemento: sem imagem, script, quadro nem atributo de evento na lista'),
+      !doc.querySelector('#conteudo img, #conteudo iframe, #conteudo object, #conteudo embed, #conteudo script')
+      && ![...doc.querySelectorAll('#conteudo *')].some((e) => [...e.attributes].some((at) => /^on/i.test(at.name))));
+    igual(t('rótulo acessível do site diz de que empresa é'), parte('ficticio-001', 'Site').textContent, 'Site da empresa ' + P['ficticio-001'].empresa + ' (abre em nova aba)');
+    igual(t('rótulo acessível do LinkedIn da empresa diz de que empresa é'), parte('ficticio-014', 'LinkedIn da empresa').textContent, 'LinkedIn da empresa ' + P['ficticio-014'].empresa + ' (abre em nova aba)');
+    igual(t('sem nome de empresa, o rótulo diz de quem é a pessoa'), [parte('ficticio-036', 'Site').textContent, parte('ficticio-036', 'LinkedIn da empresa').textContent],
+      ['Site da empresa de Pessoa Fictícia 036 (abre em nova aba)', 'LinkedIn da empresa de Pessoa Fictícia 036 (abre em nova aba)']);
+    anota(t('links da empresa: texto visível curto, e o nome acessível começa por ele'), novos.every((a) => ['Site', 'LinkedIn da empresa'].includes(visivel(a))
+      && a.textContent.startsWith(visivel(a) + ' ') && a.textContent.endsWith(' (abre em nova aba)')));
+    anota(t('links da empresa: nada esconde nem troca o nome acessível'), !doc.querySelector('.empresa-links [aria-label], .empresa-links [aria-hidden], .empresa-links [title]')
+      && novos.every((a) => a.querySelector('.sr') && a.querySelector('.sr').getBoundingClientRect().width <= 1));
+    const altura = novos.map((a) => a.getBoundingClientRect().height);
+    anota(t('links da empresa com pelo menos 24 px de altura (alvo de toque)'), altura.every((h) => h >= 23.5), Math.min(...altura));
+    anota(t('a linha da empresa vem logo depois do cargo e da empresa'), [...doc.querySelectorAll('#lista-todos .empresa-links')]
+      .every((e) => e.parentNode.classList.contains('z-pessoa') && e.previousElementSibling.classList.contains('cargo')));
+    igual(t('nenhum tabindex positivo: a ordem do Tab é a da página'), doc.querySelectorAll('[tabindex]:not([tabindex="0"]):not([tabindex="-1"])').length, 0);
+    const completa = Object.values(P).find((x) => x.links_empresa.length === 2 && x.links_empresa.every((s) => s.startsWith('link|')) && x.telefone && /^https:\/\/www\.linkedin\.com\//.test(x.linkedin));
+    const naPessoa = focaveis(item(doc, completa.n));
+    igual(t('Tab dentro da pessoa: site, LinkedIn da empresa, Copiar, LinkedIn da pessoa'), naPessoa.map((e) => e.classList.contains('copiar') ? 'Copiar'
+      : e.closest('.empresa-links') ? visivel(e) : e.closest('.linkedin') ? 'LinkedIn da pessoa' : e.tagName), ['Site', 'LinkedIn da empresa', 'Copiar', 'LinkedIn da pessoa']);
+    const sequencia = focaveis(doc), k = sequencia.indexOf(naPessoa[0]);
+    anota(t('na ordem da página inteira, os quatro vêm em seguida, sem nada no meio'), k > 0 && sequencia.slice(k, k + 4).every((e, j) => e === naPessoa[j]));
+    anota(t('todo link da empresa entra na ordem do Tab'), novos.every((a) => a.tabIndex === 0 && sequencia.includes(a)));
+
+    // nada de fora, nada em URL
+    igual(t('a página não carrega nada de fora'), doc.querySelectorAll('[src], link[href], form[action]').length, 0);
+    anota(t('o endereço da página não leva dado de pessoa'), !/[?@]|ficticia|pessoa/i.test(win.location.search + win.location.hash));
+
+    // abas e teclado
+    const a1 = doc.getElementById('aba-todos'), a2 = doc.getElementById('aba-top50');
+    a2.click();
+    igual(t('clicar em Top 50 troca o painel'), [a2.getAttribute('aria-selected'), a1.getAttribute('aria-selected'), doc.getElementById('painel-top50').hidden, doc.getElementById('painel-todos').hidden, win.location.hash], ['true', 'false', false, true, '#top50']);
+    a2.focus();
+    a2.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    igual(t('seta esquerda volta para Todos e leva o foco'), [a1.getAttribute('aria-selected'), doc.activeElement.id, a1.tabIndex, a2.tabIndex], ['true', 'aba-todos', 0, -1]);
+    a1.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    igual(t('End vai para a última aba'), doc.activeElement.id, 'aba-top50');
+    a2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    const interativos = [...doc.querySelectorAll('#conteudo *')].filter((e) => e.onclick || e.getAttribute('role') === 'button' || (e.tabIndex >= 0 && !e.matches('a[href], button, input, summary, [role="tabpanel"]')));
+    igual(t('os dois painéis de aba recebem foco pelo teclado'), [...doc.querySelectorAll('[role="tabpanel"]')].map((e) => e.tabIndex), [0, 0]);
+    a2.click(); doc.getElementById('subir').click();
+    igual(t('Voltar ao topo leva o foco para a aba ativa, sem trocar de endereço'), [doc.activeElement.id, win.location.pathname.endsWith('.html')], ['aba-top50', true]);
+    a1.click();
+    anota(t('há aviso para navegador sem JavaScript'), !!doc.querySelector('noscript'));
+    igual(t('todo controle é um elemento nativo (botão, link, campo)'), interativos.length, 0);
+    anota(t('todo campo de formulário tem id e rótulo'), [...doc.querySelectorAll('input')].every((i) => i.id && i.closest('label')));
+    anota(t('todo botão de copiar diz de quem é o telefone'), [...doc.querySelectorAll('.copiar')].every((b) => /^Copiar telefone de .+/.test(b.getAttribute('aria-label'))));
+    igual(t('idioma da página'), doc.documentElement.lang, 'pt-BR');
+    anota(t('título da página'), /^Lista de ligação Brasil e EUA \d\d\/\d\d\/\d{4}/.test(doc.title), doc.title);
+
+    // copiar (sem gesto real de usuário o navegador pode recusar: aí o número fica selecionado)
+    const botao = doc.querySelector('#lista-todos .copiar'), numero = botao.parentNode.querySelector('.tel-num').textContent;
+    botao.click();
+    await new Promise((r) => setTimeout(r, 300));
+    anota(t('copiar: confirma a cópia ou deixa o número selecionado'), botao.textContent === 'Copiado' || (botao.textContent === 'Selecionado' && String(win.getSelection()) === numero), botao.textContent + ' / ' + win.getSelection());
+    const caixa = botao.getBoundingClientRect();
+    anota(t('copiar: botão com pelo menos 32 px de altura e 100 px de largura'), caixa.height >= 31.5 && caixa.width >= 100, caixa.width + 'x' + caixa.height);
+    anota(t('copiar: avisa o leitor de tela'), doc.getElementById('aviso').textContent.length > 0);
+    p.fechar();
+  }
+
+  // celular: sem rolagem horizontal, com nome e empresa longos
+  for (const [arquivo, largura] of [['cheio.html', 390], ['cheio.html', 320], ['cheio.html', 1280], ['cheio.html', 1000]]) {
+    const p = await abrir(arquivo, largura);
+    const mede = () => p.doc.documentElement.scrollWidth <= p.win.innerWidth && [...p.doc.querySelectorAll('.pessoa:not([hidden]) > *, .pessoa:not([hidden]) .empresa-links > *')].every((e) => e.getBoundingClientRect().right <= p.win.innerWidth + 0.5);
+    anota(arquivo + ' a ' + largura + 'px: aba Todos sem rolagem horizontal', mede(), p.doc.documentElement.scrollWidth + ' > ' + p.win.innerWidth);
+    p.doc.getElementById('aba-top50').click();
+    anota(arquivo + ' a ' + largura + 'px: aba Top 50 sem rolagem horizontal', mede());
+    p.doc.querySelector('.leitura').open = true;
+    anota(arquivo + ' a ' + largura + 'px: com a ajuda aberta', mede());
+    p.fechar();
+  }
+
+  // contraste nos dois temas
+  for (const tema of ['light', 'dark']) {
+    for (const largura of [1280, 390]) {
+      const p = await abrir('cheio.html', largura, tema);
+      p.doc.getElementById('f-tel').checked = true;
+      p.doc.getElementById('filtros').dispatchEvent(new Event('change', { bubbles: true }));
+      const ruins = [];
+      for (const s of TEXTOS) {
+        const e = p.doc.querySelector(s);
+        if (!e) { ruins.push(s + ' (não achado)'); continue; }
+        const c = contraste(e, p.win);
+        if (c < 4.5) ruins.push(s + ' ' + c.toFixed(2));
+      }
+      igual('contraste de texto no tema ' + tema + ' a ' + largura + 'px (mínimo 4,5)', ruins, []);
+      igual('fundo da página vem do tema ' + tema, p.win.getComputedStyle(p.doc.body).backgroundColor, tema === 'dark' ? 'rgb(15, 21, 27)' : 'rgb(242, 245, 247)');
+      p.fechar();
+    }
+  }
+
+  // um mercado só
+  {
+    const E = esperado.us, p = await abrir('us.html');
+    igual('us: todas as pessoas', visiveis(p.doc, 'lista-todos').length, E.n);
+    for (const f of E.filtros) { filtrar(p.doc, f); igual('us: filtro mercado=' + (f.mercado || 'todos') + ' novos=' + f.novos + ' telefone=' + f.tel, visiveis(p.doc, 'lista-todos').length, f.n); }
+    filtrar(p.doc, { mercado: 'BR', novos: false, tel: false });
+    igual('us: filtrar por Brasil mostra o estado vazio com o motivo, nas duas abas', [p.doc.getElementById('vazio-filtro').hidden, p.doc.getElementById('lista-todos').hidden, p.doc.getElementById('lista-top50').hidden, p.doc.getElementById('explica-top50').hidden, p.doc.getElementById('vazio-filtro-motivo').textContent],
+      [false, true, true, true, 'Não há pessoa do mercado Brasil nesta lista.']);
+    p.doc.getElementById('limpar-vazio').click();
+    igual('us: limpar pelo estado vazio devolve a lista', visiveis(p.doc, 'lista-todos').length, E.n);
+    igual('us: mercado no cabeçalho', p.doc.getElementById('mercado').textContent, 'EUA');
+    igual('us: Top 50 na ordem', nomes(visiveis(p.doc, 'lista-top50')), E.top);
+    p.fechar();
+  }
+
+  // lista com menos de 50
+  {
+    const E = esperado.pequeno, p = await abrir('pequeno.html');
+    igual('pequeno: Top 50 traz todas as 7, na ordem do sinal', nomes(visiveis(p.doc, 'lista-top50')), E.top);
+    igual('pequeno: texto da aba Top 50', p.doc.getElementById('explica-top50').textContent, 'Todas as 7 pessoas da lista, do sinal mais recente para o mais antigo.');
+    igual('pequeno: rótulo da aba', p.doc.getElementById('n-top50').textContent, '(7)');
+    p.fechar();
+  }
+
+  // lista sem ninguém, modelo sem dados e painel incompleto
+  {
+    const p = await abrir('vazio.html');
+    igual('vazio: mostra só o estado de lista vazia', [p.doc.getElementById('vazio-lista').hidden, p.doc.getElementById('conteudo').hidden, p.doc.getElementById('erro').hidden], [false, true, true]);
+    igual('vazio: mercado no cabeçalho', p.doc.getElementById('mercado').textContent, 'Brasil');
+    p.fechar();
+  }
+  {
+    const p = await abrir('modelo.html');
+    anota('modelo sem dados: avisa que é o modelo e não mostra lista', !p.doc.getElementById('erro').hidden && p.doc.getElementById('conteudo').hidden && /modelo do painel/.test(p.doc.getElementById('erro').textContent));
+    p.fechar();
+    const q = await abrir('quebrado.html');
+    anota('painel incompleto (total não bate): recusa mostrar a lista', !q.doc.getElementById('erro').hidden && q.doc.getElementById('conteudo').hidden && q.doc.querySelectorAll('#lista-todos > li').length === 0 && /não foi montado corretamente/.test(q.doc.getElementById('erro').textContent));
+    q.fechar();
+  }
+  // o cabeçalho da planilha: o de 21 colunas, na ordem do contrato, é aceito; qualquer outro, a página se recusa
+  {
+    const p = await abrir('pequeno.html');
+    igual('cabeçalho de 21 colunas: aceito, com todas as pessoas', [p.doc.getElementById('erro').hidden, p.doc.getElementById('conteudo').hidden,
+      visiveis(p.doc, 'lista-todos').length, p.doc.getElementById('dados').textContent.split('\n\n')[1].split('\n')[0]],
+      [true, false, esperado.pequeno.n, esperado.colunas.join(';')]);
+    igual('o contrato tem 21 colunas e termina em site_empresa e linkedin_empresa', [esperado.colunas.length, esperado.colunas.slice(19)], [21, ['site_empresa', 'linkedin_empresa']]);
+    p.fechar();
+  }
+  for (const [arquivo, descricao] of Object.entries(esperado.recusados)) {
+    const p = await abrir(arquivo + '.html');
+    const linhas = p.doc.getElementById('dados').textContent.split('\n\n')[1].split('\n');
+    anota('recusa ' + descricao + ': mostra o aviso e nenhuma pessoa', linhas.length === 1 + esperado.pequeno.n
+      && !p.doc.getElementById('erro').hidden && p.doc.getElementById('conteudo').hidden && p.doc.getElementById('vazio-lista').hidden
+      && p.doc.querySelectorAll('#lista-todos > li, #lista-top50 > li').length === 0 && /não foi montado corretamente/.test(p.doc.getElementById('erro').textContent),
+      arquivo + ': ' + linhas[0]);
+    p.fechar();
+  }
+
+  // abrir direto na aba Top 50
+  {
+    const p = await abrir('cheio.html#top50');
+    igual('endereço com #top50 abre na aba Top 50', [p.doc.getElementById('aba-top50').getAttribute('aria-selected'), p.doc.getElementById('painel-top50').hidden], ['true', false]);
+    p.fechar();
+  }
+
+  const falhas = resultados.filter((r) => !r.ok);
+  document.getElementById('placar').textContent = (resultados.length - falhas.length) + ' de ' + resultados.length + ' testes passaram';
+  window.__resultado = { total: resultados.length, falhas };
+}
+rodar().catch((e) => { anota('a página de testes parou: ' + e.message, false, e.stack); document.getElementById('placar').textContent = 'parou com erro'; window.__resultado = { total: resultados.length, falhas: resultados.filter((r) => !r.ok) }; });
+</script>

@@ -68,9 +68,21 @@ ob_campaigns (1)
 - **`ob_tick` is GLOBAL** — it sweeps every campaign's enrollments, so a new campaign needs **no cron of its
   own**. Signature: `ob_tick(p_dry_run, p_batch_size, p_skip_window, p_channels text[])`. The live crons are
   per-channel: `ob_tick_email` (`*/2 * * * 1-5`, batch 200) and `ob_tick_linkedin`
-  (`5,15,...,55 * * * 1-5`, batch 100). Never speed up a global tick to accelerate email —
-  `li_senders.burst_per_tick` is counted **per execution**, so that silently multiplies the live LinkedIn
-  invite rate.
+  (**`*/2 * * * 1-5`**, batch 100). Changing a global tick's cadence changes the **pacing of every campaign on
+  that channel** — `li_senders.burst_per_tick` is counted **per execution**, and so is the per-account spacing
+  of the engagement steps. Never do it to make one campaign go faster.
+  - ⚠️ **`ob_tick_linkedin` ran on `5,15,...,55` (every 10 min) until 2026-09-18 20:32 UTC, when it was changed
+    to `*/2`.** Measured over the real invites: the **daily volume did not change** (52–57 before, 55 after — the
+    daily caps are what bind), but the same volume now goes out in **62–72 min instead of 210–490**, and the
+    largest 10-minute burst went from **5 to 13**. Accepted as the new normal on 2026-09-22 (Karime).
+  - **What that implies for the engagement steps** (`linkedin_visit` / `react_post` / `comment_post`): their brake
+    is the per-account spacing in `ob_li_reserve_engagement`, which is per **(account, action)** — and since
+    `now()` is the transaction clock, one cron run gets at most one action per account per type. So the ceiling
+    is `max(spacing, cron period)`: **visit 3 min → ~3.3× faster, like 5 min → 2× faster, comment 15 min →
+    essentially unchanged** (its brake already exceeded the cron). Daily volume is unchanged in all three — the
+    30/15/8 caps bind — but the **density** doubles, which is what matters for LinkedIn summing the account's
+    likes from the v1 routine and the campaign (80 + 15 = 95/day, near the ~100 practical ceiling). The v1
+    routine has its own cron (`9,19,...,59`), unchanged.
 - **`draft` does NOT stop sending.** The tick only skips `paused/archived/completed`, and the loader creates
   enrollments `active` with `next_run_at=now()`. So always build a campaign **`paused`**, review, then activate.
   Loading leads into a non-paused campaign fires on the next tick.
@@ -84,8 +96,22 @@ ob_campaigns (1)
 - **`dispatched` in tick output counts LOOKUP, not sends.** LinkedIn send truth is `li_outbox.connection_sent_at`.
 - **LinkedIn invites with a personalized note are not supported** (`note_mode:"none"` only).
 - Only these `ob_steps.type` values work: `email`, `wait`, `condition`, `linkedin_invite`, `linkedin_message`,
-  `linkedin_inmail`, `end`. `linkedin_visit` / `react_post` / `comment_post` / `reply_comment` are **not
-  implemented** and are silently skipped.
+  `linkedin_inmail`, `end`, plus — **since 2026-09-17, and only behind the per-campaign key
+  `ob_campaigns.li_engagement_steps`** — `linkedin_visit`, `linkedin_react_post` and `linkedin_comment_post`.
+  `linkedin_reply_comment` is still **not implemented** and is silently skipped either way.
+- **The engagement-step key is the whole guardrail.** It defaults to `false` on every campaign (so nothing
+  changed for anything that already existed), and the trigger only lets it be turned **on** while the campaign
+  is `paused`, has **zero enrollments**, and every `linkedin_comment_post` step carries `content.language` —
+  hence the only order the database accepts: create paused → build the sequence with the language → turn the
+  key on → load leads → review → activate. Turning it **off** on a live campaign does not stop those steps, it
+  **skips** them and advances the enrollment; to actually stop, pause the campaign or zero
+  `li_senders.daily_comment_cap`. Own daily caps per account, global across campaigns: visit 30, like 15,
+  comment 8 — none of them consume invite, message or `daily_react_cap`, and LinkedIn sums the routine's likes
+  with the campaign's (80 + 15 = 95/day, just under the ~100 practical ceiling).
+  ⚠️ **A published comment is irreversible** — this Unipile instance has no delete/edit route; only the person
+  who owns the commenting account can remove it by hand. The removal list is
+  `ob_li_engagement_status(campaign_id) → comentarios_publicados`, and under LGPD it has to be acted on
+  **before** the lead row is deleted.
 
 ## Working conventions
 

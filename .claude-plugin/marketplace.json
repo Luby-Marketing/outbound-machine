@@ -8,7 +8,7 @@
     {
       "name": "outbound-campaigns",
       "source": "./plugins/outbound-campaigns",
-      "description": "Criar, alimentar e acompanhar campanhas da Outbound Machine (ob_*), operar a rotina de engajamento no LinkedIn (curtir/reagir nos posts dos leads), e manter a lista de empresas que não devem ser prospectadas."
+      "description": "Criar, alimentar e acompanhar campanhas da Outbound Machine (ob_*), operar a rotina de engajamento no LinkedIn (curtir/reagir nos posts dos leads), manter a lista de empresas que não devem ser prospectadas e gerar a lista de ligação do comercial (/cold-call)."
     }
   ]
 }

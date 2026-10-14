@@ -1,7 +1,7 @@
 {
   "name": "outbound-campaigns",
-  "version": "0.4.2",
-  "description": "Gerência de campanhas da Outbound Machine da Luby (motor ob_*, Supabase nearsmart) — criar campanha do zero, adicionar leads a uma campanha existente, e ver o andamento/report de status. Também mantém a lista de empresas que não devem ser prospectadas (bloquear, liberar e consultar), conferida automaticamente quando entram leads. E, desde a v0.4, opera a ROTINA DE ENGAJAMENTO no LinkedIn (curtir/reagir nas publicações do próprio lead) para aquecer o prospect antes ou durante o outbound. E-mail, LinkedIn ou multicanal. Feito para o time de marketing/growth usar sem tocar em SQL. Created by Karime Kumagai (Luby Growth).",
+  "version": "0.6.0",
+  "description": "Gerência de campanhas da Outbound Machine da Luby (motor ob_*, Supabase nearsmart) — criar campanha do zero, adicionar leads a uma campanha existente, e ver o andamento/report de status. Também mantém a lista de empresas que não devem ser prospectadas (bloquear, liberar e consultar), conferida automaticamente quando entram leads. E, desde a v0.4, opera a ROTINA DE ENGAJAMENTO no LinkedIn (curtir/reagir nas publicações do próprio lead) para aquecer o prospect antes ou durante o outbound. Desde a v0.5, VISITAR O PERFIL, CURTIR E COMENTAR também são toques da cadência de uma campanha NOVA, com resumo obrigatório antes de ativar: o comentário é público e permanente. Desde a v0.6, gera a LISTA DE LIGAÇÃO do comercial (/cold-call): quem deu sinal real de interesse nas campanhas nos últimos 30 dias, do mais quente ao mais frio, com telefone e motivo, em planilha ou painel — arquivos na máquina de quem opera, nunca publicados. E-mail, LinkedIn ou multicanal. Feito para o time de marketing/growth usar sem tocar em SQL. Created by Karime Kumagai (Luby Growth).",
   "author": {
     "name": "Karime Arrigo Kumagai",
     "url": "https://luby.com.br"
@@ -21,6 +21,14 @@
     "curtir",
     "reagir",
     "ob_eng_*",
-    "aquecimento"
+    "aquecimento",
+    "comentar",
+    "visitar-perfil",
+    "ob_li_*",
+    "cold-call",
+    "lista-de-ligacao",
+    "ligacao",
+    "comercial",
+    "ob_cold_call_*"
   ]
 }

@@ -15,14 +15,17 @@ Idioma de trabalho: **pt-BR** — docs, skills e conversa com o usuário.
 ```
 plugins/
 ├── outbound-campaigns/                 # o plugin que o time de marketing usa
-│   ├── .claude-plugin/plugin.json      # versão 0.3.0
-│   ├── commands/                       # /campanha-nova · /campanha-leads · /campanha-status · /bloqueio
+│   ├── .claude-plugin/plugin.json      # versão 0.6.0 (a 0.5.0 e a 0.6.0 ainda sem merge em 14/10/2026)
+│   ├── commands/                       # /campanha-nova · /campanha-leads · /campanha-status · /bloqueio ·
+│   │                                   #   /engajamento · /cold-call
 │   ├── skills/
 │   │   ├── motor-outbound-base/        # skill-BASE + references (a fonte única de conhecimento)
 │   │   ├── criar-campanha-outbound/
 │   │   ├── adicionar-leads-campanha/
 │   │   ├── status-campanha-outbound/
-│   │   └── bloqueio-empresas/          # mantém a lista de empresas que não devem ser prospectadas
+│   │   ├── bloqueio-empresas/          # mantém a lista de empresas que não devem ser prospectadas
+│   │   ├── engajamento/                # rotina de engajamento no LinkedIn (curtir/reagir)
+│   │   └── lista-cold-call/            # lista de ligação do comercial (/cold-call)
 │   └── scripts/csv_to_ob_leads.py      # gerador offline (atalho de emergência; NÃO acessa o banco)
 └── tarefas/                            # pacotes de trabalho documentados, um por entrega
     └── bloqueio-empresas/              # ✅ concluído em 28/08/2026 (T01–T18)

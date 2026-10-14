@@ -43,6 +43,7 @@ referencia (ex.: `ob_reply_mailboxes.imap_secret_name`) tem que ser reapontada p
 | `OB_PUSH_SECRET` | Gate do canal **e-mail** + da **ingestão**. Vai no header `x-ob-secret`. |
 | `LI_PUSH_SECRET` | Gate do canal **LinkedIn**, do **warm-up** e dos **alertas**. Header `x-li-secret`. |
 | `imappw-<email>` | Senha de app **IMAP** de cada caixa de resposta. Uma por caixa (**34** hoje). Apontadas por `ob_reply_mailboxes.imap_secret_name`. |
+| `OB_COLD_CALL_WEBHOOK_TOKEN` 🆕 | Segredo que vai **no caminho** do webhook de telefone do Apollo (`ob-cold-call-phone-webhook/<token>`; o Apollo não manda header). Criado em **14/10/2026**, gerado no próprio banco; lido pelas duas edges do cold call pela RPC `ob_cold_call_webhook_token()`. ⚠️ Aparece na URL dos logs de acesso das edges: ao consultar logs, nunca imprimir a URL inteira. Trocar = `vault.update_secret`; não há outro lugar para atualizar. |
 | `CRON_SECRET_OUTBOUND_JOURNEY` | ⚠️ **Legado** — da jornada antiga (`sync-outbound-journey`), não do motor `ob_*`. |
 
 Conferir os nomes (**sem** expor valor):
@@ -66,15 +67,15 @@ select name, created_at::date from vault.secrets order by name;
 
 | Nome | Serviço | Quem usa |
 |---|---|---|
-| `OB_PUSH_SECRET` | interno | `email-push` · `email-push-batch` · `email-reply-check` · `ob-ingest-leads` · `ob-enrich-leads` · `gen-email-copy` |
-| `LI_PUSH_SECRET` | interno | `unipile-push` · `unipile-accounts` · `unipile-admin` · `unipile-accept-reconcile` · `ob-profile-insights` · `warmup-send` · `warmup-alert` · `ob-engine-alert` |
+| `OB_PUSH_SECRET` | interno | `email-push` · `email-push-batch` · `email-reply-check` · `ob-ingest-leads` · `ob-enrich-leads` · `gen-email-copy` · `ob-cold-call-enrich` |
+| `LI_PUSH_SECRET` | interno | `unipile-push` · `unipile-accounts` · `unipile-admin` · `unipile-accept-reconcile` · `ob-profile-insights` · `warmup-send` · `warmup-alert` · `ob-engine-alert` · `ob-eng-scan-posts` · `ob-li-engage` |
 | `RESEND_API_KEY` | **Resend** | `email-push` · `email-push-batch` · `email-inbound` · `warmup-send` |
 | `RESEND_WEBHOOK_SECRET` | **Resend** | `resend-webhook` · `email-inbound` — valida a assinatura do webhook de eventos |
 | `RESEND_INBOUND_SECRET` | **Resend** | `email-inbound` — valida o webhook de **recebimento** |
-| `UNIPILE_API_KEY` | **Unipile** | as 4 `unipile-*` · `ob-profile-insights` |
+| `UNIPILE_API_KEY` | **Unipile** | as 4 `unipile-*` · `ob-profile-insights` · `ob-eng-scan-posts` · `ob-li-engage` |
 | `UNIPILE_DSN` | **Unipile** | idem — é o host da sua instância, vem junto com a chave |
-| `OPENROUTER_API_KEY` | **OpenRouter** | `gen-li-copy` · `gen-email-copy` · `ob-profile-insights` · `unipile-admin` — é o que paga a copy por IA |
-| `APOLLO_API_KEY` | **Apollo.io** | `ob-enrich-leads` |
+| `OPENROUTER_API_KEY` | **OpenRouter** | `gen-li-copy` · `gen-email-copy` · `ob-profile-insights` · `unipile-admin` · `ob-eng-scan-posts` (triagem de curtida) · `ob-li-engage` (as duas triagens, o redator e o juiz do comentário; sempre com `data_collection:"deny"`). É o que paga a IA |
+| `APOLLO_API_KEY` | **Apollo.io** | `ob-enrich-leads` · `ob-cold-call-enrich` (14/10/2026: busca de telefone com `reveal_phone_number`; o celular revelado sai do mesmo saldo de créditos) |
 | `DISCORD_WEBHOOK_URL` | **Discord** | `ob-engine-alert` · `warmup-alert` — canal de alertas |
 | `DISCORD_WEBHOOK_URL_US` | **Discord** | `email-inbound` · `unipile-admin` — canal do mercado US |
 | `OB_ENGINE_ALERT_DISCORD_WEBHOOK` | **Discord** | `ob-engine-alert` — canal só dos alertas de saúde do motor |

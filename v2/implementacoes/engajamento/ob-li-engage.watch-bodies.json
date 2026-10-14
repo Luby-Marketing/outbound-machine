@@ -1,0 +1,145 @@
+{
+  "gerado_por": "ob-li-engage.unit.test.mjs",
+  "observacao": "Corpos que a acao watch da edge ob-li-engage manda ao ob_li_record_engagement, capturados rodando o index.ts de producao. Reexecutados no Postgres pela suite 029, sobre a linha que o cron ob_li_comment_watch enfileira (#108). Regerar com --atualizar-corpos.",
+  "cenarios": [
+    {
+      "nome": "watch_resposta_do_lead_avisada",
+      "preparo": "agendada",
+      "chamadas": [
+        {
+          "transition": "reply_received",
+          "patch": {
+            "reply_comment_id": "7505726583668842496",
+            "lead_replied_at": "2026-09-16T14:10:00.000Z"
+          }
+        },
+        {
+          "transition": "reply_claim",
+          "patch": {}
+        }
+      ],
+      "espera": {
+        "respondeu": true,
+        "avisado": true,
+        "sumido": false,
+        "proxima": "nula",
+        "eventos": 1,
+        "leitura_provada": false
+      }
+    },
+    {
+      "nome": "watch_so_terceiros",
+      "preparo": "agendada",
+      "chamadas": [
+        {
+          "transition": "watch_read",
+          "patch": {}
+        }
+      ],
+      "espera": {
+        "respondeu": false,
+        "avisado": false,
+        "sumido": false,
+        "proxima": "inalterada",
+        "eventos": 0,
+        "leitura_provada": true
+      }
+    },
+    {
+      "nome": "watch_comentario_sumido",
+      "preparo": "agendada",
+      "chamadas": [
+        {
+          "transition": "comment_gone",
+          "patch": {}
+        }
+      ],
+      "espera": {
+        "respondeu": false,
+        "avisado": false,
+        "sumido": true,
+        "proxima": "nula",
+        "eventos": 0,
+        "leitura_provada": false
+      }
+    },
+    {
+      "nome": "watch_retentativa_do_aviso",
+      "preparo": "aviso_pendente",
+      "chamadas": [
+        {
+          "transition": "reply_claim",
+          "patch": {}
+        }
+      ],
+      "espera": {
+        "respondeu": true,
+        "avisado": true,
+        "sumido": false,
+        "proxima": "nula",
+        "eventos": 0,
+        "leitura_provada": false
+      }
+    },
+    {
+      "nome": "watch_aviso_falhou",
+      "preparo": "agendada",
+      "chamadas": [
+        {
+          "transition": "reply_received",
+          "patch": {
+            "reply_comment_id": "7505726583668842496",
+            "lead_replied_at": "2026-09-16T14:10:00.000Z"
+          }
+        },
+        {
+          "transition": "reply_claim",
+          "patch": {}
+        },
+        {
+          "transition": "reply_unclaim",
+          "patch": {}
+        }
+      ],
+      "espera": {
+        "respondeu": true,
+        "avisado": false,
+        "sumido": false,
+        "proxima": "nula",
+        "eventos": 1,
+        "leitura_provada": false
+      }
+    },
+    {
+      "nome": "watch_ultima_leitura_nao_provada",
+      "preparo": "final_despachada",
+      "chamadas": [],
+      "espera": {
+        "respondeu": false,
+        "avisado": false,
+        "sumido": false,
+        "proxima": "mais_1h",
+        "eventos": 0,
+        "leitura_provada": false
+      }
+    },
+    {
+      "nome": "watch_ultima_leitura_provada",
+      "preparo": "final_despachada",
+      "chamadas": [
+        {
+          "transition": "watch_read",
+          "patch": {}
+        }
+      ],
+      "espera": {
+        "respondeu": false,
+        "avisado": false,
+        "sumido": false,
+        "proxima": "nula",
+        "eventos": 0,
+        "leitura_provada": true
+      }
+    }
+  ]
+}

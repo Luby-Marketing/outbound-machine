@@ -18,7 +18,7 @@
 //
 // Rodar:  node 013_skill_engajamento.unit.test.mjs
 // =============================================================================
-import { readFileSync, existsSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -107,8 +107,19 @@ t("05 o plugin registra a skill (version, keywords, README)", () => {
   has(PLUGINREADME, /`\/engajamento`/, "README do plugin nao lista o comando");
 });
 
-t("06 a skill-base sabe que agora sao cinco skills de tarefa", () => {
-  has(BASE, /engajamento carregam ELA PRIMEIRO/, "a base nao cita a skill nova");
+t("06 a skill-base cita TODAS as skills de tarefa que existem no disco", () => {
+  // NAO ancorar na frase colada: a lista cresce. O `lista-cold-call` (plugin
+  // 0.6.0) entrou entre "engajamento" e "carregam", e a regex antiga
+  // (/engajamento carregam ELA PRIMEIRO/) reprovou uma base CORRETA - acusando
+  // "a base nao cita a skill nova" justamente quando ela passou a citar.
+  // Cobrar o que a asercao quer dizer: cada skill de tarefa do disco esta
+  // nomeada na base, e a base ainda manda carrega-la primeiro.
+  const tarefas = readdirSync(join(PLUGIN, "skills"), { withFileTypes: true })
+    .filter((d) => d.isDirectory() && d.name !== "motor-outbound-base")
+    .map((d) => d.name);
+  ok(tarefas.length >= 6, `so achei ${tarefas.length} skills de tarefa no disco (esperado >= 6)`);
+  for (const nome of tarefas) ok(BASE.includes(nome), `a base nao cita a skill ${nome}`);
+  has(BASE, /carregam ELA PRIMEIRO/, "a base nao manda as skills de tarefa carrega-la primeiro");
 });
 
 // ── 2. Skill fina: carrega a base, nao duplica contrato -----------------------
