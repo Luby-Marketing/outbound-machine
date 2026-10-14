@@ -27,7 +27,9 @@
 |---|---|---|
 | `024_ob_li_engage_adiamento.test.sql` | ✅ **54/54 PASS** (14/10) | `3ba541837be392511ca68f2ab7ab2ac3` |
 | `029_ob_li_comment_watch.test.sql` | ✅ **47/47 PASS** (14/10, 40 numeradas + 7 cenários G) | `5b921ea5654db1c8c59d714c85850d9b` |
-| `031_ob_li_engagement_status.test.sql` | ⏳ **39/39 esperado** — a de 14/10 abortou por bug MEU na asserção 39, corrigido no mesmo dia | `1e56f85bf40485df22ffdb754eb17266` (era `1e76f7b2…`) |
+| `031_ob_li_engagement_status.test.sql` | ✅ **39/39 PASS** (14/10, na 2ª rodada) | `1e56f85bf40485df22ffdb754eb17266` (era `1e76f7b2…`) |
+
+**As três fecharam em 14/10.** Este arquivo fica como registro de como foi, e da causa da recusa pelo `DELETE`.
 
 ### O que aconteceu com a `031` em 14/10, e por que o md5 mudou
 
@@ -39,7 +41,7 @@ status*. A 39 chamou `_t31_map(v_e[12], 12, v_j)` **depois** disso, então `pass
 `step_id` saiu nulo e o escritor recusou — corretamente. Corrigido montando o mapa na própria chamada, como a
 asserção 32 já fazia (`jsonb_build_object('…a2403', v_s_com)`), e provado por um teste de fumaça no banco com
 os helpers e o cenário reais: a linha nasce com o `step_id` certo, `achado_por=reconcile` e a agenda de 14
-dias. **Nada do produto estava errado** — a `038`/`039` seguem como estavam; o defeito era do teste novo.
+dias. **Nada do produto estava errado** — a `038`/`039` seguem como estavam; o defeito era do teste novo. A 2ª rodada, com o arquivo corrigido, deu **39/39 PASS**.
 
 ⚠️ **Não compare com os md5 do `bugs.md`** (`d2401a86…`, `282d8290…`, `65126f4b…`): aqueles são os arquivos de
 25/09, antes do C1. Os de cima são os de agora. Confira na pasta `v2/implementacoes/engajamento`:
@@ -113,8 +115,17 @@ select timestamp, event_message from logs
  order by timestamp desc limit 20;
 ```
 
-E, junto: zero resíduo (`_t31`, `_t24`, `_t29` não existem em `li_senders`, `ob_campaigns` e `ob_leads`),
-ledger de volta a **20 linhas**, `ob_tick` em `c2445bab…` e `ob_engine_alerts` em `684c0890…`.
+Conferido depois das três rodadas de 14/10: **zero resíduo** (`_t31`, `_t24`, `_t29`, e também
+`li_sender_engagement_usage`), ledger de volta a **20 linhas**, chave ligada em 1 campanha, zero alerta da
+feature aberto, `ob_li_engagement_status` e `ob_li_record_engagement` iguais aos espelhos `038`/`039` e
+`ob_tick` em `c2445bab…`.
+
+⚠️ **Achado de passagem, de OUTRA frente:** o `ob_engine_alerts` vivo **não é mais** o `684c0890…` do espelho —
+está em **`e3d4dba6…`**. Entre 13 e 14/10 entraram 24 migrations de `cold_call` e `cx` (conexões), e uma delas
+(`ob_cold_call_014_enrich_execucoes_alerta`, pelo nome) estendeu o detector **sem atualizar
+`../../motor/ob_engine_alerts_campanha_parada.sql`**, que segue em `684c0890…`. Não é regressão desta feature e
+não toquei: mas o **#168 manda derivar o próximo ramo do espelho vivo**, e hoje o espelho mente. Quem mexer no
+detector a seguir tem de ler o `prosrc` do banco, não o arquivo.
 
 ## O que já está provado no banco vivo, sem as suítes (2026-10-08)
 

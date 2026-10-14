@@ -267,8 +267,9 @@ volume conta o herdado de propósito, e a skill passa a dizer a diferença), M2 
 `c_end_motives` estava errada: quem impede o re-despacho é `next_watch_at = null`) e m1–m5. Nenhuma linha viva
 mudou de classificação. **Rodadas de 14/10 (do arquivo, pelo SQL Editor):** `024` **54/54** e `029`
 **47/47 PASS**; a `031` abortou na asserção **39** (bug do teste, não do produto: ela reusou `v_j` depois de a
-asserção 38 trocar a variável, e o `step_id` saiu nulo), corrigida no mesmo dia e provada por teste de fumaça
-— **falta uma rodada**, com o md5 novo `1e56f85b…`. As de Node seguem verdes (183/183, 62/62, 81/81).
+asserção 38 trocar a variável, e o `step_id` saiu nulo), foi corrigida no mesmo dia, provada por teste de
+fumaça e **rodou 39/39 PASS** com o md5 novo `1e56f85b…`. As de Node seguem verdes (183/183, 62/62, 81/81).
+**O tratamento do review está completo**, e o C1 passou a ter prova também em Postgres (asserção 39).
 
 ✅ **A piloto FECHOU em 2026-10-09** (`GO-LIVE-comentarios-linkedin.md` §5.10): as duas linhas encerraram
 em `agenda_cumprida` às 12:37 UTC, com **7 leituras provadas em cada** e **zero resposta**. Então a meta

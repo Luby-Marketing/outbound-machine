@@ -195,8 +195,13 @@ viva com `achado_por` é a da piloto, com `pre_conferencia`, e ela segue exatame
 reusou `v_j` depois de a asserção 38 trocar aquela variável (de mapa de passos para retorno do status), então
 o `step_id` saiu nulo e o escritor recusou com `22023`. Corrigido no mesmo dia (mapa montado na própria
 chamada, como a asserção 32 faz) e provado por teste de fumaça no banco com os helpers e o cenário reais;
-o arquivo passou a ter md5 `1e56f85b…` e **falta uma rodada**. O produto não tinha defeito: o C1 segue provado
-pelo md5 do corpo vivo, pela suíte Node e pela prova dirigida de 7/7. As três estão prontas; a
+o arquivo passou a ter md5 `1e56f85b…`, e a **2ª rodada deu 39/39 PASS** no mesmo dia. O produto não tinha
+defeito: o C1 já estava provado pelo md5 do corpo vivo, pela suíte Node e pela prova dirigida de 7/7, e agora
+também pela suíte de banco — **a asserção 39 é a prova em Postgres de que a linha do `reconcile` conta na taxa,
+é `origem = campanha` e ganha a agenda de 14 dias**.
+
+✅ **Com isso o tratamento do review está completo:** `024` 54/54, `029` 47/47, `031` 39/39, Node 183/183 e
+62/62, 81/81 mutantes, resíduo zero e produção inalterada. As três estão prontas; a
 `029` é a mais pesada (chama `ob_li_comment_watch` em modo real, que reserva leitura nas contas reais dentro da
 transação desfeita, e apaga o segredo do Vault numa subtransação), então vale rodá-la fora dos minutos `:x5`,
 `:x9` e `:37`. As de Node estão verdes agora: **183/183**, **62/62** e **81/81** mutantes.
