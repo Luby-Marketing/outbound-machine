@@ -190,9 +190,13 @@ viva com `achado_por` é a da piloto, com `pre_conferencia`, e ela segue exatame
 | **m4** | `GO-LIVE` §5.9: "os três já feitos" → "os quatro", e a seção nova **§5.9.1** com a tabela dos dois valores de `achado_por` | — |
 | **m5** | Dois mutantes novos para o caminho da v8 (não gravar `texto_que_sairia`; gravá-lo a 1250 e inflar o payload) | **81/81** mutantes pegos (eram 79) |
 
-**O que ficou pendente, e é só isto:** rodar do arquivo as três suítes de banco repontadas — `024` (54), `029`
-(47) e `031` (**39**, com a asserção nova do C1). A rodada foi **recusada** quando tentei, então **o C1 está
-provado pelo md5 do corpo vivo e pela suíte Node, não ainda pela suíte de banco**. As três estão prontas; a
+**Fechamento em 2026-10-14.** A Karime rodou as três do arquivo pelo SQL Editor: **`024` 54/54** e
+**`029` 47/47 PASS**. A **`031`** abortou — não numa asserção, mas na asserção **39**, que eu escrevi: ela
+reusou `v_j` depois de a asserção 38 trocar aquela variável (de mapa de passos para retorno do status), então
+o `step_id` saiu nulo e o escritor recusou com `22023`. Corrigido no mesmo dia (mapa montado na própria
+chamada, como a asserção 32 faz) e provado por teste de fumaça no banco com os helpers e o cenário reais;
+o arquivo passou a ter md5 `1e56f85b…` e **falta uma rodada**. O produto não tinha defeito: o C1 segue provado
+pelo md5 do corpo vivo, pela suíte Node e pela prova dirigida de 7/7. As três estão prontas; a
 `029` é a mais pesada (chama `ob_li_comment_watch` em modo real, que reserva leitura nas contas reais dentro da
 transação desfeita, e apaga o segredo do Vault numa subtransação), então vale rodá-la fora dos minutos `:x5`,
 `:x9` e `:37`. As de Node estão verdes agora: **183/183**, **62/62** e **81/81** mutantes.

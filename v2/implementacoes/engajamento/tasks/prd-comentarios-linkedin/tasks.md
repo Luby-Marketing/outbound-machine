@@ -265,12 +265,19 @@ migrations `ob_li_status_herdado_so_pre_conferencia` (`038`) e
 `ob_li_record_engagement_herdado_so_pre_conferencia` (escritor **v6**, `039`), contrato **#187**; mais M1 (o
 volume conta o herdado de propósito, e a skill passa a dizer a diferença), M2 (a justificativa de
 `c_end_motives` estava errada: quem impede o re-despacho é `next_watch_at = null`) e m1–m5. Nenhuma linha viva
-mudou de classificação. **Pendente:** rodar do arquivo as suítes de banco `024` (54), `029` (47) e `031`
-(**39**), já repontadas para os md5 novos — as de Node estão verdes (183/183, 62/62, 81/81 mutantes).
+mudou de classificação. **Rodadas de 14/10 (do arquivo, pelo SQL Editor):** `024` **54/54** e `029`
+**47/47 PASS**; a `031` abortou na asserção **39** (bug do teste, não do produto: ela reusou `v_j` depois de a
+asserção 38 trocar a variável, e o `step_id` saiu nulo), corrigida no mesmo dia e provada por teste de fumaça
+— **falta uma rodada**, com o md5 novo `1e56f85b…`. As de Node seguem verdes (183/183, 62/62, 81/81).
 
-⚠️ **O que o QA não conseguiu medir, e continua valendo:** a **taxa de resposta** precisa dos 14 dias
-(acompanhamento até 08–09/10) e **"0 contas restringidas" não tem consulta** — é observação dos perfis no
-LinkedIn. O RF-40 **nunca foi exercitado**: nenhum lead respondeu.
+✅ **A piloto FECHOU em 2026-10-09** (`GO-LIVE-comentarios-linkedin.md` §5.10): as duas linhas encerraram
+em `agenda_cumprida` às 12:37 UTC, com **7 leituras provadas em cada** e **zero resposta**. Então a meta
+principal deu **0 de 2 (0%)** contra ≥ 8% — com n = 2 isso não decide a meta, decide que não há resposta para
+mostrar e que a próxima rodada precisa de volume. O que ficou PROVADO é o RF-39 de ponta a ponta em produção.
+
+⚠️ **O que continua sem prova de produção:** o **RF-40** — ninguém respondeu, então nenhum aviso real saiu no
+Discord (só o teste autorizado de 17/09 e as suítes). E **"0 contas restringidas" não tem consulta**: é
+observação dos 8 perfis no LinkedIn.
 
 ## Princípios que valem para todas as tarefas
 

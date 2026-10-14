@@ -23,11 +23,23 @@
 
 ## O que rodar, e o que tem de sair
 
-| Suíte | Placar esperado | md5 do arquivo (confira antes) |
+| Suíte | Placar | md5 do arquivo (confira antes) |
 |---|---|---|
-| `031_ob_li_engagement_status.test.sql` | **39/39** | `1e76f7b24d0076d9718a68519fe33c14` |
-| `024_ob_li_engage_adiamento.test.sql` | **54/54** | `3ba541837be392511ca68f2ab7ab2ac3` |
-| `029_ob_li_comment_watch.test.sql` | **47/47** (40 numeradas + 7 cenários G) | `5b921ea5654db1c8c59d714c85850d9b` |
+| `024_ob_li_engage_adiamento.test.sql` | ✅ **54/54 PASS** (14/10) | `3ba541837be392511ca68f2ab7ab2ac3` |
+| `029_ob_li_comment_watch.test.sql` | ✅ **47/47 PASS** (14/10, 40 numeradas + 7 cenários G) | `5b921ea5654db1c8c59d714c85850d9b` |
+| `031_ob_li_engagement_status.test.sql` | ⏳ **39/39 esperado** — a de 14/10 abortou por bug MEU na asserção 39, corrigido no mesmo dia | `1e56f85bf40485df22ffdb754eb17266` (era `1e76f7b2…`) |
+
+### O que aconteceu com a `031` em 14/10, e por que o md5 mudou
+
+A rodada não reprovou uma asserção: **estourou**, com
+`22023 … linha nova exige action, campaign_id, enrollment_id, step_id e lead_id no patch`, na linha 650 — a
+asserção **39**, que eu escrevi. A causa é local e minha: a asserção 38 **reaproveita a variável `v_j`**, que
+até a linha 646 é o *mapa de passos* (`{step_id da 024 → step_id deste cenário}`) e passa a ser o *retorno do
+status*. A 39 chamou `_t31_map(v_e[12], 12, v_j)` **depois** disso, então `passos` não tinha a chave, o
+`step_id` saiu nulo e o escritor recusou — corretamente. Corrigido montando o mapa na própria chamada, como a
+asserção 32 já fazia (`jsonb_build_object('…a2403', v_s_com)`), e provado por um teste de fumaça no banco com
+os helpers e o cenário reais: a linha nasce com o `step_id` certo, `achado_por=reconcile` e a agenda de 14
+dias. **Nada do produto estava errado** — a `038`/`039` seguem como estavam; o defeito era do teste novo.
 
 ⚠️ **Não compare com os md5 do `bugs.md`** (`d2401a86…`, `282d8290…`, `65126f4b…`): aqueles são os arquivos de
 25/09, antes do C1. Os de cima são os de agora. Confira na pasta `v2/implementacoes/engajamento`:

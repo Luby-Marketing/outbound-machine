@@ -493,3 +493,34 @@ Nenhuma linha viva mudou de classificação (a única com `achado_por` em 01/10 
 ⚠️ **E ao ler o volume:** `volume.comentario.concluidos` **conta** a linha herdada, de propósito — o passo
 terminou. Na piloto isso dá **3** concluídos com **2** publicados pela campanha. A diferença sai da própria
 lista de remoção (`origem = ja_estava_no_ar`), e a skill de status é obrigada a dizê-la na mesma linha.
+
+## 5.10 — A piloto FECHOU: o resultado da meta de resposta (2026-10-09)
+
+A janela de 14 dias do RF-39 terminou e o acompanhamento se encerrou sozinho, pelo caminho desenhado.
+
+| Comentário | Publicado em | Encerrado em | Leituras despachadas | **Leituras provadas** | Resposta |
+|---|---|---|---|---|---|
+| Wagner Lopes | 24/09 | 09/10 12:37:03 UTC, `agenda_cumprida` | 7 | **7** | nenhuma |
+| Maise Mandel | 24/09 | 09/10 12:37:04 UTC, `agenda_cumprida` | 7 | **7** | nenhuma |
+| Rodrigo Gardin (herdado) | 25/09 | 25/09, `herdado` | 2 | 2 | — (não acompanhado, #187) |
+
+**A meta principal do PRD não foi atingida nesta piloto: 0 de 2 leads comentados responderam (0%), contra
+≥ 8%.** Com n = 2 o número não decide nada estatisticamente — o que ele decide é que **não há evidência de
+resposta** para mostrar, e que a próxima rodada precisa de volume antes de a meta significar algo.
+
+**O que a piloto PROVOU, e isso vale:**
+- **RF-39 funciona de ponta a ponta em produção.** As oito checagens da agenda rodaram ao longo de 15 dias,
+  com **leitura provada em todas** (7 despachos = 7 leituras provadas em cada comentário, sem uma única
+  retentativa por leitura não provada), e as duas linhas encerraram em `agenda_cumprida` — não por prazo, nem
+  por `sem_leitura_provada`. O horário do encerramento confirma a regra da janela: as últimas checagens
+  venciam às 20:38/20:54 SP, **fora** do horário da conta, e saíram no primeiro `:37` dentro da janela
+  seguinte, 09:37 SP de 09/10.
+- **Nenhuma conta restringida, zero alerta da feature aberto, zero resíduo**, e `ob_tick` intocado
+  (`c2445bab…`) desde 21/09.
+
+**O que a piloto NÃO exercitou, e continua sem prova de produção:** o **RF-40** — nenhum lead respondeu, então
+nenhum aviso de resposta no Discord saiu por um caminho real. O que existe é o teste autorizado de 17/09 (204
+em `br` e `us`) e a cobertura das suítes `029` (47/47) e Node. **Isto é uma lacuna conhecida, não um bug.**
+
+**Decisões que isto abre, e que não são técnicas:** devolver ou não o teto de comentário da conta da Karime
+para 8 (hoje 5), e se a próxima rodada vai ter volume suficiente para a meta de ≥ 8% querer dizer algo.

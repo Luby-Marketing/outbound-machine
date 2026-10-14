@@ -675,8 +675,13 @@ begin
   -- RF-39 e RF-40 deixavam de valer em silencio justo no comentario de envio incerto.
   -- O cenario e capturado da edge de producao (#77): `comment_reconcile_achou_o_nosso`, do teste
   -- 97 da suite Node, com o corpo real `{"achado_por":"reconcile","texto_divergente":false}`.
+  -- ATENCAO ao 3o argumento: `v_j` deixou de ser o mapa de passos na asercao 38 (virou o
+  -- status). O mapa tem de ser montado aqui, como a asercao 32 faz - e este cenario so cita o
+  -- passo de comentario (`...a2403`). Passar o `v_j` de status deixa `step_id` nulo e o escritor
+  -- recusa com 22023 "linha nova exige action, campaign_id, enrollment_id, step_id e lead_id".
   perform pg_temp._t31_replay(pg_temp._t31_sc(v_corpos, 'comment_reconcile_achou_o_nosso'),
-                              pg_temp._t31_map(v_e[12], 12, v_j));
+                              pg_temp._t31_map(v_e[12], 12,
+                                jsonb_build_object('00000000-0000-4000-8000-0000000a2403', v_s_com)));
   v_j := public.ob_li_engagement_status(v_camp);
 
   insert into _t31_res values ('39 C1: `achado_por` = reconcile e comentario que ESTA campanha publicou — origem=campanha, CONTA na taxa e GANHA agenda de 14 dias (so pre_conferencia e herdado)',
