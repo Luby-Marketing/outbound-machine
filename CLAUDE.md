@@ -207,3 +207,14 @@ UPDATE ob_campaigns SET status='paused' WHERE id='<CAMPAIGN_ID>';
 - **supabase-js does not throw on PostgREST errors** — it returns `{data:null, error}`. Check `error`.
 - Creating a Vault secret has no effect on its own; the row that names it (e.g.
   `ob_reply_mailboxes.imap_secret_name`) has to be repointed too.
+- **In this repo the byte is the proof, so line endings are pinned to LF** (`.gitattributes`, 2026-10-14).
+  Every mirror's md5 and every suite's `c_md5` pin was computed in LF — which is what git already stores
+  (411 of 411 text files are `i/lf` in the index; the 13 binaries are PNG). Before the rule, a fresh Windows
+  checkout with `core.autocrlf=true` wrote CRLF, and two proofs stopped reproducing: `031_…test.sql` no
+  longer hashed to `1e56f85b…`, and the edge suite failed assertions 116/116b because the template literals
+  in `index.ts` carried `
+`. Worse, a migration applied from such a clone would put `
+` in `prosrc`,
+  changing `md5(prosrc)` and making the anchor-abort patches (#84/#111) **abort**. Production was measured
+  clean when the rule went in: 0 CR in 497 applied migrations, 0 in the engine's 139 functions, and the live
+  `ob-li-engage` at `da22f879` — byte-identical to the repo file.

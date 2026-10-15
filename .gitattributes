@@ -1,0 +1,36 @@
+# Fim de linha: neste repo o BYTE e prova.
+#
+# O md5 de cada espelho (`.sql` de migracao, `index.ts` de edge) e os placares das
+# suites foram calculados em LF — que e exatamente o que o git guarda aqui.
+# Conferido em 2026-10-14: 411 de 411 arquivos de texto estao `i/lf` no indice, e
+# os 13 binarios sao PNG. Sem este arquivo, um checkout no Windows com
+# `core.autocrlf=true` escreve CRLF no disco, e entao:
+#
+#   - `md5sum 031_ob_li_engagement_status.test.sql` deixa de dar `1e56f85b…`, e o
+#     pin `c_md5` das suites reprova — a rodada perde o valor de prova (#90/#110);
+#   - a suite da edge reprova as asercoes 116/116b: as template literals do
+#     `index.ts` passam a carregar `\r\n` e os corpos capturados nao batem mais
+#     com o JSON versionado;
+#   - `ob-li-engage.mutantes.mjs` nao aplica os padroes multilinha;
+#   - e uma migracao aplicada desse clone poria `\r\n` no `prosrc`, mudando
+#     `md5(prosrc)` e fazendo os patches ancora-aborta (#84/#111) ABORTAREM.
+#
+# Isto NAO renormaliza o repo: o conteudo versionado ja esta em LF, entao a regra
+# so muda o que um checkout escreve no disco — nao ha diff de conteudo. Producao
+# conferida em 2026-10-14 e limpa: 0 CR em 497 migracoes, 0 nas 139 funcoes do
+# motor, e a edge `ob-li-engage` viva em `da22f879` = byte a byte o arquivo do repo.
+
+*         text=auto eol=lf
+
+# Binarios: nunca converter. Hoje so existem PNG; os outros ficam de guarda para
+# quando um anexo entrar (planilha de leads, PDF de evidencia de QA).
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.gif     binary
+*.webp    binary
+*.ico     binary
+*.pdf     binary
+*.xlsx    binary
+*.xls     binary
+*.zip     binary
