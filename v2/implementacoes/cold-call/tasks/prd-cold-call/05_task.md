@@ -1,6 +1,6 @@
 # Tarefa 5.0: Publicação e validação de ponta a ponta
 
-**Status:** executada em 14/10/2026, review tratado ([`05_task_review.md`](05_task_review.md)). Ficam com o dono: a resposta da 5.6 (conferência de negócio), o commit — arquivos prontos e **sem commit**, ver "O que vai junto num commit" — e, depois do merge, a instalação pelo GitHub com uma geração. Registro no fim deste arquivo.
+**Status:** executada em 14/10/2026, review tratado ([`05_task_review.md`](05_task_review.md)). A 5.6 foi aprovada pelo dono em 14/10 e a 0.6.0 publicada no mesmo dia (PR #12, junto com a 0.5.0). Fica a instalação pelo GitHub com uma geração. Registro no fim deste arquivo.
 
 ## Visão geral
 
@@ -33,7 +33,7 @@ A pasta `.claude/skills` não existe neste repositório. Skills do ambiente que 
 - [x] 5.3 `v2/implementacoes/INDEX.md`: registrar a feature, as migrations, as edges e o cron.
 - [x] 5.4 Conferir cada cópia contra o implantado (view, RPCs, edges, agendamento).
 - [x] 5.5 Rodada completa: geral, BR e US; CSV e painel; registro aceito e recusado. *(Sete rodadas, mais uma depois do review, cobrindo os pares da matriz — 6 das 8 combinações de geral/EUA × formato × registro — e o Brasil, que está vazio.)*
-- [~] 5.6 Conferência de negócio com o dono: o resumo bate e o topo da lista faz sentido. *(Resumo e topo apresentados ao dono em 14/10. Ele pediu para ver a lista inteira: gerada pela skill às 14:41 — 291 pessoas, planilha e painel na raiz do repo, ignorados pelo git, conferidos contra o banco, **não registrada**. Aguarda o veredito. Sobre a cópia no histórico, o dono não teve preferência: fica "avisar e não mexer".)*
+- [x] 5.6 Conferência de negócio com o dono: o resumo bate e o topo da lista faz sentido. *(Resumo e topo apresentados ao dono em 14/10. Ele pediu para ver a lista inteira: gerada pela skill às 14:41 — 291 pessoas — e, depois da `019` e da `020`, de novo às 18:19 — 290 pessoas, planilha na raiz do repo, ignorada pelo git, md5 do conteúdo `ac9a1e16…` = o que o banco devolveu à skill, **não registrada**. **Aprovada pelo dono em 14/10.** Sobre a cópia no histórico, o dono não teve preferência: fica "avisar e não mexer".)*
 - [x] 5.7 Atualizar no plano o que a implementação revelou: fatos do piloto em `contexto-e-decisoes.md` e riscos resolvidos ou novos na TechSpec.
 - [x] 5.8 Remover os dados de teste: lotes de teste em `ob_cold_call_deliveries` e linhas de teste na tabela de controle.
 
@@ -145,7 +145,7 @@ Fora do banco, depois do review (M2): apagados os arquivos entregues pelas rodad
 
 ### O que não foi feito
 
-- **A 5.6 depende do dono.** Resumo e topo da lista apresentados; falta a resposta.
+- **A 5.6 foi aprovada pelo dono** em 14/10, sobre a lista das 18:19 (290 pessoas).
 - **Instalação pelo GitHub e geração num perfil limpo:** só depois do commit e com alguém logado. A instalação pelo marketplace local num perfil isolado passou.
 - **As 8 combinações completas:** foram 6 de 8 (geral × planilha × "sim" e EUA × painel × "não" ficaram de fora), cobrindo todos os pares; o registro só muda o formato gravado entre planilha e painel.
 - **Mercado BR com gente, antigo que subiu de faixa, aviso de bloqueio, de não-ligar e de mercado a confirmar** continuam sem caso real na fila; só a mensagem de mercado vazio foi exercitada com dados reais.

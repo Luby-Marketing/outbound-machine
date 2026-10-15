@@ -68,8 +68,8 @@ arranjo que a regra going-forward do [`../../README.md`](../../README.md) proíb
 **Estado do pipeline:** tarefas 1.0, 2.0 e 3.0 concluídas em 13/10; 4.0, 5.0 e 6.0 em 14/10 (a 5.0 com a
 conferência de negócio do dono pendente; a 6.0 — régua no início, planilha com 21 colunas, cargo e LinkedIn
 pelo cadastro — veio de um pedido do dono depois da 5.0). O QA de 14/10 reprovou a 0.6.0 por cinco bugs, todos
-corrigidos no mesmo dia ([`bugs.md`](tasks/prd-cold-call/bugs.md); migração `020`, D37 e D38). Próximos passos,
-todos do dono: **responder a 5.6** (o resumo bate e o topo da lista serve ao comercial?); alguém do time instalar pelo GitHub (a 0.6.0 está na `main` desde 14/10, PR #12) e
+corrigidos no mesmo dia ([`bugs.md`](tasks/prd-cold-call/bugs.md); migração `020`, D37 e D38). A 5.6 foi aprovada
+pelo dono em 14/10. Próximos passos: alguém do time instalar pelo GitHub (a 0.6.0 está na `main` desde 14/10, PR #12) e
 gerar uma lista; conferir a primeira execução agendada da busca de telefone (15/10); e, se quiser, mudar o
 tratamento da cópia da lista que o Claude Code guarda no histórico da sessão (hoje a skill avisa e não
 mexe). Depois disso, o que sobra é a fase 2 do PRD.
