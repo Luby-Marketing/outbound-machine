@@ -78,11 +78,13 @@ pode aparecer por esse outro registro.
   **painel** (uma página que abre no navegador, sem internet: abas *Todos* e *Top 50*, filtros por mercado,
   "novos ou que subiram de faixa" e "só com telefone", botão de copiar o telefone). Os dois são arquivos na
   pasta da sessão, conferidos contra o banco antes da entrega.
-- **Empresa e pessoa:** a planilha tem 21 colunas; as duas últimas são o **site** (só o domínio) e o
-  **LinkedIn da empresa**, e podem vir em branco. O site vem do lead, do domínio do e-mail corporativo da
-  pessoa (nunca de e-mail gratuito) ou do cadastro da empresa — este, só quando é a mesma empresa da campanha.
-  O LinkedIn da empresa vem do lead ou, com a mesma trava, do cadastro. Cargo e LinkedIn da pessoa vêm do lead e, quando
-  ele está vazio, do cadastro da pessoa.
+- **Empresa e pessoa:** a planilha tem 23 colunas; as quatro últimas são o **site** (só o domínio), o
+  **LinkedIn da empresa**, o **setor** e o **número de funcionários em faixa** (`1 a 10` … `mais de 10.000`,
+  com "a" e nunca com hífen, que o Excel leria como data), e podem vir em branco. O site vem do lead, do domínio
+  do e-mail corporativo da pessoa (nunca de e-mail gratuito) ou do cadastro da empresa — este, só quando é a
+  mesma empresa da campanha. O LinkedIn da empresa vem do lead ou, com a mesma trava, do cadastro; setor e
+  funcionários vêm só do cadastro, com a mesma trava (desde a v0.6.1). Cargo e LinkedIn da pessoa vêm do lead e,
+  quando ele está vazio, do cadastro da pessoa.
 - **Registro:** no fim, a skill pergunta se registra a lista como entregue. Só com um **"sim"** e o **seu
   nome**; sem isso, a lista vale como prévia e nada é gravado. É esse registro que faz alguém virar
   "antigo" na próxima lista. Desfazer um registro é manual, por quem cuida do motor.
@@ -120,7 +122,7 @@ outbound-campaigns/
 │   │   └── references/             # receitas-engajamento (bastidor) + mensagens-engajamento (pt-BR)
 │   └── lista-cold-call/            # lista de ligação do comercial (ob_cold_call_*)
 │       ├── SKILL.md                # o fluxo da conversa e as quatro travas
-│       └── references/             # receitas-cold-call (bastidor), csv-cold-call (as 21 colunas),
+│       └── references/             # receitas-cold-call (bastidor), csv-cold-call (as 23 colunas),
 │                                   #   mensagens-cold-call (pt-BR), painel-template.html (o painel)
 ├── commands/{campanha-nova, campanha-leads, campanha-status, bloqueio, engajamento, cold-call}.md
 ├── scripts/csv_to_ob_leads.py      # compartilhado
@@ -153,7 +155,7 @@ No Claude Code 2.1.275 ou mais novo, dá num passo só:
 `/plugin install outbound-campaigns --marketplace Luby-Marketing/outbound-machine`.
 É o caminho que o time deve usar: não exige clonar o repo nem ter um caminho específico na máquina, e as
 versões novas chegam com `/plugin marketplace update` (é preciso acesso ao repositório). Depois de atualizar,
-abra uma sessão nova: `/plugin` deve mostrar a versão **0.6.0**, e `/cold-call` passa a existir.
+abra uma sessão nova: `/plugin` deve mostrar a versão **0.6.1**, e `/cold-call` passa a existir.
 
 **A partir de um clone local** (se você já tem o repo na máquina): aponte para a **raiz** dele —
 `/plugin marketplace add C:/dev/Tasks/outbound_machine` —, não para `plugins/`. O manifesto do marketplace

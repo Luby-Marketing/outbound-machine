@@ -119,7 +119,8 @@ a { color: var(--accent); }
 
 .z-pessoa, .z-motivo, .z-contato { display: grid; gap: 0.25rem; align-content: start; }
 .nome { font-size: 1rem; font-weight: 650; line-height: 1.3; }
-.cargo, .local, .sinal, .email { color: var(--muted); font-size: 0.875rem; }
+.cargo, .local, .sinal, .email, .empresa-dados { color: var(--muted); font-size: 0.875rem; }
+.empresa-dados { overflow-wrap: anywhere; }
 .empresa-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; font-size: 0.875rem; }
 .empresa-links > * { min-width: 0; }
 .empresa-links a { display: inline-flex; align-items: center; min-height: 1.5rem; }
@@ -232,14 +233,14 @@ gerado_em: 13/10/2026 17:00 (horário de Brasília)
 pessoas_na_lista: 7
 recencia: 1,2,3,4,7,5,6
 
-status;primeira_entrega;subiu_de_faixa;faixa_anterior;faixa;pts_30d;pts_14d;pts_7d;nome;empresa;cargo;telefone;linkedin;email;mercado;pais;motivo;ultimo_sinal;atencao;site;linkedin_empresa
-novo;;não;;ligar urgente;6;1;1;"Ana ""Nina"" Exemplo";Empresa Exemplo 2;VP of Engineering;+1 415-555-0101;https://www.linkedin.com/in/pessoa-ficticia-001;pessoa001@empresa-exemplo.example;US;United States;abriu 3× em 2 dias, 2 e-mails;12/10/2026;;empresa-exemplo-2.example;http://www.linkedin.com/company/empresa-exemplo-2
-novo;;não;;ligar urgente;6;2;;Pessoa Fictícia 002;"Acme; Filial Fictícia";Head de Tecnologia;+1 415-555-0102;http://www.linkedin.com/in/pessoa-ficticia-002;pessoa002@empresa-exemplo.example;US;United States;abriu 4× em 3 dias, 1 e-mails;10/10/2026;;empresa-exemplo-3.example;https://www.linkedin.com/company/empresa-exemplo-3
-novo;;não;;ligar urgente;5;3;0;Pessoa Fictícia 003;Empresa Exemplo 4;'-Head of Engineering;;https://www.linkedin.com/in/pessoa-ficticia-003;pessoa003@empresa-exemplo.example;BR;Brazil;abriu 5× em 1 dias, 2 e-mails;08/10/2026;;www.empresa-exemplo-4.example;https://www.linkedin.com/company/empresa-exemplo-4
-novo;;não;;ligar urgente;5;;;Pessoa Fictícia 004;Empresa Exemplo 5;CTO;;http://www.linkedin.com/in/pessoa-ficticia-004;pessoa004@empresa-exemplo.example;US;United States;abriu 2× em 2 dias, 1 e-mails;07/10/2026;;;https://linkedin.com/company/empresa-exemplo-5/
-novo;;não;;ligar;4;1;;Pessoa Fictícia 006;Empresa Exemplo 7;Head de Tecnologia;(11) 0000-0006;http://www.linkedin.com/in/pessoa-ficticia-006;pessoa006@empresa-exemplo.example;BR;;abriu 4× em 1 dias, 1 e-mails;03/10/2026;;empresa-exemplo-7.example;http://www.linkedin.com/company/empresa-exemplo-7
-novo;;não;;ligar;4;2;1;Pessoa Fictícia 007;Empresa Exemplo 8;&lt;b>CTO&lt;/b> &amp; Co;;;pessoa007@empresa-exemplo.example;US;United States;abriu 5× em 2 dias, 2 e-mails;02/10/2026;;empresa-exemplo-8.example;http://www.linkedin.com/company/empresa-exemplo-8
-antigo;06/09/2026;não;ligar;ligar;4;0;0;Pessoa Fictícia 005;Empresa Exemplo 6;VP of Engineering;'+55 11 0000-0005 ramal 3;https://www.linkedin.com/in/pessoa-ficticia-005;pessoa005@empresa-exemplo.example;US;United States;abriu 3× em 3 dias, 2 e-mails;05/10/2026;;empresa-exemplo-6.example;</pre>
+status;primeira_entrega;subiu_de_faixa;faixa_anterior;faixa;pts_30d;pts_14d;pts_7d;nome;empresa;cargo;telefone;linkedin;email;mercado;pais;motivo;ultimo_sinal;atencao;site_empresa;linkedin_empresa;setor;funcionarios_empresa
+novo;;não;;ligar urgente;6;1;1;"Ana ""Nina"" Exemplo";Empresa Exemplo 2;VP of Engineering;+1 415-555-0101;https://www.linkedin.com/in/pessoa-ficticia-001;pessoa001@empresa-exemplo.example;US;United States;abriu 3× em 2 dias, 2 e-mails;12/10/2026;;empresa-exemplo-2.example;http://www.linkedin.com/company/empresa-exemplo-2;computer software;11 a 50
+novo;;não;;ligar urgente;6;2;;Pessoa Fictícia 002;"Acme; Filial Fictícia";Head de Tecnologia;+1 415-555-0102;http://www.linkedin.com/in/pessoa-ficticia-002;pessoa002@empresa-exemplo.example;US;United States;abriu 4× em 3 dias, 1 e-mails;10/10/2026;;empresa-exemplo-3.example;https://www.linkedin.com/company/empresa-exemplo-3;;51 a 200
+novo;;não;;ligar urgente;5;3;0;Pessoa Fictícia 003;Empresa Exemplo 4;'-Head of Engineering;;https://www.linkedin.com/in/pessoa-ficticia-003;pessoa003@empresa-exemplo.example;BR;Brazil;abriu 5× em 1 dias, 2 e-mails;08/10/2026;;www.empresa-exemplo-4.example;https://www.linkedin.com/company/empresa-exemplo-4;"'=HYPERLINK(""https://exemplo.example"",""clique"")";201 a 500
+novo;;não;;ligar urgente;5;;;Pessoa Fictícia 004;Empresa Exemplo 5;CTO;;http://www.linkedin.com/in/pessoa-ficticia-004;pessoa004@empresa-exemplo.example;US;United States;abriu 2× em 2 dias, 1 e-mails;07/10/2026;;;https://linkedin.com/company/empresa-exemplo-5/;retail;
+novo;;não;;ligar;4;1;;Pessoa Fictícia 006;Empresa Exemplo 7;Head de Tecnologia;(11) 0000-0006;http://www.linkedin.com/in/pessoa-ficticia-006;pessoa006@empresa-exemplo.example;BR;;abriu 4× em 1 dias, 1 e-mails;03/10/2026;;empresa-exemplo-7.example;http://www.linkedin.com/company/empresa-exemplo-7;information technology &amp; services;5.001 a 10.000
+novo;;não;;ligar;4;2;1;Pessoa Fictícia 007;Empresa Exemplo 8;&lt;b>CTO&lt;/b> &amp; Co;;;pessoa007@empresa-exemplo.example;US;United States;abriu 5× em 2 dias, 2 e-mails;02/10/2026;;empresa-exemplo-8.example;http://www.linkedin.com/company/empresa-exemplo-8;https://setor-exemplo.example;javascript:alert(1)
+antigo;06/09/2026;não;ligar;ligar;4;0;0;Pessoa Fictícia 005;Empresa Exemplo 6;VP of Engineering;'+55 11 0000-0005 ramal 3;https://www.linkedin.com/in/pessoa-ficticia-005;pessoa005@empresa-exemplo.example;US;United States;abriu 3× em 3 dias, 2 e-mails;05/10/2026;;empresa-exemplo-6.example;;&lt;script>window.__xss_setor=1&lt;/script>;&lt;b>51 a 200&lt;/b></pre>
 
 <script>
 (function () {
@@ -248,7 +249,7 @@ antigo;06/09/2026;não;ligar;ligar;4;0;0;Pessoa Fictícia 005;Empresa Exemplo 6;
   // o contrato da planilha (csv-cold-call.md), nesta ordem; cabeçalho diferente, a página se recusa a mostrar
   var COLUNAS = ['status', 'primeira_entrega', 'subiu_de_faixa', 'faixa_anterior', 'faixa', 'pts_30d', 'pts_14d',
     'pts_7d', 'nome', 'empresa', 'cargo', 'telefone', 'linkedin', 'email', 'mercado', 'pais', 'motivo',
-    'ultimo_sinal', 'atencao', 'site_empresa', 'linkedin_empresa'];
+    'ultimo_sinal', 'atencao', 'site_empresa', 'linkedin_empresa', 'setor_empresa', 'funcionarios_empresa'];
   var FAIXAS = [
     { valor: 'ligar urgente', classe: 'urgente', rotulo: 'Ligar urgente' },
     { valor: 'ligar', classe: 'ligar', rotulo: 'Ligar' },
@@ -418,6 +419,10 @@ antigo;06/09/2026;não;ligar;ligar;4;0;0;Pessoa Fictícia 005;Empresa Exemplo 6;
       daEmpresa.forEach(function (x) { pe.appendChild(x); });
       zp.appendChild(pe);
     }
+    // setor e funcionários (em faixa) da empresa: sempre texto, nunca link; campo em branco não aparece
+    var sobre = [p.setor_empresa ? 'Setor: ' + p.setor_empresa : '',
+                 p.funcionarios_empresa ? p.funcionarios_empresa + ' funcionários' : ''].filter(Boolean).join(' · ');
+    if (sobre) zp.appendChild(el('p', 'empresa-dados', sobre));
     zp.appendChild(el('p', 'local', [p.pais, 'mercado ' + (MERCADOS[p.mercado] || p.mercado)].filter(Boolean).join(' · ')));
     var marcas = el('p', 'marcas');
     if (p.novo) marcas.appendChild(el('span', 'marca marca--novo', 'Novo'));

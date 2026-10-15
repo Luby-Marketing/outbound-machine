@@ -15,7 +15,7 @@ Idioma de trabalho: **pt-BR** — docs, skills e conversa com o usuário.
 ```
 plugins/
 ├── outbound-campaigns/                 # o plugin que o time de marketing usa
-│   ├── .claude-plugin/plugin.json      # versão 0.6.0 (publicada com a 0.5.0 em 14/10/2026, PR #12)
+│   ├── .claude-plugin/plugin.json      # versão 0.6.1 (setor e funcionários na lista; a 0.6.0 saiu no PR #12)
 │   ├── commands/                       # /campanha-nova · /campanha-leads · /campanha-status · /bloqueio ·
 │   │                                   #   /engajamento · /cold-call
 │   ├── skills/

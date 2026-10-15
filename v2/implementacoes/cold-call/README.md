@@ -1,6 +1,6 @@
 # Cold call — fila por engajamento (`ob_cold_call_*`)
 
-Espelho do que foi aplicado no Supabase `nearsmart` (`pbvjsixlqnuzcnqahbxu`) pelas **tarefas 1.0 e 4.0** da feature `/cold-call`. O plano (PRD, TechSpec, tarefas, review) mora em [`tasks/prd-cold-call/`](tasks/prd-cold-call/) desde 14/10 (antes, num workspace sem git). A régua de pontuação é [`regra-cold-call-sinais-engajamento.md`](regra-cold-call-sinais-engajamento.md), nesta pasta, e **não foi alterada**.
+Espelho do que foi aplicado no Supabase `nearsmart` (`pbvjsixlqnuzcnqahbxu`) pelas **tarefas 1.0, 4.0, 6.0 e 7.0** da feature `/cold-call` (a view mudou depois nas migrações `018` a `021`; ver as seções de cada uma, no fim). O plano (PRD, TechSpec, tarefas, review) mora em [`tasks/prd-cold-call/`](tasks/prd-cold-call/) desde 14/10 (antes, num workspace sem git). A régua de pontuação é [`regra-cold-call-sinais-engajamento.md`](regra-cold-call-sinais-engajamento.md), nesta pasta, e **não foi alterada**.
 
 Estado em 13/10/2026 (tarefa 1.0): view, duas tabelas, uma função e uma RPC no ar. **Desde 14/10/2026 (tarefa 4.0)**, o enriquecimento de telefone também: duas edges, cinco funções, uma tabela de execuções, um cron diário e um ramo no alerta do motor — ver [Tarefa 4.0](#tarefa-40--enriquecimento-de-telefone-14102026). **Em 14/10/2026 (tarefa 5.0)** tudo isto foi conferido contra o que está no ar — ver [Tarefa 5.0](#tarefa-50--o-repositório-contra-o-que-está-no-ar-14102026), no fim.
 
@@ -28,7 +28,7 @@ Cada arquivo é idêntico ao texto aplicado. Conferido por md5 do texto sem espa
 | `004_ob_cold_call_register_delivery.sql` | `ob_cold_call_004_register_delivery` | 20261013180036 | `9e0a52e36ebb6fa953f1752aeb0fdc2f` |
 | `006_ob_cold_call_review_ajustes.sql` | `ob_cold_call_006_review_ajustes` | 20261013182941 | `9b2750414f979788d31023ea421de643` |
 
-**O corpo vigente da RPC de registro é o da `006`** (ajustes do review); **o da view, desde 14/10, é o da `020`** (ver [Migração 020](#migração-020-14102026), no fim; antes, `006` → `018` → `019`). A `003` e a `004` ficam como registro do que foi aplicado antes; permissões e comentários vêm delas e não mudaram. `005_ob_cold_call_fila.test.sql` é a suíte, não uma migração.
+**O corpo vigente da RPC de registro é o da `006`** (ajustes do review); **o da view, desde 14/10, é o da `021`** (ver [Migração 021](#migração-021-14102026), no fim; antes, `006` → `018` → `019` → `020`). A `003` e a `004` ficam como registro do que foi aplicado antes; permissões e comentários vêm delas e não mudaram. `005_ob_cold_call_fila.test.sql` é a suíte, não uma migração.
 
 ## Contratos que quem usa a view precisa saber
 
@@ -40,7 +40,7 @@ Cada arquivo é idêntico ao texto aplicado. Conferido por md5 do texto sem espa
 6. **Mercado:** `ob_campaign_registry.market`; sem registry, o fuso da campanha (fusos brasileiros viram `br`, qualquer outro vira `us`). A asserção 27 da suíte falha se aparecer campanha sem registry com fuso fora da lista conhecida.
 7. **`ts::date`** (dias distintos de abertura) depende do fuso da sessão, como na régua. O banco roda em UTC.
 8. **A skill precisa de um MCP com escrita** para registrar a entrega: a RPC é `security invoker` e só `postgres` e `service_role` têm `execute`.
-9. **Campos completados pelo cadastro (desde a `019`): dado da campanha primeiro, o do cadastro só preenche vazio.** Vazio = nulo ou só espaços; um valor não vazio do lead nunca é trocado por outro. `title` = `ob_leads.title` → `people.role` (o do lead sai byte a byte). `linkedin_url` = `ob_leads.linkedin_url` → `variables->>'person linkedin url'` → `people.linkedin_page`. **`company_domain` é só o domínio** (minúsculo, sem esquema, sem `www.`, sem caminho/consulta: `acme.com`, por `ob_norm_domain`): `variables->>'domain'` → domínio do e-mail do lead, só se não for provedor gratuito → `targets.domain` (via `people.company_id`) → domínio de `targets.url`, **estes dois só se o cadastro for da mesma empresa do lead** (desde a `020`; ver [Migração 020](#migração-020-14102026)) (a mesma lista de 16 domínios de `ob_enrich_candidates` e `ob_cold_call_enrich_candidates`, copiada na view porque vive como constante dentro delas: mudou lá, mude nos três lugares). **`company_linkedin_url` e `linkedin_url` são URL** com esquema: `variables->>'company linkedin url'` → `targets.linkedin_page`, **só se o cadastro for da mesma empresa** (`020`); valor sem esquema ganha `https://`, valor com esquema fica como veio (quase todos `http://www.linkedin.com/...`, como o Apollo exporta). As duas colunas novas ficam **no fim** da view; as 33 anteriores não mudaram de nome, ordem nem tipo.
+9. **Campos completados pelo cadastro (desde a `019`): dado da campanha primeiro, o do cadastro só preenche vazio.** Vazio = nulo ou só espaços; um valor não vazio do lead nunca é trocado por outro. `title` = `ob_leads.title` → `people.role` (o do lead sai byte a byte). `linkedin_url` = `ob_leads.linkedin_url` → `variables->>'person linkedin url'` → `people.linkedin_page`. **`company_domain` é só o domínio** (minúsculo, sem esquema, sem `www.`, sem caminho/consulta: `acme.com`, por `ob_norm_domain`): `variables->>'domain'` → domínio do e-mail do lead, só se não for provedor gratuito → `targets.domain` (via `people.company_id`) → domínio de `targets.url`, **estes dois só se o cadastro for da mesma empresa do lead** (desde a `020`; ver [Migração 020](#migração-020-14102026)) (a mesma lista de 16 domínios de `ob_enrich_candidates` e `ob_cold_call_enrich_candidates`, copiada na view porque vive como constante dentro delas: mudou lá, mude nos três lugares). **`company_linkedin_url` e `linkedin_url` são URL** com esquema: `variables->>'company linkedin url'` → `targets.linkedin_page`, **só se o cadastro for da mesma empresa** (`020`); valor sem esquema ganha `https://`, valor com esquema fica como veio (quase todos `http://www.linkedin.com/...`, como o Apollo exporta). As duas colunas novas ficam **no fim** da view; as 33 anteriores não mudaram de nome, ordem nem tipo. **Desde a `021`:** `company_industry` (`targets.industry`, o setor principal do Apollo, como vem; só espaços vira nulo) e `company_headcount` (`targets.headcount`, inteiro, como vem), as colunas 36 e 37, **só do cadastro e só se for a mesma empresa** (a mesma trava `mesma_empresa` da `020`); o lead não traz nenhum dos dois. A faixa de funcionários da planilha (`1 a 10` … `mais de 10.000`) é montada na consulta da skill, não na view.
 
 ## Testes
 
@@ -49,7 +49,7 @@ Suíte: `005_ob_cold_call_fila.test.sql`, quatro blocos, colados um a um em `exe
 | Bloco | O que prova | Resultado em 13/10/2026 (sobre a `006`) |
 |---|---|---|
 | 1 | Equivalência com a régua §7, literal, nas três janelas | **0 diferenças** de conjunto e de pontos; 0 de componentes. 79 / 119 / 300 pessoas em 7 / 14 / 30 dias, iguais par a par |
-| 2 | 24 asserções de leitura: robô, exclusões, `pk` único, mercado, faixa, janelas aninhadas, telefone, novo/antigo, segurança | **24 de 24** com zero violação |
+| 2 | 24 asserções de leitura: robô, exclusões, `pk` único, mercado, faixa, janelas aninhadas, telefone, novo/antigo, segurança. **Desde a `021`, 26:** a 111 (as 37 colunas da view, nome, ordem e tipo) e a 112 (setor e funcionários só do cadastro da mesma empresa, e iguais a ele), numeradas depois do 110 do bloco 3 | **24 de 24** com zero violação. **Em 14/10, sobre a `021`: 26 de 26, rodado do arquivo** (md5 do texto executado, calculado pelo Postgres, `a2780c864e161ba3cbb7dd349dc32e50` = linhas 133–245 do arquivo) |
 | 3 | 66 asserções que gravam, desfeitas no fim: `phone_status`, notas de bloqueio e de HubSpot, mercado, LinkedIn, novo/antigo, RPC, acesso por papel | 64 OK e 2 falhas do próprio teste, ver abaixo. Rollback conferido: 0 resíduo. **Em 14/10, depois do bugfix do QA (BUG-02): 66 de 66, rodado do arquivo**, ver [Bloco 3 do arquivo](#bloco-3-rodado-do-arquivo-14102026) |
 | 4 | Tempo da leitura completa | 570, 522, 522, 525, 522, 524 ms |
 
@@ -184,8 +184,9 @@ Cada arquivo é idêntico ao texto aplicado (md5 do texto sem espaços, conferid
 | `018_ob_cold_call_marca_nao_ligar.sql` | `ob_cold_call_018_marca_nao_ligar` | 20261014152110 | `2dccd737d4af32e298fe3d81f70241bc` |
 | `019_ob_cold_call_lista_completa_campos.sql` | `ob_cold_call_019_lista_completa_campos` | 20261014181158 | `9ef80d927000e140f56fe1fa9be95080` |
 | `020_ob_cold_call_site_mesma_empresa.sql` | `ob_cold_call_020_site_mesma_empresa` | 20261014204006 | `86207ec6384fe9f3beeab2e311c144fa` |
+| `021_ob_cold_call_setor_funcionarios.sql` | `ob_cold_call_021_setor_funcionarios` | 20261015014134 | `bb9c4e3ca050cdd68f36e023c471057b` |
 
-**Corpo vigente (desde a `020`):** `ob_cold_call_queue` = `020` (ver [Migração 020](#migração-020-14102026)); `ob_cold_call_phone_apply` = `018`; `ob_cold_call_enrich_candidates`, `ob_cold_call_enrich_log_run` e `ob_cold_call_enrich_alerts` = `017`; `ob_cold_call_webhook_token` = `007`; `ob_cold_call_enrich_start` = `017`. `ob_engine_alerts()` tem md5 do corpo `e3d4dba64da9901519fe4bf9e8af90ee` (só o comentário mudou na `017`); para desfazer o ramo 19: `014_rollback_ob_engine_alerts.sql` (confere os dois md5 antes de mexer; provado por leitura em 14/10).
+**Corpo vigente (desde a `021`):** `ob_cold_call_queue` = `021` (ver [Migração 021](#migração-021-14102026)); `ob_cold_call_phone_apply` = `018`; `ob_cold_call_enrich_candidates`, `ob_cold_call_enrich_log_run` e `ob_cold_call_enrich_alerts` = `017`; `ob_cold_call_webhook_token` = `007`; `ob_cold_call_enrich_start` = `017`. `ob_engine_alerts()` tem md5 do corpo `e3d4dba64da9901519fe4bf9e8af90ee` (só o comentário mudou na `017`); para desfazer o ramo 19: `014_rollback_ob_engine_alerts.sql` (confere os dois md5 antes de mexer; provado por leitura em 14/10).
 
 Não são migração: `008_edges.unit.test.mjs`, `009_ob_cold_call_enrich.test.sql`, `011_ob_cold_call_enrich_acompanhamento.sql` (consultas), `016_ob_cold_call_enrich_alertas.test.sql`.
 
@@ -402,3 +403,52 @@ As colunas são as mesmas, então basta reaplicar a `019` — sem `drop`, sem `r
 ```
 
 Conferir depois: `md5(pg_get_viewdef('public.ob_cold_call_queue'::regclass, true))` = `648eb4bcd5e632fd8b73d660ab4136bf`; `reloptions` e `relacl` como acima. E voltar o `csv-cold-call.md` e o README do plugin ao que a `019` faz, senão o BUG-01 reabre ao contrário.
+
+## Migração 021 (14/10/2026)
+
+**Por quê.** Tarefa 7.0 (pedido do dono em 14/10, D40): levar à lista o **setor** e o **número de funcionários** da empresa, que a busca de telefone já grava em `targets` (por `ob_enrich_apply`) e a view não lia. Não gasta crédito. Cidade, senioridade, área e headline ficaram de fora por decisão do dono.
+
+**O que mudou.** Só a view `ob_cold_call_queue` (`create or replace`): duas colunas novas **no fim**, `company_industry` (36ª, `text`) e `company_headcount` (37ª, `integer`), só do cadastro da empresa e só quando `mesma_empresa` (a trava da `020`, a mesma expressão). As 35 anteriores ficaram iguais em nome, ordem, tipo e valor; `security_invoker`, permissões e comentário iguais. Arquivo: [`021_ob_cold_call_setor_funcionarios.sql`](021_ob_cold_call_setor_funcionarios.sql).
+
+### Contagens (290 pessoas na fila, 15/10 às ~01:40 UTC)
+
+| | Pessoas |
+|---|---|
+| Com cadastro de empresa (`people.company_id` → `targets`) | 280 |
+| … que é a mesma empresa do lead (`mesma_empresa`) | **258** — 237 pelo nome, 21 só pelo domínio |
+| … que é **outra** empresa (a trava barra) | 22 (21 delas com setor no cadastro) |
+| Com setor (`company_industry`) | **248** (269 sem a trava; 10 da mesma empresa não têm setor no cadastro) |
+| Com funcionários (`company_headcount`) | **248** (269 sem a trava); sempre os mesmos 248 que têm setor |
+| Faixas de funcionários (como a planilha escreve) | `1 a 10` 7 · `11 a 50` 33 · `51 a 200` 65 · `201 a 500` 36 · `501 a 1.000` 17 · `1.001 a 5.000` 76 · `5.001 a 10.000` 4 · `mais de 10.000` 10 · em branco 42 |
+
+Formatos (só contagens): funcionários entre 1 e 98.000, nenhum zero ou negativo; setor com 54 valores distintos, até 36 caracteres, todos ASCII, nenhum começando por caractere de fórmula, nenhum com quebra de linha ou espaço nas pontas, 1 com maiúscula (os outros vêm em minúsculas, como o Apollo escreve), 2 com vírgula, aspas ou ponto e vírgula (a consulta já põe aspas onde precisa).
+
+### Prova
+
+| Prova | Como | Resultado |
+|---|---|---|
+| Antes de aplicar | O corpo da `021` **montado no servidor** a partir do texto aplicado da `020` (`statements[1]`), com as duas trocas; o `md5` dele = md5 do arquivo (`157298167275dc01546dc4c18e596c97`, 17.421 bytes). Como view temporária, comparado com a view no ar (`020`) **num só comando**; e o DDL exato na view real, desfeito por `raise exception` | 290 × 290, 290 casadas por `pk`. md5 das 31 colunas da régua = `241c3d2dc26522722fb20dcef2a28306` **dos dois lados**; md5 das 35 colunas = `5afe0f40a26a37b21eda34c0d2e2c447` dos dois lados; `except all` nas 35, nos dois sentidos = **0 e 0**. DDL: 35 → 37 colunas, as 35 primeiras com nome e tipo iguais, as novas `company_industry:text` e `company_headcount:integer`; `reloptions`, `relacl` e comentário iguais; `viewdef` da view real = o da temporária (`a751f4c5…`) |
+| Conferência do aplicado | `supabase_migrations.schema_migrations` | versão `20261015014134`, um statement; `md5(statements[1])` = md5 do arquivo = `157298167275dc01546dc4c18e596c97` (17.421 bytes, LF); `md5(pg_get_viewdef(oid, true))` = `a751f4c5108d3d0443516cded721e92c`; `reloptions` = `{security_invoker=true}`; `relacl` = `{postgres=arwdDxtm/postgres,service_role=r/postgres}`; comentário igual (md5 `a6efae26…`); 37 colunas; nenhuma view depende desta |
+| Depois de aplicar | O inverso: a `020` recriada como temporária **a partir do texto aplicado** (`viewdef` `4847ce08…` conferido) contra a view no ar, num só comando | 290 × 290; md5 das 31 colunas = `241c3d2d…` e das 35 = `5afe0f40…` dos dois lados; `except all` 0 e 0 |
+| Suíte | Bloco 2 da `005`, do arquivo (com as asserções novas 111 e 112) | **26 de 26** (md5 do texto executado `a2780c86…` = linhas 133–245). A 112 recalcula a trava por conta própria: com a coluna sem trava, ela daria pelo menos 21 violações (as 21 pessoas de outra empresa com setor no cadastro) |
+
+Quem lê a view continua funcionando: `ob_cold_call_enrich_candidates(50, 90)` rodou depois de aplicar (estável, só leitura; lê só `pk`, `lead_id`, `people_id`, `faixa`, `pts_30d`, `last_signal_at` e `phone`), e `ob_cold_call_register_delivery` lê por nome — nenhuma das duas lê as colunas novas.
+
+**Os blocos 1, 3 e 4 da suíte não foram rodados de novo**: a régua é a mesma (md5 das 31 colunas, acima), o bloco 3 não lê as colunas novas e a `021` não muda nenhuma das 35 que ele exercita.
+
+### Rollback (não executado)
+
+As colunas novas ficam no fim e `create or replace` não remove coluna: voltar exige `drop` + `create`. **Antes, voltar a skill** (a consulta de 21 colunas e o modelo do painel da 0.6.0), senão a consulta falha por coluna inexistente e todo painel novo é recusado. Depois:
+
+```sql
+begin;
+drop view public.ob_cold_call_queue;
+-- reaplicar o bloco "create or replace view public.ob_cold_call_queue ... ) cad;" da 020
+-- (020_ob_cold_call_site_mesma_empresa.sql, da linha 23 ao fim; já traz with (security_invoker = true))
+comment on view public.ob_cold_call_queue is 'Cold call: fila de ligacao por engajamento real (motor ob_*). Uma linha por pessoa (pk = people_id, ou ob_leads.id se nulo) com abertura ou clique real nos ultimos 30 dias; pts_7d/pts_14d nulos = sem evento real naquela janela. Unica fonte de leitura da skill /cold-call. security_invoker; sem acesso para anon/authenticated (carrega telefone).';
+revoke all on table public.ob_cold_call_queue from public, anon, authenticated, service_role;
+grant select on table public.ob_cold_call_queue to service_role;
+commit;
+```
+
+O `revoke` é obrigatório (recriada, a view recebe o `pg_default_acl` do schema `public`). Conferir depois: `md5(pg_get_viewdef('public.ob_cold_call_queue'::regclass, true))` = `4847ce0814c189fdd3a449e3b77810e2`; `reloptions` e `relacl` como acima; 35 colunas. Nenhuma view depende desta; as duas RPCs que a leem são plpgsql e leem por nome. E voltar a asserção 111 da suíte para as 35 colunas (ou tirá-la).

@@ -31,6 +31,8 @@
 --  * Nao ha hoje, na fila, pessoa com dois leads no mesmo people_id: o casamento de entrega e de
 --    controle pelo "lead irmao" (006) NAO tem caso de teste. Criar quando existir.
 --  * Diferenca de timestamptz vira texto como '2 days', nao '48:00:00': compare em horas.
+--  * A 112 (bloco 2, tarefa 7.0) repete a expressao da trava mesma_empresa da view: pega a falta ou a troca
+--    da trava nas colunas de setor e funcionarios, mas nao um erro que esteja nas duas copias (D37).
 --  * A regua usa ts::date, que depende do fuso da sessao. O banco roda em UTC; a view e a
 --    consulta de referencia usam a mesma expressao, entao o bloco 1 vale em qualquer fuso.
 -- =============================================================================
@@ -218,6 +220,28 @@ select * from (
                                      'America/Boa_Vista','America/Rio_Branco','America/Eirunepe','America/Noronha',
                                      'America/New_York','America/Chicago','America/Denver','America/Los_Angeles',
                                      'America/Phoenix','America/Anchorage','Pacific/Honolulu')))
+  -- 111 e 112 (tarefa 7.0, migracao 021): numerados depois do 110 do bloco 3 para nao colidir com ele.
+  union all select 111, 'colunas da view: as 37 do contrato, nesta ordem e com estes tipos (021)',
+         (select (coalesce(string_agg(attname || ':' || format_type(atttypid, atttypmod), ',' order by attnum), '')
+                  <> 'pk:text,lead_id:uuid,people_id:uuid,first_name:text,last_name:text,company:text,title:text,'
+                  || 'email:text,linkedin_url:text,pts_7d:integer,pts_14d:integer,pts_30d:integer,faixa:text,'
+                  || 'aberturas:integer,dias:integer,emails:integer,clicou:boolean,aceitou_li:boolean,motivo:text,'
+                  || 'last_signal_at:timestamp with time zone,market:text,market_ambiguo:boolean,country:text,'
+                  || 'phone:text,phone_status:text,status_lista:text,primeira_entrega_em:timestamp with time zone,'
+                  || 'ultima_entrega_em:timestamp with time zone,faixa_ultima_entrega:text,subiu_de_faixa:boolean,'
+                  || 'nota_bloqueio:text,nota_hubspot:text,phone_dnc:boolean,company_domain:text,'
+                  || 'company_linkedin_url:text,company_industry:text,company_headcount:integer')::int
+            from pg_attribute where attrelid = 'public.ob_cold_call_queue'::regclass and attnum > 0 and not attisdropped)
+  union all select 112, 'setor e funcionarios da empresa: so do cadastro da mesma empresa do lead, e iguais a ele (D37)',
+         (select count(*) from v join ob_leads l on l.id = v.lead_id
+            left join people pe on pe.id = l.people_id left join targets t on t.id = pe.company_id
+           cross join lateral (select t.id is not null
+                                      and (norm_name(t.name) = norm_name(l.company)
+                                           or coalesce(ob_norm_domain(t.domain), ob_norm_domain(t.url))
+                                              in (ob_norm_domain(l.variables->>'domain'),
+                                                  nullif(split_part(ob_norm_email(l.email), '@', 2), ''))) as mesma) m
+           where v.company_industry is distinct from case when m.mesma then nullif(btrim(t.industry), '') end
+              or v.company_headcount is distinct from case when m.mesma then t.headcount end)
 ) t order by n;
 
 

@@ -19,7 +19,7 @@ linha à mão e não reordene colunas.
 Se já existir um arquivo com o mesmo nome (segunda lista do mesmo mercado no mesmo dia), não sobrescreva em
 silêncio: grave com a hora no fim (`cold-call-us-2026-10-13-1542.csv`) e diga ao usuário qual é o novo.
 
-## As 21 colunas (nesta ordem)
+## As 23 colunas (nesta ordem)
 
 | # | Coluna | O que traz | Valores |
 |---|---|---|---|
@@ -44,24 +44,32 @@ silêncio: grave com a hora no fim (`cold-call-us-2026-10-13-1542.csv`) e diga a
 | 19 | `atencao` | pontos de atenção antes de ligar | em branco quando não há nenhum |
 | 20 | `site_empresa` | o site da empresa, **só o domínio** | ex.: `acme.com`; pode vir em branco |
 | 21 | `linkedin_empresa` | a página da empresa no LinkedIn, endereço completo | como veio da origem — em geral `http://www.linkedin.com/company/…` (formato do Apollo); pode vir em branco |
+| 22 | `setor_empresa` | o setor principal da empresa, como o Apollo o escreve (em inglês, em geral em minúsculas) | ex.: `information technology & services`; pode vir em branco |
+| 23 | `funcionarios_empresa` | o número de funcionários da empresa, **em faixa** | `1 a 10` · `11 a 50` · `51 a 200` · `201 a 500` · `501 a 1.000` · `1.001 a 5.000` · `5.001 a 10.000` · `mais de 10.000`; pode vir em branco |
 
 ### De onde vêm a empresa, o cargo e os LinkedIns
 
-As colunas 20 e 21 entraram em 14/10/2026, **no fim** da linha: as 19 de antes continuam na mesma ordem.
-Cada campo é o primeiro que existir, nesta ordem; sem nenhum, sai em branco.
+As colunas 20 e 21 entraram em 14/10/2026, **no fim** da linha: as 19 de antes continuam na mesma ordem. As
+colunas 22 e 23 entraram depois, também em 14/10/2026 (tarefa 7.0), de novo **no fim**: as 21 de antes
+continuam na mesma ordem. Cada campo é o primeiro que existir, nesta ordem; sem nenhum, sai em branco.
 
 - **`site_empresa`:** o domínio que veio com o lead → o domínio do e-mail da pessoa, **só se o e-mail for
   corporativo** → o do cadastro da empresa, **só se o cadastro for da mesma empresa do lead**. E-mail gratuito
   (Gmail, Hotmail, Yahoo, UOL, BOL…) nunca vira site: o domínio dele não diz nada sobre a empresa.
 - **`linkedin_empresa`:** o que veio com o lead → o do cadastro da empresa, **só se for a mesma empresa**.
+- **`setor_empresa`** e **`funcionarios_empresa`:** só do cadastro da empresa, **só se for a mesma empresa**
+  (a campanha não traz esses dois). O cadastro é preenchido pela busca de telefone: quem ainda não foi buscado
+  fica em branco até a busca chegar a ele. A faixa de funcionários é a do LinkedIn e é escrita com "a", nunca
+  com hífen — o Excel leria `1-10` como data.
 - **O que conta como "a mesma empresa":** o nome do cadastro igual ao da coluna `empresa` (sem diferença de
   maiúscula, pontuação ou sufixo como "Inc.", "LLC" ou "Ltda"), **ou** o site do cadastro igual ao domínio que veio com o lead ou ao
   do e-mail da pessoa. Fora disso, o cadastro não preenche nada: a coluna fica com o que veio da campanha, ou
   em branco.
 - **Por que a trava:** o cadastro da pessoa guarda o emprego **atual** que o Apollo achou, que pode não ser a
   empresa da campanha. Sem ela, a linha mostraria a empresa da campanha com o site ou o LinkedIn de outra (achado
-  do review da tarefa 6.0; corrigido na fila em 14/10/2026, migração `020`). Quem trocou de emprego fica com o
-  site do e-mail da campanha e sem LinkedIn de empresa.
+  do review da tarefa 6.0; corrigido na fila em 14/10/2026, migração `020`; o setor e os funcionários seguem a
+  mesma trava desde a migração `021`). Quem trocou de emprego fica com o site do e-mail da campanha e sem
+  LinkedIn, setor e número de funcionários da empresa.
 - **`cargo`** e **`linkedin`** (o da pessoa): os do lead; quando o lead não tem, os do cadastro da pessoa.
 
 ## Três leituras que o usuário erra se você não disser
@@ -92,9 +100,9 @@ busca em andamento, quantas ainda não foram buscadas e quantas a busca não enc
 ## O painel lê este mesmo arquivo
 
 O painel de consulta (`painel-template.html`) não tem dados próprios: ele recebe este arquivo embutido,
-inteiro, e o mostra de outro jeito (`receitas-cold-call.md §5`). Quatro consequências:
+inteiro, e o mostra de outro jeito (`receitas-cold-call.md §5`). Cinco consequências:
 
-- **Mudou coluna aqui, mudou lá.** A página confere o cabeçalho contra as 21 colunas deste contrato e se
+- **Mudou coluna aqui, mudou lá.** A página confere o cabeçalho contra as 23 colunas deste contrato e se
   recusa a mostrar a lista se ele vier diferente. Coluna nova ou renomeada pede ajuste no modelo.
 - **O apóstrofo de proteção sai no painel.** Texto que a planilha leria como fórmula ganha um apóstrofo na
   frente; ele só serve ao Excel, e a página o retira antes de mostrar ou copiar. A página não tem como
@@ -109,8 +117,10 @@ inteiro, e o mostra de outro jeito (`receitas-cold-call.md §5`). Quatro consequ
   endereço do linkedin.com (o link sai sempre em `https`). Qualquer outro valor aparece como texto, e campo
   em branco não aparece. Por isso a coluna 20 tem de vir **só com o domínio** — com `https://` ou barra no
   fim, ela aparece como texto.
+- **Setor e funcionários da empresa são sempre texto.** Aparecem junto da empresa, nunca como link; campo em
+  branco não aparece.
 
-O painel mostra as mesmas 21 colunas, inclusive o e-mail, que é por onde se procura a pessoa no HubSpot.
+O painel mostra as mesmas 23 colunas, inclusive o e-mail, que é por onde se procura a pessoa no HubSpot.
 
 ## Abrir a planilha (só se o usuário perguntar)
 
