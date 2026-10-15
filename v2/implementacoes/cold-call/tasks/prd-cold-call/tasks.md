@@ -8,6 +8,7 @@
 - [x] 4.0 Enriquecimento de telefone: recebimento, disparo, piloto e cron — [04_task.md](04_task.md) *(14/10/2026; review tratado; a primeira execução agendada, em 15/10, fica por conferir)*
 - [x] 5.0 Publicação e validação de ponta a ponta — [05_task.md](05_task.md) *(14/10/2026; review tratado; 5.6 aprovada pelo dono e merge feito em 14/10, PR #12; fica a primeira instalação pelo GitHub)*
 - [x] 6.0 Lista mais completa e régua à vista (pedido do dono depois da 5.0) — [06_task.md](06_task.md) *(14/10/2026; o M1 do review virou a migração `020` no bugfix do QA, D37)*
+- [x] 7.0 O que o Apollo já trouxe, na lista (pedido do dono depois do merge) — [07_task.md](07_task.md) *(14/10/2026: migração `021`, plugin 0.6.1 com 23 colunas, `setor_empresa` e `funcionarios_empresa` em faixa; D39, D40, D41; sem commit)*
 
 ## Ordem e dependências
 

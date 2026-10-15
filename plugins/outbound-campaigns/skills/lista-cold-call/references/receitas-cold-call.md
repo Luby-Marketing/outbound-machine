@@ -31,7 +31,8 @@ fila as materialized (            -- a única leitura da fila, com colunas expl�
          q.pts_7d, q.pts_14d, q.pts_30d, q.faixa, q.motivo, q.last_signal_at,
          q.market, q.market_ambiguo, q.country, q.phone, q.phone_status,
          q.status_lista, q.primeira_entrega_em, q.faixa_ultima_entrega, q.subiu_de_faixa,
-         q.nota_bloqueio, q.nota_hubspot, q.phone_dnc, q.company_domain, q.company_linkedin_url
+         q.nota_bloqueio, q.nota_hubspot, q.phone_dnc, q.company_domain, q.company_linkedin_url,
+         q.company_industry, q.company_headcount
     from ob_cold_call_queue q
 ),
 rot (faixa, rotulo) as (
@@ -70,7 +71,17 @@ linhas as materialized (          -- uma linha de arquivo por pessoa, já com as
                    upper(c.market), c.country, c.motivo,
                    to_char(c.last_signal_at at time zone 'America/Sao_Paulo', 'DD/MM/YYYY'),
                    c.atencao,
-                   c.company_domain, c.company_linkedin_url
+                   c.company_domain, c.company_linkedin_url,
+                   c.company_industry,
+                   case when c.company_headcount is null or c.company_headcount <= 0 then null
+                        when c.company_headcount <= 10    then '1 a 10'
+                        when c.company_headcount <= 50    then '11 a 50'
+                        when c.company_headcount <= 200   then '51 a 200'
+                        when c.company_headcount <= 500   then '201 a 500'
+                        when c.company_headcount <= 1000  then '501 a 1.000'
+                        when c.company_headcount <= 5000  then '1.001 a 5.000'
+                        when c.company_headcount <= 10000 then '5.001 a 10.000'
+                        else 'mais de 10.000' end   -- faixa com "a", nunca hífen: o Excel lê 1-10 como data
                  ]) with ordinality as u(val, i)
            cross join lateral (   -- quebra de linha dentro do campo vira espaço: uma pessoa, uma linha
              select btrim(regexp_replace(coalesce(u.val, ''), '[\r\n\t]+', ' ', 'g')) as b
@@ -86,7 +97,7 @@ cab as (
   select array_to_string(array['status','primeira_entrega','subiu_de_faixa','faixa_anterior','faixa',
                                'pts_30d','pts_14d','pts_7d','nome','empresa','cargo','telefone','linkedin',
                                'email','mercado','pais','motivo','ultimo_sinal','atencao',
-                               'site_empresa','linkedin_empresa'], p.sep) as linha
+                               'site_empresa','linkedin_empresa','setor_empresa','funcionarios_empresa'], p.sep) as linha
     from p
 ),
 jan as (                          -- pessoas por faixa em cada janela; nulo = sem sinal real na janela, fica de fora

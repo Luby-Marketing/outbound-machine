@@ -10,7 +10,8 @@
 </style>
 <h1>Testes do painel de ligação (dados fictícios)</h1>
 <p>Abre os painéis gerados por <code>gera_ficticio.py</code> (pasta <code>saida/</code>) e confere o que a tarefa 3.0 pede,
-   mais o site e o LinkedIn da empresa (colunas 20 e 21, desde 14/10/2026).
+   mais o site e o LinkedIn da empresa (colunas 20 e 21) e o setor e os funcionários da empresa (colunas 22 e 23,
+   tarefa 7.0), desde 14/10/2026.
    Sirva esta pasta por HTTP (<code>python -m http.server</code>) e abra esta página.</p>
 <p id="placar">rodando…</p>
 <p><label>Área para colar (teste manual da cópia do telefone): <textarea id="colar"></textarea></label></p>
@@ -71,7 +72,7 @@ const TEXTOS = ['h1', '.topo .mercado', '.meta', '.resumo li span', '.resumo b',
   '.contagem', '.pos', '.faixa--urgente', '.faixa--ligar', '.faixa--aquecer', '.faixa--cadencia', '.pts dt', '.pts dd',
   '.pts dd.sem', '.nome', '.cargo', '.local', '.marca--novo', '.marca--antigo', '.marca--subiu', '.motivo', '.sinal',
   '.atencao p', '.tel-num', '.tel--vazio', '.copiar', '.email', '.linkedin a', '.rodape .botao', '.botao',
-  '.empresa-links a', '.empresa-texto'];
+  '.empresa-links a', '.empresa-texto', '.empresa-dados'];
 // site e LinkedIn da empresa: o texto que se vê (sem a parte só para leitor de tela) e a linha inteira de uma pessoa
 const visivel = (a) => [...a.childNodes].filter((n) => !(n.classList && n.classList.contains('sr'))).map((n) => n.textContent).join('');
 const daEmpresa = (li) => [...li.querySelectorAll('.empresa-links > *')].map((e) => e.tagName === 'A'
@@ -254,6 +255,29 @@ async function rodar() {
     anota(t('links da empresa com pelo menos 24 px de altura (alvo de toque)'), altura.every((h) => h >= 23.5), Math.min(...altura));
     anota(t('a linha da empresa vem logo depois do cargo e da empresa'), [...doc.querySelectorAll('#lista-todos .empresa-links')]
       .every((e) => e.parentNode.classList.contains('z-pessoa') && e.previousElementSibling.classList.contains('cargo')));
+
+    // setor e funcionários da empresa (colunas 22 e 23, tarefa 7.0): sempre texto, nunca link nem HTML
+    const sobre = (pk) => { const e = li(pk).querySelector('.empresa-dados'); return e ? e.textContent : ''; };
+    const sobreErradas = Object.keys(P).filter((pk) => sobre(pk) !== P[pk].sobre_empresa)
+      .map((pk) => pk + ': ' + JSON.stringify(sobre(pk)) + ' em vez de ' + JSON.stringify(P[pk].sobre_empresa));
+    igual(t('setor e funcionários de cada pessoa: o texto da planilha, sem o apóstrofo de proteção'), sobreErradas, []);
+    igual(t('setor e funcionários: quantas pessoas mostram a linha'), doc.querySelectorAll('#lista-todos .empresa-dados').length, E.com_sobre_empresa);
+    const dados = [...doc.querySelectorAll('#lista-todos .empresa-dados')];
+    anota(t('setor e funcionários: só texto, sem nenhum elemento, link ou atributo além da classe'), dados.length > 0
+      && dados.every((e) => e.tagName === 'P' && e.children.length === 0 && e.attributes.length === 1));
+    anota(t('setor com cara de fórmula aparece como texto, sem o apóstrofo da planilha'), sobre('ficticio-003').startsWith('Setor: =HYPERLINK('));
+    anota(t('setor e funcionários com <script> e <img>: texto, sem rodar nem virar imagem'), win.__xss_setor === undefined && win.__xss_setor_img === undefined
+      && sobre('ficticio-005') === 'Setor: <script>window.__xss_setor=1<\/script> · <b>51 a 200</b> funcionários' && !li('ficticio-013').querySelector('img'));
+    anota(t('setor com endereço e funcionários com javascript: não viram link'), !li('ficticio-007').querySelector('.empresa-dados a')
+      && sobre('ficticio-007') === 'Setor: https://setor-exemplo.example · javascript:alert(1) funcionários');
+    anota(t('setor com ponto e vírgula e aspas chega inteiro'), sobre('ficticio-009').startsWith('Setor: banking; finance "global"'));
+    const semSobre = Object.values(P).filter((x) => !x.setor_empresa && !x.funcionarios_empresa);
+    anota(t('sem setor nem funcionários, a linha não aparece'), semSobre.length > 0 && semSobre.every((x) => !item(doc, x.n).querySelector('.empresa-dados')), semSobre.length);
+    const umDosDois = Object.values(P).filter((x) => !x.setor_empresa !== !x.funcionarios_empresa);
+    anota(t('com só um dos dois, só ele aparece, sem separador'), umDosDois.length > 0 && umDosDois.every((x) => {
+      const e = item(doc, x.n).querySelector('.empresa-dados'); return !!e && !e.textContent.includes(' · '); }), umDosDois.length);
+    anota(t('a linha de setor e funcionários vem depois da empresa e antes do país e mercado'), dados.every((e) => e.parentNode.classList.contains('z-pessoa')
+      && e.nextElementSibling.classList.contains('local') && /^(cargo|empresa-links)$/.test(e.previousElementSibling.className)));
     igual(t('nenhum tabindex positivo: a ordem do Tab é a da página'), doc.querySelectorAll('[tabindex]:not([tabindex="0"]):not([tabindex="-1"])').length, 0);
     const completa = Object.values(P).find((x) => x.links_empresa.length === 2 && x.links_empresa.every((s) => s.startsWith('link|')) && x.telefone && /^https:\/\/www\.linkedin\.com\//.test(x.linkedin));
     const naPessoa = focaveis(item(doc, completa.n));
@@ -303,7 +327,7 @@ async function rodar() {
   // celular: sem rolagem horizontal, com nome e empresa longos
   for (const [arquivo, largura] of [['cheio.html', 390], ['cheio.html', 320], ['cheio.html', 1280], ['cheio.html', 1000]]) {
     const p = await abrir(arquivo, largura);
-    const mede = () => p.doc.documentElement.scrollWidth <= p.win.innerWidth && [...p.doc.querySelectorAll('.pessoa:not([hidden]) > *, .pessoa:not([hidden]) .empresa-links > *')].every((e) => e.getBoundingClientRect().right <= p.win.innerWidth + 0.5);
+    const mede = () => p.doc.documentElement.scrollWidth <= p.win.innerWidth && [...p.doc.querySelectorAll('.pessoa:not([hidden]) > *, .pessoa:not([hidden]) .empresa-links > *, .pessoa:not([hidden]) .empresa-dados')].every((e) => e.getBoundingClientRect().right <= p.win.innerWidth + 0.5);
     anota(arquivo + ' a ' + largura + 'px: aba Todos sem rolagem horizontal', mede(), p.doc.documentElement.scrollWidth + ' > ' + p.win.innerWidth);
     p.doc.getElementById('aba-top50').click();
     anota(arquivo + ' a ' + largura + 'px: aba Top 50 sem rolagem horizontal', mede());
@@ -370,13 +394,15 @@ async function rodar() {
     anota('painel incompleto (total não bate): recusa mostrar a lista', !q.doc.getElementById('erro').hidden && q.doc.getElementById('conteudo').hidden && q.doc.querySelectorAll('#lista-todos > li').length === 0 && /não foi montado corretamente/.test(q.doc.getElementById('erro').textContent));
     q.fechar();
   }
-  // o cabeçalho da planilha: o de 21 colunas, na ordem do contrato, é aceito; qualquer outro, a página se recusa
+  // o cabeçalho da planilha: o de 23 colunas, na ordem do contrato, é aceito; qualquer outro (inclusive o de 21), a página se recusa
   {
     const p = await abrir('pequeno.html');
-    igual('cabeçalho de 21 colunas: aceito, com todas as pessoas', [p.doc.getElementById('erro').hidden, p.doc.getElementById('conteudo').hidden,
+    igual('cabeçalho de 23 colunas: aceito, com todas as pessoas', [p.doc.getElementById('erro').hidden, p.doc.getElementById('conteudo').hidden,
       visiveis(p.doc, 'lista-todos').length, p.doc.getElementById('dados').textContent.split('\n\n')[1].split('\n')[0]],
       [true, false, esperado.pequeno.n, esperado.colunas.join(';')]);
-    igual('o contrato tem 21 colunas e termina em site_empresa e linkedin_empresa', [esperado.colunas.length, esperado.colunas.slice(19)], [21, ['site_empresa', 'linkedin_empresa']]);
+    igual('o contrato tem 23 colunas e termina em site_empresa, linkedin_empresa, setor_empresa e funcionarios_empresa', [esperado.colunas.length, esperado.colunas.slice(19)],
+      [23, ['site_empresa', 'linkedin_empresa', 'setor_empresa', 'funcionarios_empresa']]);
+    anota('o de 21 colunas está entre os recusados', 'cab-21' in esperado.recusados);
     p.fechar();
   }
   for (const [arquivo, descricao] of Object.entries(esperado.recusados)) {

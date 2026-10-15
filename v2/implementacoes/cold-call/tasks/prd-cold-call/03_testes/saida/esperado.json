@@ -190,6 +190,7 @@
   "com_link_site": 84,
   "com_link_linkedin_empresa": 85,
   "sem_nada_da_empresa": 3,
+  "com_sobre_empresa": 119,
   "filtros": [
    {
     "mercado": "",
@@ -806,11 +807,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-2.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-2",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "11 a 50",
     "n": 1,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-2.example/|Site da empresa Empresa Exemplo 2 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-2|LinkedIn da empresa Empresa Exemplo 2 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-001"
    },
    "ficticio-002": {
@@ -835,11 +839,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-3.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-3",
+    "setor_empresa": "",
+    "funcionarios_empresa": "51 a 200",
     "n": 2,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-3.example/|Site da empresa Acme; Filial Fictícia (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-3|LinkedIn da empresa Acme; Filial Fictícia (abre em nova aba)"
     ],
+    "sobre_empresa": "51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-002"
    },
    "ficticio-003": {
@@ -864,11 +871,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-4.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-4",
+    "setor_empresa": "=HYPERLINK(\"https://exemplo.example\",\"clique\")",
+    "funcionarios_empresa": "201 a 500",
     "n": 3,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-4.example/|Site da empresa Empresa Exemplo 4 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-4|LinkedIn da empresa Empresa Exemplo 4 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: =HYPERLINK(\"https://exemplo.example\",\"clique\") · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-003"
    },
    "ficticio-004": {
@@ -893,10 +903,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-5/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 4,
     "links_empresa": [
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-5/|LinkedIn da empresa Empresa Exemplo 5 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-004"
    },
    "ficticio-018": {
@@ -921,11 +934,14 @@
     "atencao": "",
     "site_empresa": "empresa exemplo.example",
     "linkedin_empresa": "https://www.linkedin.com@exemplo.example/company/empresa-exemplo-18",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "51 a 200",
     "n": 5,
     "links_empresa": [
      "texto|Site: empresa exemplo.example",
      "texto|LinkedIn da empresa: https://www.linkedin.com@exemplo.example/company/empresa-exemplo-18"
     ],
+    "sobre_empresa": "Setor: information technology & services · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-018"
    },
    "ficticio-019": {
@@ -950,10 +966,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-3",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "201 a 500",
     "n": 6,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-3|LinkedIn da empresa Empresa Exemplo 3 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 201 a 500 funcionários",
     "linkedin_href": "https://linkedin.com/in/sem-esquema-019"
    },
    "ficticio-006": {
@@ -978,11 +997,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-7.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-7",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 7,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-7.example/|Site da empresa Empresa Exemplo 7 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-7|LinkedIn da empresa Empresa Exemplo 7 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-006"
    },
    "ficticio-007": {
@@ -1007,11 +1029,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-8.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-8",
+    "setor_empresa": "https://setor-exemplo.example",
+    "funcionarios_empresa": "javascript:alert(1)",
     "n": 8,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-8.example/|Site da empresa Empresa Exemplo 8 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-8|LinkedIn da empresa Empresa Exemplo 8 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: https://setor-exemplo.example · javascript:alert(1) funcionários",
     "linkedin_href": ""
    },
    "ficticio-008": {
@@ -1036,11 +1061,14 @@
     "atencao": "",
     "site_empresa": "javascript:alert(1)",
     "linkedin_empresa": "javascript:alert(1)",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "1 a 10",
     "n": 9,
     "links_empresa": [
      "texto|Site: javascript:alert(1)",
      "texto|LinkedIn da empresa: javascript:alert(1)"
     ],
+    "sobre_empresa": "Setor: financial services · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-008"
    },
    "ficticio-009": {
@@ -1065,10 +1093,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-10",
+    "setor_empresa": "banking; finance \"global\"",
+    "funcionarios_empresa": "11 a 50",
     "n": 10,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-10|LinkedIn da empresa </pre><script>window.__xss=1</script> (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: banking; finance \"global\" · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-009"
    },
    "ficticio-011": {
@@ -1093,10 +1124,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-12.example",
     "linkedin_empresa": "",
+    "setor_empresa": "SetorFicticioComUmNomeMuitoLongoESemNenhumEspacoParaQuebrarALinhaNoCelular",
+    "funcionarios_empresa": "201 a 500",
     "n": 11,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-12.example/|Site da empresa Empresa Exemplo 12 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: SetorFicticioComUmNomeMuitoLongoESemNenhumEspacoParaQuebrarALinhaNoCelular · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-011"
    },
    "ficticio-012": {
@@ -1121,11 +1155,14 @@
     "atencao": "",
     "site_empresa": "\"><img src=x onerror=\"window.__xss_img=1\">",
     "linkedin_empresa": "http://www.linkedin.com/company/x",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 12,
     "links_empresa": [
      "texto|Site: \"><img src=x onerror=\"window.__xss_img=1\">",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/x|LinkedIn da empresa Empresa Exemplo 13 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-012"
    },
    "ficticio-013": {
@@ -1150,11 +1187,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-14.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-14",
+    "setor_empresa": "<img src=x onerror=\"window.__xss_setor_img=1\">",
+    "funcionarios_empresa": "",
     "n": 13,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-14.example/|Site da empresa EmpresaFicticiaComUmNomeMuitoLongoESemNenhumEspacoParaQuebrarALinhaNoMeioDaTelaDoCelular (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-14|LinkedIn da empresa EmpresaFicticiaComUmNomeMuitoLongoESemNenhumEspacoParaQuebrarALinhaNoMeioDaTelaDoCelular (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: <img src=x onerror=\"window.__xss_setor_img=1\">",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-013"
    },
    "ficticio-014": {
@@ -1179,11 +1219,14 @@
     "atencao": "",
     "site_empresa": "Empresa-Exemplo-Maiuscula.EXAMPLE",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-14",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 14,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-maiuscula.example/|Site da empresa Empresa Exemplo 15 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-14|LinkedIn da empresa Empresa Exemplo 15 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 5.001 a 10.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-016": {
@@ -1208,11 +1251,14 @@
     "atencao": "",
     "site_empresa": "https://empresa-exemplo-16.example",
     "linkedin_empresa": "https://www.linkedin.com.exemplo.example/company/empresa-exemplo-16",
+    "setor_empresa": "",
+    "funcionarios_empresa": "1 a 10",
     "n": 15,
     "links_empresa": [
      "texto|Site: https://empresa-exemplo-16.example",
      "texto|LinkedIn da empresa: https://www.linkedin.com.exemplo.example/company/empresa-exemplo-16"
     ],
+    "sobre_empresa": "1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-016"
    },
    "ficticio-017": {
@@ -1237,10 +1283,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-1.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "11 a 50",
     "n": 16,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-1.example/|Site da empresa Empresa Exemplo 1 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 11 a 50 funcionários",
     "linkedin_href": ""
    },
    "ficticio-020": {
@@ -1265,11 +1314,14 @@
     "atencao": "",
     "site_empresa": "contato@empresa-exemplo-20.example",
     "linkedin_empresa": "https://exemplo.example@www.linkedin.com/company/empresa-exemplo-20",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 17,
     "links_empresa": [
      "texto|Site: contato@empresa-exemplo-20.example",
      "texto|LinkedIn da empresa: https://exemplo.example@www.linkedin.com/company/empresa-exemplo-20"
     ],
+    "sobre_empresa": "Setor: financial services · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-020"
    },
    "ficticio-010": {
@@ -1294,11 +1346,14 @@
     "atencao": "",
     "site_empresa": "acme.example/<script>window.__xss_site=1</script>",
     "linkedin_empresa": "https://exemplo.example/company/empresa-exemplo-10",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "51 a 200",
     "n": 18,
     "links_empresa": [
      "texto|Site: acme.example/<script>window.__xss_site=1</script>",
      "texto|LinkedIn da empresa: https://exemplo.example/company/empresa-exemplo-10"
     ],
+    "sobre_empresa": "Setor: retail · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-010"
    },
    "ficticio-005": {
@@ -1323,10 +1378,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-6.example",
     "linkedin_empresa": "",
+    "setor_empresa": "<script>window.__xss_setor=1</script>",
+    "funcionarios_empresa": "<b>51 a 200</b>",
     "n": 19,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-6.example/|Site da empresa Empresa Exemplo 6 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: <script>window.__xss_setor=1</script> · <b>51 a 200</b> funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-005"
    },
    "ficticio-015": {
@@ -1351,11 +1409,14 @@
     "atencao": "",
     "site_empresa": "loja.br.empresa-exemplo-15.example",
     "linkedin_empresa": "https://br.linkedin.com/company/empresa-exemplo-15",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 20,
     "links_empresa": [
      "link|Site|https://loja.br.empresa-exemplo-15.example/|Site da empresa Empresa Exemplo 16 (abre em nova aba)",
      "texto|LinkedIn da empresa: https://br.linkedin.com/company/empresa-exemplo-15"
     ],
+    "sobre_empresa": "Setor: hospital & health care · mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-015"
    },
    "ficticio-036": {
@@ -1380,11 +1441,14 @@
     "atencao": "",
     "site_empresa": "empresa-sem-nome-36.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-sem-nome-36",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 21,
     "links_empresa": [
      "link|Site|https://empresa-sem-nome-36.example/|Site da empresa de Pessoa Fictícia 036 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-sem-nome-36|LinkedIn da empresa de Pessoa Fictícia 036 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-036"
    },
    "ficticio-037": {
@@ -1409,11 +1473,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-37.example?x=1",
     "linkedin_empresa": "//www.linkedin.com/company/empresa-exemplo-37",
+    "setor_empresa": "",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 22,
     "links_empresa": [
      "texto|Site: empresa-exemplo-37.example?x=1",
      "texto|LinkedIn da empresa: //www.linkedin.com/company/empresa-exemplo-37"
     ],
+    "sobre_empresa": "1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-037"
    },
    "ficticio-038": {
@@ -1438,11 +1505,14 @@
     "atencao": "",
     "site_empresa": "exemplo..example",
     "linkedin_empresa": "https://www.linkedin.com\\@exemplo.example/",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 23,
     "links_empresa": [
      "texto|Site: exemplo..example",
      "texto|LinkedIn da empresa: https://www.linkedin.com\\@exemplo.example/"
     ],
+    "sobre_empresa": "Setor: financial services · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-038"
    },
    "ficticio-021": {
@@ -1467,11 +1537,14 @@
     "atencao": "reunião marcada (10/10/2026)",
     "site_empresa": "empresa-exemplo-5.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-5",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 24,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-5.example/|Site da empresa Empresa Exemplo 5 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-5|LinkedIn da empresa Empresa Exemplo 5 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · 1.001 a 5.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-039": {
@@ -1496,11 +1569,14 @@
     "atencao": "",
     "site_empresa": "ftp://empresa-exemplo-39.example",
     "linkedin_empresa": "ftp://www.linkedin.com/company/empresa-exemplo-39",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 25,
     "links_empresa": [
      "texto|Site: ftp://empresa-exemplo-39.example",
      "texto|LinkedIn da empresa: ftp://www.linkedin.com/company/empresa-exemplo-39"
     ],
+    "sobre_empresa": "Setor: hospital & health care · mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-039"
    },
    "ficticio-022": {
@@ -1525,11 +1601,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-22.example:8080",
     "linkedin_empresa": "www.linkedin.com/company/empresa-exemplo-22",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 26,
     "links_empresa": [
      "texto|Site: empresa-exemplo-22.example:8080",
      "texto|LinkedIn da empresa: www.linkedin.com/company/empresa-exemplo-22"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-022"
    },
    "ficticio-023": {
@@ -1554,10 +1633,13 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-7.example",
     "linkedin_empresa": "",
+    "setor_empresa": "",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 27,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-7.example/|Site da empresa Empresa Exemplo 7 (abre em nova aba)"
     ],
+    "sobre_empresa": "mais de 10.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-024": {
@@ -1582,11 +1664,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-24.example/sobre",
     "linkedin_empresa": "https://www.linkedin.com:8443/company/empresa-exemplo-24",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "1 a 10",
     "n": 28,
     "links_empresa": [
      "texto|Site: empresa-exemplo-24.example/sobre",
      "texto|LinkedIn da empresa: https://www.linkedin.com:8443/company/empresa-exemplo-24"
     ],
+    "sobre_empresa": "Setor: information technology & services · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-024"
    },
    "ficticio-026": {
@@ -1611,11 +1696,14 @@
     "atencao": "",
     "site_empresa": "intranet",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-26",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "51 a 200",
     "n": 29,
     "links_empresa": [
      "texto|Site: intranet",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-26|LinkedIn da empresa Empresa Exemplo 10 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-026"
    },
    "ficticio-027": {
@@ -1640,11 +1728,14 @@
     "atencao": "mercado a confirmar (campanhas do Brasil e dos EUA)",
     "site_empresa": "empresa-exemplo-11.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-11",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "201 a 500",
     "n": 30,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-11.example/|Site da empresa Empresa Exemplo 11 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-11|LinkedIn da empresa Empresa Exemplo 11 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-027"
    },
    "ficticio-028": {
@@ -1669,11 +1760,14 @@
     "atencao": "",
     "site_empresa": "192.0.2.10",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa exemplo",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 31,
     "links_empresa": [
      "texto|Site: 192.0.2.10",
      "texto|LinkedIn da empresa: https://www.linkedin.com/company/empresa exemplo"
     ],
+    "sobre_empresa": "Setor: retail · 501 a 1.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-029": {
@@ -1698,11 +1792,14 @@
     "atencao": "",
     "site_empresa": "-empresa-exemplo-29.example",
     "linkedin_empresa": "\"><img src=x onerror=\"window.__xss_img2=1\">",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 32,
     "links_empresa": [
      "texto|Site: -empresa-exemplo-29.example",
      "texto|LinkedIn da empresa: \"><img src=x onerror=\"window.__xss_img2=1\">"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-029"
    },
    "ficticio-031": {
@@ -1727,11 +1824,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-15.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-15",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "",
     "n": 33,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-15.example/|Site da empresa Empresa Exemplo 15 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-15|LinkedIn da empresa Empresa Exemplo 15 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-031"
    },
    "ficticio-032": {
@@ -1756,11 +1856,14 @@
     "atencao": "",
     "site_empresa": "empresa_exemplo.example",
     "linkedin_empresa": "HTTPS://WWW.LINKEDIN.COM/company/empresa-exemplo-32",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "1 a 10",
     "n": 34,
     "links_empresa": [
      "texto|Site: empresa_exemplo.example",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-32|LinkedIn da empresa Empresa Exemplo 16 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-032"
    },
    "ficticio-033": {
@@ -1785,11 +1888,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-17.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-17",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "11 a 50",
     "n": 35,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-17.example/|Site da empresa Empresa Exemplo 17 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-17|LinkedIn da empresa Empresa Exemplo 17 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · 11 a 50 funcionários",
     "linkedin_href": ""
    },
    "ficticio-034": {
@@ -1814,11 +1920,14 @@
     "atencao": "",
     "site_empresa": "https://xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.example/um-caminho-muito-longo-e-sem-espaco-para-quebrar-a-linha",
     "linkedin_empresa": "https://exemplo.example/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "51 a 200",
     "n": 36,
     "links_empresa": [
      "texto|Site: https://xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.example/um-caminho-muito-longo-e-sem-espaco-para-quebrar-a-linha",
      "texto|LinkedIn da empresa: https://exemplo.example/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
     ],
+    "sobre_empresa": "Setor: retail · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-034"
    },
    "ficticio-040": {
@@ -1843,11 +1952,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-7.example",
     "linkedin_empresa": "http://linkedin.com/company/empresa-exemplo-40",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 37,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-7.example/|Site da empresa Empresa Exemplo 7 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-40|LinkedIn da empresa Empresa Exemplo 7 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-040"
    },
    "ficticio-030": {
@@ -1872,11 +1984,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-30.example.",
     "linkedin_empresa": "data:text/html,<script>window.__xss_data=1</script>",
+    "setor_empresa": "",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 38,
     "links_empresa": [
      "texto|Site: empresa-exemplo-30.example.",
      "texto|LinkedIn da empresa: data:text/html,<script>window.__xss_data=1</script>"
     ],
+    "sobre_empresa": "5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-030"
    },
    "ficticio-035": {
@@ -1901,11 +2016,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-2.example",
     "linkedin_empresa": "https://falsolinkedin.com/company/empresa-exemplo-35",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "201 a 500",
     "n": 39,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-2.example/|Site da empresa Empresa Exemplo 2 (abre em nova aba)",
      "texto|LinkedIn da empresa: https://falsolinkedin.com/company/empresa-exemplo-35"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 201 a 500 funcionários",
     "linkedin_href": ""
    },
    "ficticio-025": {
@@ -1930,11 +2048,14 @@
     "atencao": "empresa na lista de bloqueio: Empresa Exemplo 9 · cliente · domínio do e-mail | negócio aberto no HubSpot",
     "site_empresa": "empresa-exemplo-9.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-9",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "11 a 50",
     "n": 40,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-9.example/|Site da empresa Empresa Exemplo 9 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-9|LinkedIn da empresa Empresa Exemplo 9 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-025"
    },
    "ficticio-104": {
@@ -1959,10 +2080,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-3",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "1 a 10",
     "n": 41,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-3|LinkedIn da empresa Empresa Exemplo 3 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-104"
    },
    "ficticio-053": {
@@ -1987,10 +2111,13 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-3.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 42,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-3.example/|Site da empresa Empresa Exemplo 3 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-053"
    },
    "ficticio-071": {
@@ -2015,10 +2142,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-4.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 43,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-4.example/|Site da empresa Empresa Exemplo 4 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-071"
    },
    "ficticio-089": {
@@ -2043,8 +2173,11 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "11 a 50",
     "n": 44,
     "links_empresa": [],
+    "sobre_empresa": "Setor: staffing & recruiting · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-089"
    },
    "ficticio-107": {
@@ -2069,10 +2202,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-6.example",
     "linkedin_empresa": "",
+    "setor_empresa": "",
+    "funcionarios_empresa": "201 a 500",
     "n": 45,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-6.example/|Site da empresa Empresa Exemplo 6 (abre em nova aba)"
     ],
+    "sobre_empresa": "201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-107"
    },
    "ficticio-056": {
@@ -2097,11 +2233,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-6.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-6",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "1 a 10",
     "n": 46,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-6.example/|Site da empresa Empresa Exemplo 6 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-6|LinkedIn da empresa Empresa Exemplo 6 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 1 a 10 funcionários",
     "linkedin_href": ""
    },
    "ficticio-074": {
@@ -2126,10 +2265,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-7",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "51 a 200",
     "n": 47,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-7|LinkedIn da empresa Empresa Exemplo 7 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-074"
    },
    "ficticio-092": {
@@ -2154,11 +2296,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-8.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-8",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 48,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-8.example/|Site da empresa Empresa Exemplo 8 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-8|LinkedIn da empresa Empresa Exemplo 8 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-092"
    },
    "ficticio-041": {
@@ -2183,10 +2328,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-8.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "11 a 50",
     "n": 49,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-8.example/|Site da empresa Empresa Exemplo 8 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-041"
    },
    "ficticio-059": {
@@ -2211,8 +2359,11 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "201 a 500",
     "n": 50,
     "links_empresa": [],
+    "sobre_empresa": "Setor: staffing & recruiting · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-059"
    },
    "ficticio-077": {
@@ -2237,10 +2388,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-10.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 51,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-10.example/|Site da empresa Empresa Exemplo 10 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 1.001 a 5.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-044": {
@@ -2265,10 +2419,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-11",
+    "setor_empresa": "",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 52,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-11|LinkedIn da empresa Empresa Exemplo 11 (abre em nova aba)"
     ],
+    "sobre_empresa": "501 a 1.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-113": {
@@ -2293,10 +2450,13 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-12.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "11 a 50",
     "n": 53,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-12.example/|Site da empresa Empresa Exemplo 12 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-113"
    },
    "ficticio-062": {
@@ -2321,11 +2481,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-12.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-12",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 54,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-12.example/|Site da empresa Empresa Exemplo 12 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-12|LinkedIn da empresa Empresa Exemplo 12 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-062"
    },
    "ficticio-098": {
@@ -2350,11 +2513,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-14.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-14",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "51 a 200",
     "n": 55,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-14.example/|Site da empresa Empresa Exemplo 14 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-14|LinkedIn da empresa Empresa Exemplo 14 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 51 a 200 funcionários",
     "linkedin_href": ""
    },
    "ficticio-047": {
@@ -2379,10 +2545,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-14.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 56,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-14.example/|Site da empresa Empresa Exemplo 14 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-047"
    },
    "ficticio-116": {
@@ -2407,11 +2576,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-15.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-15",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 57,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-15.example/|Site da empresa Empresa Exemplo 15 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-15|LinkedIn da empresa Empresa Exemplo 15 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-116"
    },
    "ficticio-083": {
@@ -2436,10 +2608,13 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-16.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "201 a 500",
     "n": 58,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-16.example/|Site da empresa Empresa Exemplo 16 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-083"
    },
    "ficticio-101": {
@@ -2464,10 +2639,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-17.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 59,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-17.example/|Site da empresa Empresa Exemplo 17 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-101"
    },
    "ficticio-119": {
@@ -2492,8 +2670,11 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 60,
     "links_empresa": [],
+    "sobre_empresa": "Setor: staffing & recruiting · mais de 10.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-068": {
@@ -2518,11 +2699,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-1.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-1",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 61,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-1.example/|Site da empresa Empresa Exemplo 1 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-1|LinkedIn da empresa Empresa Exemplo 1 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-068"
    },
    "ficticio-086": {
@@ -2547,11 +2731,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-2.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-2",
+    "setor_empresa": "",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 62,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-2.example/|Site da empresa Empresa Exemplo 2 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-2|LinkedIn da empresa Empresa Exemplo 2 (abre em nova aba)"
     ],
+    "sobre_empresa": "5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-086"
    },
    "ficticio-110": {
@@ -2576,11 +2763,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-9.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-9",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 63,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-9.example/|Site da empresa Empresa Exemplo 9 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-9|LinkedIn da empresa Empresa Exemplo 9 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-110"
    },
    "ficticio-095": {
@@ -2605,10 +2795,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-11.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 64,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-11.example/|Site da empresa Empresa Exemplo 11 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-095"
    },
    "ficticio-080": {
@@ -2633,11 +2826,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-13.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-13",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "1 a 10",
     "n": 65,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-13.example/|Site da empresa Empresa Exemplo 13 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-13|LinkedIn da empresa Empresa Exemplo 13 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-080"
    },
    "ficticio-065": {
@@ -2662,10 +2858,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-15.example",
     "linkedin_empresa": "",
+    "setor_empresa": "",
+    "funcionarios_empresa": "11 a 50",
     "n": 66,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-15.example/|Site da empresa Empresa Exemplo 15 (abre em nova aba)"
     ],
+    "sobre_empresa": "11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-065"
    },
    "ficticio-050": {
@@ -2690,11 +2889,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-17.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-17",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "51 a 200",
     "n": 67,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-17.example/|Site da empresa Empresa Exemplo 17 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-17|LinkedIn da empresa Empresa Exemplo 17 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-050"
    },
    "ficticio-052": {
@@ -2719,11 +2921,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-2.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-2/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 68,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-2.example/|Site da empresa Empresa Exemplo 2 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-2/|LinkedIn da empresa Empresa Exemplo 2 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-052"
    },
    "ficticio-088": {
@@ -2748,11 +2953,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-4.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-4/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "1 a 10",
     "n": 69,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-4.example/|Site da empresa Empresa Exemplo 4 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-4/|LinkedIn da empresa Empresa Exemplo 4 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-088"
    },
    "ficticio-106": {
@@ -2777,11 +2985,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-5.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-5/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "51 a 200",
     "n": 70,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-5.example/|Site da empresa Empresa Exemplo 5 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-5/|LinkedIn da empresa Empresa Exemplo 5 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-106"
    },
    "ficticio-073": {
@@ -2806,11 +3017,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-6.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-6",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "11 a 50",
     "n": 71,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-6.example/|Site da empresa Empresa Exemplo 6 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-6|LinkedIn da empresa Empresa Exemplo 6 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-073"
    },
    "ficticio-091": {
@@ -2835,11 +3049,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-7.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-7",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "201 a 500",
     "n": 72,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-7.example/|Site da empresa Empresa Exemplo 7 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-7|LinkedIn da empresa Empresa Exemplo 7 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 201 a 500 funcionários",
     "linkedin_href": ""
    },
    "ficticio-109": {
@@ -2864,10 +3081,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-8",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 73,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-8|LinkedIn da empresa Empresa Exemplo 8 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-109"
    },
    "ficticio-058": {
@@ -2892,11 +3112,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-8.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-8/",
+    "setor_empresa": "",
+    "funcionarios_empresa": "",
     "n": 74,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-8.example/|Site da empresa Empresa Exemplo 8 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-8/|LinkedIn da empresa Empresa Exemplo 8 (abre em nova aba)"
     ],
+    "sobre_empresa": "",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-058"
    },
    "ficticio-076": {
@@ -2921,11 +3144,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-9.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-9/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 75,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-9.example/|Site da empresa Empresa Exemplo 9 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-9/|LinkedIn da empresa Empresa Exemplo 9 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-076"
    },
    "ficticio-094": {
@@ -2950,10 +3176,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-10/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 76,
     "links_empresa": [
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-10/|LinkedIn da empresa Empresa Exemplo 10 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-094"
    },
    "ficticio-043": {
@@ -2978,11 +3207,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-10.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-10",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "201 a 500",
     "n": 77,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-10.example/|Site da empresa Empresa Exemplo 10 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-10|LinkedIn da empresa Empresa Exemplo 10 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 201 a 500 funcionários",
     "linkedin_href": ""
    },
    "ficticio-112": {
@@ -3007,11 +3239,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-11.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-11/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 78,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-11.example/|Site da empresa Empresa Exemplo 11 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-11/|LinkedIn da empresa Empresa Exemplo 11 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": ""
    },
    "ficticio-061": {
@@ -3036,11 +3271,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-11.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-11",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 79,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-11.example/|Site da empresa Empresa Exemplo 11 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-11|LinkedIn da empresa Empresa Exemplo 11 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-061"
    },
    "ficticio-079": {
@@ -3065,10 +3303,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-12",
+    "setor_empresa": "",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 80,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-12|LinkedIn da empresa Empresa Exemplo 12 (abre em nova aba)"
     ],
+    "sobre_empresa": "mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-079"
    },
    "ficticio-097": {
@@ -3093,11 +3334,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-13.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-13",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "11 a 50",
     "n": 81,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-13.example/|Site da empresa Empresa Exemplo 13 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-13|LinkedIn da empresa Empresa Exemplo 13 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-097"
    },
    "ficticio-046": {
@@ -3122,11 +3366,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-13.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-13/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 82,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-13.example/|Site da empresa Empresa Exemplo 13 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-13/|LinkedIn da empresa Empresa Exemplo 13 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 5.001 a 10.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-064": {
@@ -3151,10 +3398,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-14/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "1 a 10",
     "n": 83,
     "links_empresa": [
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-14/|LinkedIn da empresa Empresa Exemplo 14 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-064"
    },
    "ficticio-082": {
@@ -3179,11 +3429,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-15.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-15/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "51 a 200",
     "n": 84,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-15.example/|Site da empresa Empresa Exemplo 15 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-15/|LinkedIn da empresa Empresa Exemplo 15 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-082"
    },
    "ficticio-049": {
@@ -3208,10 +3461,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-16",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "",
     "n": 85,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-16|LinkedIn da empresa Empresa Exemplo 16 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software",
     "linkedin_href": ""
    },
    "ficticio-118": {
@@ -3236,11 +3492,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-17.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-17/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 86,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-17.example/|Site da empresa Empresa Exemplo 17 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-17/|LinkedIn da empresa Empresa Exemplo 17 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-118"
    },
    "ficticio-067": {
@@ -3265,11 +3524,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-17.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-17",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "",
     "n": 87,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-17.example/|Site da empresa Empresa Exemplo 17 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-17|LinkedIn da empresa Empresa Exemplo 17 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-067"
    },
    "ficticio-103": {
@@ -3294,11 +3556,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-2.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-2",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "",
     "n": 88,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-2.example/|Site da empresa Empresa Exemplo 2 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-2|LinkedIn da empresa Empresa Exemplo 2 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-103"
    },
    "ficticio-070": {
@@ -3323,11 +3588,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-3.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-3/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 89,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-3.example/|Site da empresa Empresa Exemplo 3 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-3/|LinkedIn da empresa Empresa Exemplo 3 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 5.001 a 10.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-055": {
@@ -3352,11 +3620,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-5.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-5",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 90,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-5.example/|Site da empresa Empresa Exemplo 5 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-5|LinkedIn da empresa Empresa Exemplo 5 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-055"
    },
    "ficticio-115": {
@@ -3381,11 +3652,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-14.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-14",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "201 a 500",
     "n": 91,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-14.example/|Site da empresa Empresa Exemplo 14 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-14|LinkedIn da empresa Empresa Exemplo 14 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-115"
    },
    "ficticio-100": {
@@ -3410,11 +3684,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-16.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-16/",
+    "setor_empresa": "",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 92,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-16.example/|Site da empresa Empresa Exemplo 16 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-16/|LinkedIn da empresa Empresa Exemplo 16 (abre em nova aba)"
     ],
+    "sobre_empresa": "501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-100"
    },
    "ficticio-085": {
@@ -3439,11 +3716,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-1.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-1",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "",
     "n": 93,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-1.example/|Site da empresa Empresa Exemplo 1 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-1|LinkedIn da empresa Empresa Exemplo 1 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-085"
    },
    "ficticio-069": {
@@ -3468,10 +3748,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-2",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 94,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-2|LinkedIn da empresa Empresa Exemplo 2 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-069"
    },
    "ficticio-087": {
@@ -3496,11 +3779,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-3.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-3",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 95,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-3.example/|Site da empresa Empresa Exemplo 3 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-3|LinkedIn da empresa Empresa Exemplo 3 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-087"
    },
    "ficticio-054": {
@@ -3525,10 +3811,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-4",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 96,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-4|LinkedIn da empresa Empresa Exemplo 4 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-054"
    },
    "ficticio-072": {
@@ -3553,11 +3842,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-5.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-5",
+    "setor_empresa": "",
+    "funcionarios_empresa": "1 a 10",
     "n": 97,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-5.example/|Site da empresa Empresa Exemplo 5 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-5|LinkedIn da empresa Empresa Exemplo 5 (abre em nova aba)"
     ],
+    "sobre_empresa": "1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-072"
    },
    "ficticio-108": {
@@ -3582,11 +3874,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-7.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-7",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 98,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-7.example/|Site da empresa Empresa Exemplo 7 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-7|LinkedIn da empresa Empresa Exemplo 7 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-108"
    },
    "ficticio-057": {
@@ -3611,11 +3906,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-7.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-7",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "11 a 50",
     "n": 99,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-7.example/|Site da empresa Empresa Exemplo 7 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-7|LinkedIn da empresa Empresa Exemplo 7 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-057"
    },
    "ficticio-093": {
@@ -3640,11 +3938,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-9.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-9",
+    "setor_empresa": "",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 100,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-9.example/|Site da empresa Empresa Exemplo 9 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-9|LinkedIn da empresa Empresa Exemplo 9 (abre em nova aba)"
     ],
+    "sobre_empresa": "1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-093"
    },
    "ficticio-042": {
@@ -3669,11 +3970,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-9.example",
     "linkedin_empresa": "http://www.linkedin.com:443/company/empresa-exemplo-42",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "51 a 200",
     "n": 101,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-9.example/|Site da empresa Empresa Exemplo 9 (abre em nova aba)",
      "texto|LinkedIn da empresa: http://www.linkedin.com:443/company/empresa-exemplo-42"
     ],
+    "sobre_empresa": "Setor: information technology & services · 51 a 200 funcionários",
     "linkedin_href": ""
    },
    "ficticio-111": {
@@ -3698,11 +4002,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-10.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-10",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 102,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-10.example/|Site da empresa Empresa Exemplo 10 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-10|LinkedIn da empresa Empresa Exemplo 10 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-111"
    },
    "ficticio-078": {
@@ -3727,11 +4034,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-11.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-11",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 103,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-11.example/|Site da empresa Empresa Exemplo 11 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-11|LinkedIn da empresa Empresa Exemplo 11 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-078"
    },
    "ficticio-096": {
@@ -3756,11 +4066,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-12.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-12",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "1 a 10",
     "n": 104,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-12.example/|Site da empresa Empresa Exemplo 12 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-12|LinkedIn da empresa Empresa Exemplo 12 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-096"
    },
    "ficticio-114": {
@@ -3785,10 +4098,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-13",
+    "setor_empresa": "",
+    "funcionarios_empresa": "51 a 200",
     "n": 105,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-13|LinkedIn da empresa Empresa Exemplo 13 (abre em nova aba)"
     ],
+    "sobre_empresa": "51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-114"
    },
    "ficticio-063": {
@@ -3813,11 +4129,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-13.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-13",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 106,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-13.example/|Site da empresa Empresa Exemplo 13 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-13|LinkedIn da empresa Empresa Exemplo 13 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · mais de 10.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-081": {
@@ -3842,11 +4161,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-14.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-14",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "11 a 50",
     "n": 107,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-14.example/|Site da empresa Empresa Exemplo 14 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-14|LinkedIn da empresa Empresa Exemplo 14 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-081"
    },
    "ficticio-099": {
@@ -3871,10 +4193,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-15",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "201 a 500",
     "n": 108,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-15|LinkedIn da empresa Empresa Exemplo 15 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-099"
    },
    "ficticio-048": {
@@ -3899,11 +4224,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-15.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-15",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "1 a 10",
     "n": 109,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-15.example/|Site da empresa Empresa Exemplo 15 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-15|LinkedIn da empresa Empresa Exemplo 15 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 1 a 10 funcionários",
     "linkedin_href": ""
    },
    "ficticio-117": {
@@ -3928,11 +4256,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-16.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-16",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 110,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-16.example/|Site da empresa Empresa Exemplo 16 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-16|LinkedIn da empresa Empresa Exemplo 16 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-117"
    },
    "ficticio-066": {
@@ -3957,11 +4288,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-16.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-16",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "51 a 200",
     "n": 111,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-16.example/|Site da empresa Empresa Exemplo 16 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-16|LinkedIn da empresa Empresa Exemplo 16 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-066"
    },
    "ficticio-084": {
@@ -3986,10 +4320,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-17",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 112,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-17|LinkedIn da empresa Empresa Exemplo 17 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 501 a 1.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-102": {
@@ -4014,11 +4351,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-1.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-1",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 113,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-1.example/|Site da empresa Empresa Exemplo 1 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-1|LinkedIn da empresa Empresa Exemplo 1 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-102"
    },
    "ficticio-051": {
@@ -4043,11 +4383,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-1.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-1",
+    "setor_empresa": "",
+    "funcionarios_empresa": "201 a 500",
     "n": 114,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-1.example/|Site da empresa Empresa Exemplo 1 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-1|LinkedIn da empresa Empresa Exemplo 1 (abre em nova aba)"
     ],
+    "sobre_empresa": "201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-051"
    },
    "ficticio-105": {
@@ -4072,11 +4415,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-4.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-4",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "11 a 50",
     "n": 115,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-4.example/|Site da empresa Empresa Exemplo 4 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-4|LinkedIn da empresa Empresa Exemplo 4 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · 11 a 50 funcionários",
     "linkedin_href": ""
    },
    "ficticio-090": {
@@ -4101,11 +4447,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-6.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-6",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "51 a 200",
     "n": 116,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-6.example/|Site da empresa Empresa Exemplo 6 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-6|LinkedIn da empresa Empresa Exemplo 6 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-090"
    },
    "ficticio-075": {
@@ -4130,11 +4479,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-8.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-8",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "201 a 500",
     "n": 117,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-8.example/|Site da empresa Empresa Exemplo 8 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-8|LinkedIn da empresa Empresa Exemplo 8 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-075"
    },
    "ficticio-060": {
@@ -4159,11 +4511,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-10.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-10",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 118,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-10.example/|Site da empresa Empresa Exemplo 10 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-10|LinkedIn da empresa Empresa Exemplo 10 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-060"
    },
    "ficticio-045": {
@@ -4188,11 +4543,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-12.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-12",
+    "setor_empresa": "hospital & health care",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 119,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-12.example/|Site da empresa Empresa Exemplo 12 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-12|LinkedIn da empresa Empresa Exemplo 12 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: hospital & health care · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/sem-esquema-045"
    },
    "ficticio-120": {
@@ -4217,11 +4575,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-2.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-2",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "1 a 10",
     "n": 120,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-2.example/|Site da empresa Empresa Exemplo 2 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-2|LinkedIn da empresa Empresa Exemplo 2 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-120"
    }
   }
@@ -4377,6 +4738,7 @@
   "com_link_site": 55,
   "com_link_linkedin_empresa": 51,
   "sem_nada_da_empresa": 3,
+  "com_sobre_empresa": 79,
   "filtros": [
    {
     "mercado": "",
@@ -4852,11 +5214,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-2.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-2",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "11 a 50",
     "n": 1,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-2.example/|Site da empresa Empresa Exemplo 2 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-2|LinkedIn da empresa Empresa Exemplo 2 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-001"
    },
    "ficticio-002": {
@@ -4881,11 +5246,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-3.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-3",
+    "setor_empresa": "",
+    "funcionarios_empresa": "51 a 200",
     "n": 2,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-3.example/|Site da empresa Acme; Filial Fictícia (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-3|LinkedIn da empresa Acme; Filial Fictícia (abre em nova aba)"
     ],
+    "sobre_empresa": "51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-002"
    },
    "ficticio-004": {
@@ -4910,10 +5278,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-5/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 3,
     "links_empresa": [
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-5/|LinkedIn da empresa Empresa Exemplo 5 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-004"
    },
    "ficticio-019": {
@@ -4938,10 +5309,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-3",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "201 a 500",
     "n": 4,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-3|LinkedIn da empresa Empresa Exemplo 3 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 201 a 500 funcionários",
     "linkedin_href": "https://linkedin.com/in/sem-esquema-019"
    },
    "ficticio-007": {
@@ -4966,11 +5340,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-8.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-8",
+    "setor_empresa": "https://setor-exemplo.example",
+    "funcionarios_empresa": "javascript:alert(1)",
     "n": 5,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-8.example/|Site da empresa Empresa Exemplo 8 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-8|LinkedIn da empresa Empresa Exemplo 8 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: https://setor-exemplo.example · javascript:alert(1) funcionários",
     "linkedin_href": ""
    },
    "ficticio-008": {
@@ -4995,11 +5372,14 @@
     "atencao": "",
     "site_empresa": "javascript:alert(1)",
     "linkedin_empresa": "javascript:alert(1)",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "1 a 10",
     "n": 6,
     "links_empresa": [
      "texto|Site: javascript:alert(1)",
      "texto|LinkedIn da empresa: javascript:alert(1)"
     ],
+    "sobre_empresa": "Setor: financial services · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-008"
    },
    "ficticio-011": {
@@ -5024,10 +5404,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-12.example",
     "linkedin_empresa": "",
+    "setor_empresa": "SetorFicticioComUmNomeMuitoLongoESemNenhumEspacoParaQuebrarALinhaNoCelular",
+    "funcionarios_empresa": "201 a 500",
     "n": 7,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-12.example/|Site da empresa Empresa Exemplo 12 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: SetorFicticioComUmNomeMuitoLongoESemNenhumEspacoParaQuebrarALinhaNoCelular · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-011"
    },
    "ficticio-013": {
@@ -5052,11 +5435,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-14.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-14",
+    "setor_empresa": "<img src=x onerror=\"window.__xss_setor_img=1\">",
+    "funcionarios_empresa": "",
     "n": 8,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-14.example/|Site da empresa EmpresaFicticiaComUmNomeMuitoLongoESemNenhumEspacoParaQuebrarALinhaNoMeioDaTelaDoCelular (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-14|LinkedIn da empresa EmpresaFicticiaComUmNomeMuitoLongoESemNenhumEspacoParaQuebrarALinhaNoMeioDaTelaDoCelular (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: <img src=x onerror=\"window.__xss_setor_img=1\">",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-013"
    },
    "ficticio-014": {
@@ -5081,11 +5467,14 @@
     "atencao": "",
     "site_empresa": "Empresa-Exemplo-Maiuscula.EXAMPLE",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-14",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 9,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-maiuscula.example/|Site da empresa Empresa Exemplo 15 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-14|LinkedIn da empresa Empresa Exemplo 15 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 5.001 a 10.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-016": {
@@ -5110,11 +5499,14 @@
     "atencao": "",
     "site_empresa": "https://empresa-exemplo-16.example",
     "linkedin_empresa": "https://www.linkedin.com.exemplo.example/company/empresa-exemplo-16",
+    "setor_empresa": "",
+    "funcionarios_empresa": "1 a 10",
     "n": 10,
     "links_empresa": [
      "texto|Site: https://empresa-exemplo-16.example",
      "texto|LinkedIn da empresa: https://www.linkedin.com.exemplo.example/company/empresa-exemplo-16"
     ],
+    "sobre_empresa": "1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-016"
    },
    "ficticio-017": {
@@ -5139,10 +5531,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-1.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "11 a 50",
     "n": 11,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-1.example/|Site da empresa Empresa Exemplo 1 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 11 a 50 funcionários",
     "linkedin_href": ""
    },
    "ficticio-020": {
@@ -5167,11 +5562,14 @@
     "atencao": "",
     "site_empresa": "contato@empresa-exemplo-20.example",
     "linkedin_empresa": "https://exemplo.example@www.linkedin.com/company/empresa-exemplo-20",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 12,
     "links_empresa": [
      "texto|Site: contato@empresa-exemplo-20.example",
      "texto|LinkedIn da empresa: https://exemplo.example@www.linkedin.com/company/empresa-exemplo-20"
     ],
+    "sobre_empresa": "Setor: financial services · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-020"
    },
    "ficticio-010": {
@@ -5196,11 +5594,14 @@
     "atencao": "",
     "site_empresa": "acme.example/<script>window.__xss_site=1</script>",
     "linkedin_empresa": "https://exemplo.example/company/empresa-exemplo-10",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "51 a 200",
     "n": 13,
     "links_empresa": [
      "texto|Site: acme.example/<script>window.__xss_site=1</script>",
      "texto|LinkedIn da empresa: https://exemplo.example/company/empresa-exemplo-10"
     ],
+    "sobre_empresa": "Setor: retail · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-010"
    },
    "ficticio-005": {
@@ -5225,10 +5626,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-6.example",
     "linkedin_empresa": "",
+    "setor_empresa": "<script>window.__xss_setor=1</script>",
+    "funcionarios_empresa": "<b>51 a 200</b>",
     "n": 14,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-6.example/|Site da empresa Empresa Exemplo 6 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: <script>window.__xss_setor=1</script> · <b>51 a 200</b> funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-005"
    },
    "ficticio-037": {
@@ -5253,11 +5657,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-37.example?x=1",
     "linkedin_empresa": "//www.linkedin.com/company/empresa-exemplo-37",
+    "setor_empresa": "",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 15,
     "links_empresa": [
      "texto|Site: empresa-exemplo-37.example?x=1",
      "texto|LinkedIn da empresa: //www.linkedin.com/company/empresa-exemplo-37"
     ],
+    "sobre_empresa": "1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-037"
    },
    "ficticio-038": {
@@ -5282,11 +5689,14 @@
     "atencao": "",
     "site_empresa": "exemplo..example",
     "linkedin_empresa": "https://www.linkedin.com\\@exemplo.example/",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 16,
     "links_empresa": [
      "texto|Site: exemplo..example",
      "texto|LinkedIn da empresa: https://www.linkedin.com\\@exemplo.example/"
     ],
+    "sobre_empresa": "Setor: financial services · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-038"
    },
    "ficticio-022": {
@@ -5311,11 +5721,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-22.example:8080",
     "linkedin_empresa": "www.linkedin.com/company/empresa-exemplo-22",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 17,
     "links_empresa": [
      "texto|Site: empresa-exemplo-22.example:8080",
      "texto|LinkedIn da empresa: www.linkedin.com/company/empresa-exemplo-22"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-022"
    },
    "ficticio-023": {
@@ -5340,10 +5753,13 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-7.example",
     "linkedin_empresa": "",
+    "setor_empresa": "",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 18,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-7.example/|Site da empresa Empresa Exemplo 7 (abre em nova aba)"
     ],
+    "sobre_empresa": "mais de 10.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-026": {
@@ -5368,11 +5784,14 @@
     "atencao": "",
     "site_empresa": "intranet",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-26",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "51 a 200",
     "n": 19,
     "links_empresa": [
      "texto|Site: intranet",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-26|LinkedIn da empresa Empresa Exemplo 10 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-026"
    },
    "ficticio-028": {
@@ -5397,11 +5816,14 @@
     "atencao": "",
     "site_empresa": "192.0.2.10",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa exemplo",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 20,
     "links_empresa": [
      "texto|Site: 192.0.2.10",
      "texto|LinkedIn da empresa: https://www.linkedin.com/company/empresa exemplo"
     ],
+    "sobre_empresa": "Setor: retail · 501 a 1.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-029": {
@@ -5426,11 +5848,14 @@
     "atencao": "",
     "site_empresa": "-empresa-exemplo-29.example",
     "linkedin_empresa": "\"><img src=x onerror=\"window.__xss_img2=1\">",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 21,
     "links_empresa": [
      "texto|Site: -empresa-exemplo-29.example",
      "texto|LinkedIn da empresa: \"><img src=x onerror=\"window.__xss_img2=1\">"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-029"
    },
    "ficticio-031": {
@@ -5455,11 +5880,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-15.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-15",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "",
     "n": 22,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-15.example/|Site da empresa Empresa Exemplo 15 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-15|LinkedIn da empresa Empresa Exemplo 15 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-031"
    },
    "ficticio-032": {
@@ -5484,11 +5912,14 @@
     "atencao": "",
     "site_empresa": "empresa_exemplo.example",
     "linkedin_empresa": "HTTPS://WWW.LINKEDIN.COM/company/empresa-exemplo-32",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "1 a 10",
     "n": 23,
     "links_empresa": [
      "texto|Site: empresa_exemplo.example",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-32|LinkedIn da empresa Empresa Exemplo 16 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-032"
    },
    "ficticio-034": {
@@ -5513,11 +5944,14 @@
     "atencao": "",
     "site_empresa": "https://xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.example/um-caminho-muito-longo-e-sem-espaco-para-quebrar-a-linha",
     "linkedin_empresa": "https://exemplo.example/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "51 a 200",
     "n": 24,
     "links_empresa": [
      "texto|Site: https://xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.example/um-caminho-muito-longo-e-sem-espaco-para-quebrar-a-linha",
      "texto|LinkedIn da empresa: https://exemplo.example/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
     ],
+    "sobre_empresa": "Setor: retail · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-034"
    },
    "ficticio-040": {
@@ -5542,11 +5976,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-7.example",
     "linkedin_empresa": "http://linkedin.com/company/empresa-exemplo-40",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 25,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-7.example/|Site da empresa Empresa Exemplo 7 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-40|LinkedIn da empresa Empresa Exemplo 7 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-040"
    },
    "ficticio-035": {
@@ -5571,11 +6008,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-2.example",
     "linkedin_empresa": "https://falsolinkedin.com/company/empresa-exemplo-35",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "201 a 500",
     "n": 26,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-2.example/|Site da empresa Empresa Exemplo 2 (abre em nova aba)",
      "texto|LinkedIn da empresa: https://falsolinkedin.com/company/empresa-exemplo-35"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 201 a 500 funcionários",
     "linkedin_href": ""
    },
    "ficticio-025": {
@@ -5600,11 +6040,14 @@
     "atencao": "empresa na lista de bloqueio: Empresa Exemplo 9 · cliente · domínio do e-mail | negócio aberto no HubSpot",
     "site_empresa": "empresa-exemplo-9.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-9",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "11 a 50",
     "n": 27,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-9.example/|Site da empresa Empresa Exemplo 9 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-9|LinkedIn da empresa Empresa Exemplo 9 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-025"
    },
    "ficticio-104": {
@@ -5629,10 +6072,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-3",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "1 a 10",
     "n": 28,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-3|LinkedIn da empresa Empresa Exemplo 3 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-104"
    },
    "ficticio-053": {
@@ -5657,10 +6103,13 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-3.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 29,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-3.example/|Site da empresa Empresa Exemplo 3 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-053"
    },
    "ficticio-071": {
@@ -5685,10 +6134,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-4.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 30,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-4.example/|Site da empresa Empresa Exemplo 4 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-071"
    },
    "ficticio-089": {
@@ -5713,8 +6165,11 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "11 a 50",
     "n": 31,
     "links_empresa": [],
+    "sobre_empresa": "Setor: staffing & recruiting · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-089"
    },
    "ficticio-107": {
@@ -5739,10 +6194,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-6.example",
     "linkedin_empresa": "",
+    "setor_empresa": "",
+    "funcionarios_empresa": "201 a 500",
     "n": 32,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-6.example/|Site da empresa Empresa Exemplo 6 (abre em nova aba)"
     ],
+    "sobre_empresa": "201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-107"
    },
    "ficticio-056": {
@@ -5767,11 +6225,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-6.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-6",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "1 a 10",
     "n": 33,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-6.example/|Site da empresa Empresa Exemplo 6 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-6|LinkedIn da empresa Empresa Exemplo 6 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 1 a 10 funcionários",
     "linkedin_href": ""
    },
    "ficticio-074": {
@@ -5796,10 +6257,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-7",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "51 a 200",
     "n": 34,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-7|LinkedIn da empresa Empresa Exemplo 7 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-074"
    },
    "ficticio-092": {
@@ -5824,11 +6288,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-8.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-8",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 35,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-8.example/|Site da empresa Empresa Exemplo 8 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-8|LinkedIn da empresa Empresa Exemplo 8 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-092"
    },
    "ficticio-041": {
@@ -5853,10 +6320,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-8.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "11 a 50",
     "n": 36,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-8.example/|Site da empresa Empresa Exemplo 8 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-041"
    },
    "ficticio-059": {
@@ -5881,8 +6351,11 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "201 a 500",
     "n": 37,
     "links_empresa": [],
+    "sobre_empresa": "Setor: staffing & recruiting · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-059"
    },
    "ficticio-077": {
@@ -5907,10 +6380,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-10.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 38,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-10.example/|Site da empresa Empresa Exemplo 10 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 1.001 a 5.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-044": {
@@ -5935,10 +6411,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-11",
+    "setor_empresa": "",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 39,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-11|LinkedIn da empresa Empresa Exemplo 11 (abre em nova aba)"
     ],
+    "sobre_empresa": "501 a 1.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-113": {
@@ -5963,10 +6442,13 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-12.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "11 a 50",
     "n": 40,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-12.example/|Site da empresa Empresa Exemplo 12 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-113"
    },
    "ficticio-062": {
@@ -5991,11 +6473,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-12.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-12",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 41,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-12.example/|Site da empresa Empresa Exemplo 12 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-12|LinkedIn da empresa Empresa Exemplo 12 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-062"
    },
    "ficticio-098": {
@@ -6020,11 +6505,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-14.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-14",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "51 a 200",
     "n": 42,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-14.example/|Site da empresa Empresa Exemplo 14 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-14|LinkedIn da empresa Empresa Exemplo 14 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 51 a 200 funcionários",
     "linkedin_href": ""
    },
    "ficticio-047": {
@@ -6049,10 +6537,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-14.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 43,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-14.example/|Site da empresa Empresa Exemplo 14 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-047"
    },
    "ficticio-116": {
@@ -6077,11 +6568,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-15.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-15",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 44,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-15.example/|Site da empresa Empresa Exemplo 15 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-15|LinkedIn da empresa Empresa Exemplo 15 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-116"
    },
    "ficticio-083": {
@@ -6106,10 +6600,13 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-16.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "201 a 500",
     "n": 45,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-16.example/|Site da empresa Empresa Exemplo 16 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-083"
    },
    "ficticio-101": {
@@ -6134,10 +6631,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-17.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 46,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-17.example/|Site da empresa Empresa Exemplo 17 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-101"
    },
    "ficticio-119": {
@@ -6162,8 +6662,11 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 47,
     "links_empresa": [],
+    "sobre_empresa": "Setor: staffing & recruiting · mais de 10.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-068": {
@@ -6188,11 +6691,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-1.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-1",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 48,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-1.example/|Site da empresa Empresa Exemplo 1 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-1|LinkedIn da empresa Empresa Exemplo 1 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-068"
    },
    "ficticio-086": {
@@ -6217,11 +6723,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-2.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-2",
+    "setor_empresa": "",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 49,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-2.example/|Site da empresa Empresa Exemplo 2 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-2|LinkedIn da empresa Empresa Exemplo 2 (abre em nova aba)"
     ],
+    "sobre_empresa": "5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-086"
    },
    "ficticio-110": {
@@ -6246,11 +6755,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-9.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-9",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 50,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-9.example/|Site da empresa Empresa Exemplo 9 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-9|LinkedIn da empresa Empresa Exemplo 9 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-110"
    },
    "ficticio-095": {
@@ -6275,10 +6787,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-11.example",
     "linkedin_empresa": "",
+    "setor_empresa": "staffing & recruiting",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 51,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-11.example/|Site da empresa Empresa Exemplo 11 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: staffing & recruiting · mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-095"
    },
    "ficticio-080": {
@@ -6303,11 +6818,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-13.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-13",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "1 a 10",
     "n": 52,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-13.example/|Site da empresa Empresa Exemplo 13 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-13|LinkedIn da empresa Empresa Exemplo 13 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-080"
    },
    "ficticio-065": {
@@ -6332,10 +6850,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-15.example",
     "linkedin_empresa": "",
+    "setor_empresa": "",
+    "funcionarios_empresa": "11 a 50",
     "n": 53,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-15.example/|Site da empresa Empresa Exemplo 15 (abre em nova aba)"
     ],
+    "sobre_empresa": "11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-065"
    },
    "ficticio-050": {
@@ -6360,11 +6881,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-17.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-17",
+    "setor_empresa": "financial services",
+    "funcionarios_empresa": "51 a 200",
     "n": 54,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-17.example/|Site da empresa Empresa Exemplo 17 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-17|LinkedIn da empresa Empresa Exemplo 17 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: financial services · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-050"
    },
    "ficticio-052": {
@@ -6389,11 +6913,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-2.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-2/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 55,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-2.example/|Site da empresa Empresa Exemplo 2 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-2/|LinkedIn da empresa Empresa Exemplo 2 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-052"
    },
    "ficticio-088": {
@@ -6418,11 +6945,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-4.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-4/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "1 a 10",
     "n": 56,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-4.example/|Site da empresa Empresa Exemplo 4 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-4/|LinkedIn da empresa Empresa Exemplo 4 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-088"
    },
    "ficticio-106": {
@@ -6447,11 +6977,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-5.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-5/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "51 a 200",
     "n": 57,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-5.example/|Site da empresa Empresa Exemplo 5 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-5/|LinkedIn da empresa Empresa Exemplo 5 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-106"
    },
    "ficticio-073": {
@@ -6476,11 +7009,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-6.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-6",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "11 a 50",
     "n": 58,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-6.example/|Site da empresa Empresa Exemplo 6 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-6|LinkedIn da empresa Empresa Exemplo 6 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-073"
    },
    "ficticio-091": {
@@ -6505,11 +7041,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-7.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-7",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "201 a 500",
     "n": 59,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-7.example/|Site da empresa Empresa Exemplo 7 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-7|LinkedIn da empresa Empresa Exemplo 7 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 201 a 500 funcionários",
     "linkedin_href": ""
    },
    "ficticio-109": {
@@ -6534,10 +7073,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-8",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 60,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-8|LinkedIn da empresa Empresa Exemplo 8 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-109"
    },
    "ficticio-058": {
@@ -6562,11 +7104,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-8.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-8/",
+    "setor_empresa": "",
+    "funcionarios_empresa": "",
     "n": 61,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-8.example/|Site da empresa Empresa Exemplo 8 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-8/|LinkedIn da empresa Empresa Exemplo 8 (abre em nova aba)"
     ],
+    "sobre_empresa": "",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-058"
    },
    "ficticio-076": {
@@ -6591,11 +7136,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-9.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-9/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 62,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-9.example/|Site da empresa Empresa Exemplo 9 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-9/|LinkedIn da empresa Empresa Exemplo 9 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-076"
    },
    "ficticio-094": {
@@ -6620,10 +7168,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-10/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 63,
     "links_empresa": [
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-10/|LinkedIn da empresa Empresa Exemplo 10 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-094"
    },
    "ficticio-043": {
@@ -6648,11 +7199,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-10.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-10",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "201 a 500",
     "n": 64,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-10.example/|Site da empresa Empresa Exemplo 10 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-10|LinkedIn da empresa Empresa Exemplo 10 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 201 a 500 funcionários",
     "linkedin_href": ""
    },
    "ficticio-112": {
@@ -6677,11 +7231,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-11.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-11/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 65,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-11.example/|Site da empresa Empresa Exemplo 11 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-11/|LinkedIn da empresa Empresa Exemplo 11 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": ""
    },
    "ficticio-061": {
@@ -6706,11 +7263,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-11.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-11",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "1.001 a 5.000",
     "n": 66,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-11.example/|Site da empresa Empresa Exemplo 11 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-11|LinkedIn da empresa Empresa Exemplo 11 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 1.001 a 5.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-061"
    },
    "ficticio-079": {
@@ -6735,10 +7295,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-12",
+    "setor_empresa": "",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 67,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-12|LinkedIn da empresa Empresa Exemplo 12 (abre em nova aba)"
     ],
+    "sobre_empresa": "mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-079"
    },
    "ficticio-097": {
@@ -6763,11 +7326,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-13.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-13",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "11 a 50",
     "n": 68,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-13.example/|Site da empresa Empresa Exemplo 13 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-13|LinkedIn da empresa Empresa Exemplo 13 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-097"
    },
    "ficticio-046": {
@@ -6792,11 +7358,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-13.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-13/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 69,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-13.example/|Site da empresa Empresa Exemplo 13 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-13/|LinkedIn da empresa Empresa Exemplo 13 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 5.001 a 10.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-064": {
@@ -6821,10 +7390,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-14/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "1 a 10",
     "n": 70,
     "links_empresa": [
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-14/|LinkedIn da empresa Empresa Exemplo 14 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 1 a 10 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-064"
    },
    "ficticio-082": {
@@ -6849,11 +7421,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-15.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-15/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "51 a 200",
     "n": 71,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-15.example/|Site da empresa Empresa Exemplo 15 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-15/|LinkedIn da empresa Empresa Exemplo 15 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-082"
    },
    "ficticio-049": {
@@ -6878,10 +7453,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-16",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "",
     "n": 72,
     "links_empresa": [
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-16|LinkedIn da empresa Empresa Exemplo 16 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software",
     "linkedin_href": ""
    },
    "ficticio-118": {
@@ -6906,11 +7484,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-17.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-17/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 73,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-17.example/|Site da empresa Empresa Exemplo 17 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-17/|LinkedIn da empresa Empresa Exemplo 17 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-118"
    },
    "ficticio-067": {
@@ -6935,11 +7516,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-17.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-17",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "",
     "n": 74,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-17.example/|Site da empresa Empresa Exemplo 17 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-17|LinkedIn da empresa Empresa Exemplo 17 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-067"
    },
    "ficticio-103": {
@@ -6964,11 +7548,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-2.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-2",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "",
     "n": 75,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-2.example/|Site da empresa Empresa Exemplo 2 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-2|LinkedIn da empresa Empresa Exemplo 2 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-103"
    },
    "ficticio-070": {
@@ -6993,11 +7580,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-3.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-3/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 76,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-3.example/|Site da empresa Empresa Exemplo 3 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-3/|LinkedIn da empresa Empresa Exemplo 3 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail · 5.001 a 10.000 funcionários",
     "linkedin_href": ""
    },
    "ficticio-055": {
@@ -7022,11 +7612,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-5.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-5",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "mais de 10.000",
     "n": 77,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-5.example/|Site da empresa Empresa Exemplo 5 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-5|LinkedIn da empresa Empresa Exemplo 5 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · mais de 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-055"
    },
    "ficticio-115": {
@@ -7051,11 +7644,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-14.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-14",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "201 a 500",
     "n": 78,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-14.example/|Site da empresa Empresa Exemplo 14 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-14|LinkedIn da empresa Empresa Exemplo 14 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-115"
    },
    "ficticio-100": {
@@ -7080,11 +7676,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-16.example",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-16/",
+    "setor_empresa": "",
+    "funcionarios_empresa": "501 a 1.000",
     "n": 79,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-16.example/|Site da empresa Empresa Exemplo 16 (abre em nova aba)",
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-16/|LinkedIn da empresa Empresa Exemplo 16 (abre em nova aba)"
     ],
+    "sobre_empresa": "501 a 1.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-100"
    },
    "ficticio-085": {
@@ -7109,11 +7708,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-1.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-1",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "",
     "n": 80,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-1.example/|Site da empresa Empresa Exemplo 1 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-1|LinkedIn da empresa Empresa Exemplo 1 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-085"
    }
   }
@@ -7153,6 +7755,7 @@
   "com_link_site": 6,
   "com_link_linkedin_empresa": 6,
   "sem_nada_da_empresa": 0,
+  "com_sobre_empresa": 7,
   "filtros": [
    {
     "mercado": "",
@@ -7326,11 +7929,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-2.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-2",
+    "setor_empresa": "computer software",
+    "funcionarios_empresa": "11 a 50",
     "n": 1,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-2.example/|Site da empresa Empresa Exemplo 2 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-2|LinkedIn da empresa Empresa Exemplo 2 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: computer software · 11 a 50 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-001"
    },
    "ficticio-002": {
@@ -7355,11 +7961,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-3.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-3",
+    "setor_empresa": "",
+    "funcionarios_empresa": "51 a 200",
     "n": 2,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-3.example/|Site da empresa Acme; Filial Fictícia (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-3|LinkedIn da empresa Acme; Filial Fictícia (abre em nova aba)"
     ],
+    "sobre_empresa": "51 a 200 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-002"
    },
    "ficticio-003": {
@@ -7384,11 +7993,14 @@
     "atencao": "",
     "site_empresa": "www.empresa-exemplo-4.example",
     "linkedin_empresa": "https://www.linkedin.com/company/empresa-exemplo-4",
+    "setor_empresa": "=HYPERLINK(\"https://exemplo.example\",\"clique\")",
+    "funcionarios_empresa": "201 a 500",
     "n": 3,
     "links_empresa": [
      "link|Site|https://www.empresa-exemplo-4.example/|Site da empresa Empresa Exemplo 4 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-4|LinkedIn da empresa Empresa Exemplo 4 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: =HYPERLINK(\"https://exemplo.example\",\"clique\") · 201 a 500 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-003"
    },
    "ficticio-004": {
@@ -7413,10 +8025,13 @@
     "atencao": "",
     "site_empresa": "",
     "linkedin_empresa": "https://linkedin.com/company/empresa-exemplo-5/",
+    "setor_empresa": "retail",
+    "funcionarios_empresa": "",
     "n": 4,
     "links_empresa": [
      "link|LinkedIn da empresa|https://linkedin.com/company/empresa-exemplo-5/|LinkedIn da empresa Empresa Exemplo 5 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: retail",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-004"
    },
    "ficticio-006": {
@@ -7441,11 +8056,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-7.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-7",
+    "setor_empresa": "information technology & services",
+    "funcionarios_empresa": "5.001 a 10.000",
     "n": 5,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-7.example/|Site da empresa Empresa Exemplo 7 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-7|LinkedIn da empresa Empresa Exemplo 7 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: information technology & services · 5.001 a 10.000 funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-006"
    },
    "ficticio-007": {
@@ -7470,11 +8088,14 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-8.example",
     "linkedin_empresa": "http://www.linkedin.com/company/empresa-exemplo-8",
+    "setor_empresa": "https://setor-exemplo.example",
+    "funcionarios_empresa": "javascript:alert(1)",
     "n": 6,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-8.example/|Site da empresa Empresa Exemplo 8 (abre em nova aba)",
      "link|LinkedIn da empresa|https://www.linkedin.com/company/empresa-exemplo-8|LinkedIn da empresa Empresa Exemplo 8 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: https://setor-exemplo.example · javascript:alert(1) funcionários",
     "linkedin_href": ""
    },
    "ficticio-005": {
@@ -7499,10 +8120,13 @@
     "atencao": "",
     "site_empresa": "empresa-exemplo-6.example",
     "linkedin_empresa": "",
+    "setor_empresa": "<script>window.__xss_setor=1</script>",
+    "funcionarios_empresa": "<b>51 a 200</b>",
     "n": 7,
     "links_empresa": [
      "link|Site|https://empresa-exemplo-6.example/|Site da empresa Empresa Exemplo 6 (abre em nova aba)"
     ],
+    "sobre_empresa": "Setor: <script>window.__xss_setor=1</script> · <b>51 a 200</b> funcionários",
     "linkedin_href": "https://www.linkedin.com/in/pessoa-ficticia-005"
    }
   }
@@ -7526,6 +8150,7 @@
   "com_link_site": 0,
   "com_link_linkedin_empresa": 0,
   "sem_nada_da_empresa": 0,
+  "com_sobre_empresa": 0,
   "filtros": [
    {
     "mercado": "",
@@ -7647,14 +8272,17 @@
   "ultimo_sinal",
   "atencao",
   "site_empresa",
-  "linkedin_empresa"
+  "linkedin_empresa",
+  "setor_empresa",
+  "funcionarios_empresa"
  ],
  "recusados": {
   "cab-19": "cabeçalho de 19 colunas (planilha de antes das colunas da empresa)",
+  "cab-21": "cabeçalho de 21 colunas (planilha de antes do setor e dos funcionários)",
   "cab-trocada": "as duas colunas novas em ordem trocada",
-  "cab-faltando": "sem a coluna linkedin_empresa",
+  "cab-faltando": "sem a coluna funcionarios_empresa",
   "cab-sobrando": "uma coluna a mais no fim",
-  "cab-renomeada": "site_empresa com outro nome no cabeçalho",
+  "cab-renomeada": "setor_empresa com outro nome no cabeçalho",
   "linha-curta": "cabeçalho certo e uma linha sem a última coluna"
  }
 }

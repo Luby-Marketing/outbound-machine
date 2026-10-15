@@ -148,8 +148,8 @@ vieram: não some, não arredonde e não recalcule a partir das linhas.
 > - A coluna **atencao** traz os avisos de cada pessoa (empresa na lista de bloqueio, conversa comercial
 >   já registrada, telefone em lista de não-ligar, mercado a confirmar). Ela sinaliza, não tira ninguém da
 >   lista.
-> - As duas últimas colunas trazem o **site** e o **LinkedIn da empresa**, para conhecer a empresa antes
->   de ligar; podem vir em branco.
+> - As quatro últimas colunas trazem o **site**, o **LinkedIn**, o **setor** e o **número de funcionários**
+>   da empresa (em faixa, como `51 a 200`), para conhecer a empresa antes de ligar; podem vir em branco.
 >
 > ⚠️ A planilha tem **telefone e e-mail de pessoas**. Entregue direto a quem vai ligar — por anexo ou pasta
 > restrita, **nunca por link público**.
@@ -171,7 +171,8 @@ vieram: não some, não arredonde e não recalcule a partir das linhas.
 >   período.
 > - Quem não tem telefone aparece como "Sem telefone"; o número entra sozinho numa lista futura, se for
 >   encontrado.
-> - Abaixo da empresa de cada pessoa, quando houver, estão os links do **site** e do **LinkedIn da empresa**.
+> - Abaixo da empresa de cada pessoa, quando houver, estão os links do **site** e do **LinkedIn da empresa**,
+>   o **setor** e o **número de funcionários** (em faixa).
 > - O painel é só de consulta: é o retrato da lista de {gerado_em} e não muda depois.
 >
 > ⚠️ O arquivo tem **telefone e e-mail de pessoas**. Entregue direto a quem vai ligar — por anexo ou pasta

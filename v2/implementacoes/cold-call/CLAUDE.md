@@ -5,7 +5,7 @@ Guia para o Claude Code **nesta pasta**. As regras do repo inteiro estão no
 
 ## O que esta pasta é
 
-O **plano** da feature `/cold-call` e o **espelho do que foi aplicado no banco** pelas tarefas 1.0, 4.0 e 6.0: a fila de ligação do
+O **plano** da feature `/cold-call` e o **espelho do que foi aplicado no banco** pelas tarefas 1.0, 4.0, 6.0 e 7.0: a fila de ligação do
 comercial, montada a partir do **engajamento real** com as campanhas (abertura e clique de verdade nos
 últimos 30 dias), da pessoa mais quente para a mais fria.
 
@@ -16,7 +16,7 @@ comercial, montada a partir do **engajamento real** com as campanhas (abertura e
 | Caminho | O que é |
 |---|---|
 | [`README.md`](README.md) | **O registro vivo** — objetos no banco, md5 por migração, contratos, suíte, desempenho, rollback |
-| `001`…`004`, `006`, `007`…`020` `.sql` | As migrações aplicadas, idênticas ao texto aplicado (os `.test.sql`, o `008` e o `011` não são migração). **O corpo vigente da view é o da `020`** e o da RPC de registro, o da `006`; as anteriores ficam como registro histórico. O mapa exato de "qual migração vale para cada objeto" está no [`README.md`](README.md) |
+| `001`…`004`, `006`, `007`…`021` `.sql` | As migrações aplicadas, idênticas ao texto aplicado (os `.test.sql`, o `008` e o `011` não são migração). **O corpo vigente da view é o da `021`** e o da RPC de registro, o da `006`; as anteriores ficam como registro histórico. O mapa exato de "qual migração vale para cada objeto" está no [`README.md`](README.md) |
 | `005_ob_cold_call_fila.test.sql` | A suíte — 4 blocos, colados um a um em `execute_sql`. **Não é migração** |
 
 ## Estado no banco (conferido em 2026-10-13; repo × banco reconferido por inteiro em 2026-10-14, tarefa 5.0)
@@ -44,7 +44,7 @@ E a `_019` (14/10, tarefa 6.0, D34/D35) fez a view preencher cargo e LinkedIn da
 viram as colunas 20 e 21 da planilha (`site_empresa`, `linkedin_empresa`). A régua não mudou (provado por md5
 das colunas de pontuação antes e depois). Por fim, a `_020` (14/10, bugfix do QA, D37) pôs a trava "mesma
 empresa": site e LinkedIn da empresa só vêm do cadastro (`targets`) quando ele é a mesma empresa do lead, e o
-domínio do e-mail corporativo vem antes do cadastro. Só essas duas colunas mudaram (régua provada de novo).
+domínio do e-mail corporativo vem antes do cadastro. Só essas duas colunas mudaram (régua provada de novo). E a `_021` (14/10, tarefa 7.0, D40/D41) acrescentou **no fim** `company_industry` e `company_headcount` (setor e funcionários da empresa), com a mesma trava, que viram as colunas 22 e 23 da planilha (`setor_empresa`, `funcionarios_empresa` em faixa); as 35 anteriores provadas iguais.
 
 ⚠️ **Não confunda com a view legada `cold_call_queue`** (sem o prefixo `ob_`), de 2026-07-08
 (`create_cold_call_queue_view`, `cold_call_queue_opens_criterion_and_country`). É outra coisa, anterior a
@@ -60,7 +60,7 @@ arranjo que a regra going-forward do [`../../README.md`](../../README.md) proíb
 |---|---|
 | [`regra-cold-call-sinais-engajamento.md`](regra-cold-call-sinais-engajamento.md) | **A régua** — quem entra na fila, pontuação, exclusões e a consulta de referência. Fonte de verdade do domínio |
 | [`fluxo-cold-call-queue.md`](fluxo-cold-call-queue.md) | Contexto da fila legada `cold_call_queue`, que esta feature substitui |
-| [`tasks/prd-cold-call/`](tasks/prd-cold-call/) | `prd.md`, `techspec.md`, `contexto-e-decisoes.md` (decisões D1–D36 + fatos medidos), `tasks.md`, `01_task.md`…`06_task.md` e os reviews. **Comece por `contexto-e-decisoes.md`** |
+| [`tasks/prd-cold-call/`](tasks/prd-cold-call/) | `prd.md`, `techspec.md`, `contexto-e-decisoes.md` (decisões D1–D41 + fatos medidos), `tasks.md`, `01_task.md`…`07_task.md` e os reviews. **Comece por `contexto-e-decisoes.md`** |
 | `tasks/prd-cold-call/03_testes/` | Testes do painel, **só com dados fictícios** (ler o `README.md` de lá) |
 | `create_*.md`, `execute_*.md` | Os prompts do pipeline (PRD → TechSpec → Tasks → execução → review/QA → bugfix) |
 | [`../../../.claude/agents/task-reviewer.md`](../../../.claude/agents/task-reviewer.md) | Agente de review, na raiz do repo (o Claude Code só acha agentes ali). Pressupõe TypeScript + `git diff` + testes: para esta feature, revise SQL, edges e `SKILL.md` |
@@ -69,7 +69,7 @@ arranjo que a regra going-forward do [`../../README.md`](../../README.md) proíb
 conferência de negócio do dono pendente; a 6.0 — régua no início, planilha com 21 colunas, cargo e LinkedIn
 pelo cadastro — veio de um pedido do dono depois da 5.0). O QA de 14/10 reprovou a 0.6.0 por cinco bugs, todos
 corrigidos no mesmo dia ([`bugs.md`](tasks/prd-cold-call/bugs.md); migração `020`, D37 e D38). A 5.6 foi aprovada
-pelo dono em 14/10. Próximos passos: alguém do time instalar pelo GitHub (a 0.6.0 está na `main` desde 14/10, PR #12) e
+pelo dono em 14/10. A 7.0 (setor e funcionários da empresa na lista, D40/D41: migração `021`, plugin 0.6.1 com 23 colunas) foi executada em 14/10, **sem commit**. Próximos passos: publicar a 0.6.1 quando o dono pedir; alguém do time instalar pelo GitHub (a 0.6.0 está na `main` desde 14/10, PR #12) e
 gerar uma lista; conferir a primeira execução agendada da busca de telefone (15/10); e, se quiser, mudar o
 tratamento da cópia da lista que o Claude Code guarda no histórico da sessão (hoje a skill avisa e não
 mexe). Depois disso, o que sobra é a fase 2 do PRD.
@@ -135,7 +135,7 @@ Apollo, uma entrega registrada) faz a 110 falhar; rode de novo.
 [`../../../plugins/outbound-campaigns/`](../../../plugins/outbound-campaigns/) e estão na `main` desde 14/10/2026
 (PR #12, junto com a 0.5.0). Cada máquina recebe pelo `/plugin marketplace update`.
 
-`plugin.json` na **0.6.0** (é a mudança de versão que faz o time receber os arquivos), README do plugin
+`plugin.json` na **0.6.0** na `main` (é a mudança de versão que faz o time receber os arquivos; a **0.6.1** da tarefa 7.0 está na árvore de trabalho, sem commit), README do plugin
 com os limites, catálogo do marketplace e `INDEX.md` atualizados. A 0.6.0 foi escrita **por cima da 0.5.0**
 e as duas saíram juntas. O caminho do GitHub ainda não foi testado de ponta a ponta: alguém do time roda
 `/plugin marketplace update` e um `/cold-call us`.

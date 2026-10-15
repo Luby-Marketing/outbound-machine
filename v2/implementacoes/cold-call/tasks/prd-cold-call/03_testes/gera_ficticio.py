@@ -1,6 +1,6 @@
 """Testes da tarefa 3.0 — conjuntos FICTÍCIOS para o painel de ligação.
 
-Gera planilhas no contrato da skill (21 colunas desde 14/10/2026; as mesmas regras de aspas e de proteção
+Gera planilhas no contrato da skill (23 colunas desde a tarefa 7.0, 14/10/2026; as mesmas regras de aspas e de proteção
 de fórmula da consulta), monta os painéis com as receitas do §5 **como estão escritas** em
 receitas-cold-call.md (Python e PowerShell) e grava em ./saida o que a página de testes (testes.html) abre,
 inclusive planilhas fora do contrato, que o painel tem de recusar.
@@ -27,8 +27,13 @@ RECEITAS = SKILL / 'references' / 'receitas-cold-call.md'
 
 COLUNAS = ['status', 'primeira_entrega', 'subiu_de_faixa', 'faixa_anterior', 'faixa', 'pts_30d', 'pts_14d',
            'pts_7d', 'nome', 'empresa', 'cargo', 'telefone', 'linkedin', 'email', 'mercado', 'pais', 'motivo',
-           'ultimo_sinal', 'atencao', 'site_empresa', 'linkedin_empresa']
+           'ultimo_sinal', 'atencao', 'site_empresa', 'linkedin_empresa', 'setor_empresa', 'funcionarios_empresa']
 FAIXAS = ['ligar urgente', 'ligar', 'aquecer', 'cadência']
+# as faixas de funcionários que a consulta do §1 escreve (com "a", nunca hífen)
+FAIXAS_FUNCIONARIOS = ['1 a 10', '11 a 50', '51 a 200', '201 a 500', '501 a 1.000', '1.001 a 5.000', '5.001 a 10.000',
+                       'mais de 10.000']
+SETORES = ['information technology & services', 'computer software', 'financial services', 'hospital & health care',
+           'retail', 'staffing & recruiting']
 AGORA = dt.datetime(2026, 10, 13, 17, 0)
 NOME_LONGO = 'Maria Fernanda de Albuquerque Cavalcanti Montenegro e Vasconcelos Neta (Fictícia)'
 EMPRESA_LONGA = 'EmpresaFicticiaComUmNomeMuitoLongoESemNenhumEspacoParaQuebrarALinhaNoMeioDaTelaDoCelular'
@@ -58,6 +63,20 @@ CASOS_SITE = {
     37: ('empresa-exemplo-37.example?x=1', ''),
     38: ('exemplo..example', ''),
     39: ('ftp://empresa-exemplo-39.example', ''),
+}
+# Setor e funcionários da empresa (colunas 22 e 23, tarefa 7.0): o painel mostra sempre como TEXTO, nunca link nem
+# HTML. Os casos difíceis abaixo têm de aparecer exatamente como estão (sem o apóstrofo de proteção da planilha).
+CASOS_SETOR = {
+    3: '=HYPERLINK("https://exemplo.example","clique")',
+    5: '<script>window.__xss_setor=1</script>',
+    7: 'https://setor-exemplo.example',
+    9: 'banking; finance "global"',
+    11: 'SetorFicticioComUmNomeMuitoLongoESemNenhumEspacoParaQuebrarALinhaNoCelular',
+    13: '<img src=x onerror="window.__xss_setor_img=1">',
+}
+CASOS_FUNCIONARIOS = {
+    5: '<b>51 a 200</b>',
+    7: 'javascript:alert(1)',
 }
 CASOS_LINKEDIN_EMPRESA = {
     8: ('javascript:alert(1)', ''),
@@ -132,6 +151,9 @@ def pessoa(i):
         'linkedin_empresa': li_emp,
         '_site': 'https://' + site + '/' if site else '',
         '_linkedin_empresa': 'https://' + li_emp[len('http://'):] if li_emp.startswith('http://') else li_emp,
+        # setor e funcionários: em branco às vezes, independentes um do outro
+        'setor_empresa': '' if i % 7 == 2 else SETORES[i % len(SETORES)],
+        'funcionarios_empresa': '' if i % 9 == 4 else FAIXAS_FUNCIONARIOS[i % len(FAIXAS_FUNCIONARIOS)],
         '_sinal': sinal,
     }
     especiais = {
@@ -168,7 +190,17 @@ def pessoa(i):
         p['site_empresa'], p['_site'] = CASOS_SITE[i]
     if i in CASOS_LINKEDIN_EMPRESA:
         p['linkedin_empresa'], p['_linkedin_empresa'] = CASOS_LINKEDIN_EMPRESA[i]
+    if i in CASOS_SETOR:
+        p['setor_empresa'] = CASOS_SETOR[i]
+    if i in CASOS_FUNCIONARIOS:
+        p['funcionarios_empresa'] = CASOS_FUNCIONARIOS[i]
     return p
+
+
+def sobre_empresa(p):
+    """O texto que o painel mostra com setor e funcionários; '' = a linha não aparece."""
+    return ' · '.join(x for x in (('Setor: ' + p['setor_empresa']) if p['setor_empresa'] else '',
+                                  (p['funcionarios_empresa'] + ' funcionários') if p['funcionarios_empresa'] else '') if x)
 
 
 def links_empresa(p):
@@ -244,8 +276,10 @@ def conjunto(nome, pessoas, mercado, colunas=COLUNAS, cabecalho=None, estraga=No
         'com_link_site': sum(bool(p['site_empresa'] and p['_site']) for p in pessoas),
         'com_link_linkedin_empresa': sum(bool(p['linkedin_empresa'] and p['_linkedin_empresa']) for p in pessoas),
         'sem_nada_da_empresa': sum(not p['site_empresa'] and not p['linkedin_empresa'] for p in pessoas),
+        'com_sobre_empresa': sum(bool(sobre_empresa(p)) for p in pessoas),
         'filtros': filtros,
         'pessoas': {p['pk']: {c: p[c] for c in COLUNAS} | {'n': p['n'], 'links_empresa': links_empresa(p),
+                                                          'sobre_empresa': sobre_empresa(p),
                                                           'linkedin_href': p['_linkedin'] if p['linkedin'] else ''} for p in pessoas},
     }
     return {'nome': nome, 'csv': csv, 'meta': meta, 'md5': hashlib.md5((meta + '\n\n' + csv).encode('utf-8')).hexdigest(),
@@ -291,13 +325,14 @@ def main():
     ]
     assert len(todos) == 120
     # planilhas fora do contrato: a montagem grava (ela só confere a impressão digital), quem recusa é a página
-    renomeada = COLUNAS[:19] + ['site', 'linkedin_empresa']
+    renomeada = COLUNAS[:21] + ['setor', 'funcionarios_empresa']
     recusados = {
         'cab-19': ('cabeçalho de 19 colunas (planilha de antes das colunas da empresa)', dict(colunas=COLUNAS[:19])),
-        'cab-trocada': ('as duas colunas novas em ordem trocada', dict(colunas=COLUNAS[:19] + ['linkedin_empresa', 'site_empresa'])),
-        'cab-faltando': ('sem a coluna linkedin_empresa', dict(colunas=COLUNAS[:20])),
+        'cab-21': ('cabeçalho de 21 colunas (planilha de antes do setor e dos funcionários)', dict(colunas=COLUNAS[:21])),
+        'cab-trocada': ('as duas colunas novas em ordem trocada', dict(colunas=COLUNAS[:21] + ['funcionarios_empresa', 'setor_empresa'])),
+        'cab-faltando': ('sem a coluna funcionarios_empresa', dict(colunas=COLUNAS[:22])),
         'cab-sobrando': ('uma coluna a mais no fim', dict(colunas=COLUNAS + ['extra'])),
-        'cab-renomeada': ('site_empresa com outro nome no cabeçalho', dict(cabecalho=renomeada)),
+        'cab-renomeada': ('setor_empresa com outro nome no cabeçalho', dict(cabecalho=renomeada)),
         'linha-curta': ('cabeçalho certo e uma linha sem a última coluna',
                         dict(estraga=lambda ls: [ls[0].rsplit(';', 1)[0]] + ls[1:])),
     }
@@ -331,7 +366,7 @@ def main():
                     inteiro.startswith('<!doctype html>') and '<meta charset="utf-8">' in inteiro)
             confere('%s: nenhum marcador sobra na página' % c['nome'],
                     '{{TITULO}}' not in inteiro and '{{DADOS}}' not in inteiro)
-            confere('%s: a página leva a planilha de 21 colunas, com o cabeçalho do contrato' % c['nome'],
+            confere('%s: a página leva a planilha de 23 colunas, com o cabeçalho do contrato' % c['nome'],
                     re.search(r'\n\n%s(\n|</pre>)' % re.escape(';'.join(COLUNAS)), inteiro))
         for c in fora:
             c['_csv'] = tmp / (c['nome'] + '.csv')
@@ -402,7 +437,7 @@ def main():
     confere('modelo: nenhum endereço de fora (fonte, script, imagem)', not re.search(r'(src|href)\s*=\s*"https?:|@import|url\(', css))
     lidas = re.search(r'var COLUNAS = \[(.*?)\];', css, re.S)
     lidas = re.findall(r"'([a-z0-9_]+)'", lidas.group(1)) if lidas else []
-    confere('modelo: confere o cabeçalho contra as mesmas 21 colunas deste gerador, na mesma ordem', lidas == COLUNAS, str(lidas))
+    confere('modelo: confere o cabeçalho contra as mesmas 23 colunas deste gerador, na mesma ordem', lidas == COLUNAS, str(lidas))
     confere('modelo: cada ponto de encaixe aparece exatamente uma vez',
             css.count('{{TITULO}}') == 1 and css.count('{{DADOS}}') == 1)
 
@@ -410,6 +445,17 @@ def main():
     secao1 = RECEITAS.read_text(encoding='utf-8').split('## §1', 1)[1].split('## §2', 1)[0]
     cab = re.search(r"array\[('status'.*?)\]", secao1, re.S)
     da_consulta = re.findall(r"'([a-z0-9_]+)'", cab.group(1)) if cab else []
+    # a faixa de funcionários é montada na consulta do §1 (não na view): limites e rótulos têm de ser os do contrato
+    # (csv-cold-call.md), em ordem, com nulo/zero/negativo em branco e nunca com hífen
+    faixas_sql = re.findall(r"when c\.company_headcount <= (\d+)\s+then '([^']*)'", secao1)
+    acima = re.search(r"else '([^']*)' end", secao1.split('company_headcount <= 10000', 1)[-1])
+    branco = re.search(r"when c\.company_headcount is null or c\.company_headcount <= 0 then null", secao1)
+    confere('consulta do §1: faixas de funcionários com os limites e rótulos do contrato, em branco sem número, sem hífen',
+            faixas_sql == [('10', '1 a 10'), ('50', '11 a 50'), ('200', '51 a 200'), ('500', '201 a 500'), ('1000', '501 a 1.000'),
+                           ('5000', '1.001 a 5.000'), ('10000', '5.001 a 10.000')]
+            and bool(acima) and acima.group(1) == 'mais de 10.000' and bool(branco)
+            and [r for _, r in faixas_sql] + [acima.group(1) if acima else ''] == FAIXAS_FUNCIONARIOS
+            and not any('-' in r for _, r in faixas_sql), str(faixas_sql))
     aviso = None if da_consulta == COLUNAS else (
         'o cabeçalho da consulta do §1 de receitas-cold-call.md (%d colunas) não é o que o modelo lê (%d). '
         'Até os dois andarem juntos, todo painel montado da lista real mostra a recusa.'
