@@ -45,12 +45,13 @@ base). Cheque nos bastidores (`sql-receitas.md §0`) se há quem envie no canal/
 português o que falta e quem ativa.
 
 ⚠️ **Aviso de horário do LinkedIn (campanha BR com LinkedIn):** os toques de LinkedIn enviam no horário do
-**mercado da conta**, não no horário da campanha. Hoje só há contas de LinkedIn no mercado **US** ⇒ numa campanha
-BR, o LinkedIn sai no **horário comercial dos EUA (9h–18h de Nova York)**, mesmo com a copy em português. O
-e-mail, sim, respeita o horário que o usuário definiu. **Diga isso e confirme** — ex.: *"Uma coisa: nossos perfis
-de LinkedIn são dos EUA, então os toques de LinkedIn saem no horário comercial americano (a mensagem continua em
-português). O e-mail vai no horário que você escolheu. Pode ser assim?"* (Só é relevante se a campanha usa
-LinkedIn e o mercado é BR.)
+**mercado da conta**, não no horário da campanha. Quase todas as contas de LinkedIn ativas são do mercado **US**
+(leia o mercado de cada conta em `sql-receitas.md §0`, não suponha) ⇒ numa campanha BR com conta `us`, o LinkedIn sai no
+**horário comercial dos EUA (9h–19h de Nova York)**, mesmo com a copy em português; com a conta `br`, sai das 9h às
+18h de São Paulo. O e-mail, sim, respeita o horário que o usuário definiu. **Diga isso e confirme** — ex.: *"Uma
+coisa: esse perfil de LinkedIn é do mercado dos EUA, então os toques de LinkedIn saem no horário comercial
+americano (a mensagem continua em português). O e-mail vai no horário que você escolheu. Pode ser assim?"* (Só é
+relevante se a campanha usa LinkedIn e o mercado é BR. Leia o mercado da conta — não suponha.)
 
 ### Fase 1 — A campanha (nasce pausada)
 Peça o **nome** (ou sugira um) e **PERGUNTE QUEM É O RESPONSÁVEL** pela campanha:
@@ -328,6 +329,24 @@ prospect real** como *"isto é o que [nome] vai receber em [e-mail]"* — mostre
 vista + 1–2 renders rotulados como **"exemplo ilustrativo (1 de N)"**, de preferência um lead completo e um com
 campo faltando (é o que revela buraco na lista real). Então peça a confirmação de go-live em português claro:
 > "Posso colocar a campanha no ar? A partir daí ela começa a enviar nos dias/horário que você definiu."
+
+⛔ **Se a campanha tem algum toque de LinkedIn em modo template, confira a copy antes do "sim"** — e depois de
+carregar as pessoas (Fase 6), nunca antes, porque a conferência olha quem está matriculado (a consulta está em
+`sql-receitas.md §7`). Têm de vir **três números certos** — `bloqueia = 0` sozinho não prova nada:
+- **`passos_template`** = o número de toques de texto fixo da campanha. Menor = algum toque sem `prompt_id` no
+  `content`, e o gerador cai num prompt de IA que **reescreve** a mensagem aprovada;
+- **`bloqueia = 0`**. Mais que zero = gente que receberia mensagem **vazia** (lead ligado ao cadastro `people` — o
+  gerador não lê `variables` nesse caso) ou **cortada no meio** (`maior_texto` acima do `msg_char_limit`, cujo
+  default é 500);
+- **`tokens`** não vazio em cada passo (`passos[].tokens`). Vazio = a chave tem hífen ou texto em volta, e ela
+  sairia **literal** para o prospect.
+
+As falhas são **silenciosas**: sem erro, sem log, e a pessoa recebe o estrago. Se algum número não bate, **não
+ative**: diga em português o que apareceu, corrija e confira de novo.
+
+**Mostre os dois números ao usuário mesmo quando está tudo certo** — é uma decisão dele, não bastidor:
+> "O maior texto da lista tem {maior_texto} caracteres e o limite da mensagem está em {msg_char_limit}, então todo
+> mundo recebe o texto inteiro. Nenhuma mensagem sai vazia."
 
 Só com o "sim" — **e, se a campanha tem os toques de aquecimento, só com o "sim" dado depois do resumo da Fase
 7b** — ative a campanha e marque a data no painel (`sql-receitas.md §7`). Avise que, se ele não ativar,

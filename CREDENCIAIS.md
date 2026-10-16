@@ -68,14 +68,15 @@ select name, created_at::date from vault.secrets order by name;
 | Nome | Serviço | Quem usa |
 |---|---|---|
 | `OB_PUSH_SECRET` | interno | `email-push` · `email-push-batch` · `email-reply-check` · `ob-ingest-leads` · `ob-enrich-leads` · `gen-email-copy` · `ob-cold-call-enrich` |
-| `LI_PUSH_SECRET` | interno | `unipile-push` · `unipile-accounts` · `unipile-admin` · `unipile-accept-reconcile` · `ob-profile-insights` · `warmup-send` · `warmup-alert` · `ob-engine-alert` · `ob-eng-scan-posts` · `ob-li-engage` |
+| `LI_PUSH_SECRET` | interno | `unipile-push` · `unipile-accounts` · `unipile-admin` · `unipile-accept-reconcile` · `ob-profile-insights` · `warmup-send` · `warmup-alert` · `ob-engine-alert` · `ob-eng-scan-posts` · `ob-li-engage` · `ob-cx-list` · `ob-cx-enrich` · `ob-cx-ai` · `ob-cx-sheet` (as quatro das conexões; a skill `campanha-conexoes` as chama com o valor do Vault) |
 | `RESEND_API_KEY` | **Resend** | `email-push` · `email-push-batch` · `email-inbound` · `warmup-send` |
 | `RESEND_WEBHOOK_SECRET` | **Resend** | `resend-webhook` · `email-inbound` — valida a assinatura do webhook de eventos |
 | `RESEND_INBOUND_SECRET` | **Resend** | `email-inbound` — valida o webhook de **recebimento** |
-| `UNIPILE_API_KEY` | **Unipile** | as 4 `unipile-*` · `ob-profile-insights` · `ob-eng-scan-posts` · `ob-li-engage` |
+| `UNIPILE_API_KEY` | **Unipile** | as 4 `unipile-*` · `ob-profile-insights` · `ob-eng-scan-posts` · `ob-li-engage` · `ob-cx-list` (a rede de 1º grau) · `ob-cx-ai` (os posts da própria conta, para o cartão de voz) |
 | `UNIPILE_DSN` | **Unipile** | idem — é o host da sua instância, vem junto com a chave |
-| `OPENROUTER_API_KEY` | **OpenRouter** | `gen-li-copy` · `gen-email-copy` · `ob-profile-insights` · `unipile-admin` · `ob-eng-scan-posts` (triagem de curtida) · `ob-li-engage` (as duas triagens, o redator e o juiz do comentário; sempre com `data_collection:"deny"`). É o que paga a IA |
+| `OPENROUTER_API_KEY` | **OpenRouter** | `gen-li-copy` · `gen-email-copy` · `ob-profile-insights` · `unipile-admin` · `ob-eng-scan-posts` (triagem de curtida) · `ob-li-engage` (as duas triagens, o redator e o juiz do comentário; sempre com `data_collection:"deny"`) · `ob-cx-ai` (a nota das conexões e o juiz que a confere — tarefa 5.0 —, o cartão de voz, o copy e o juiz do copy — tarefa 6.0 de `conexoes/`, 15/10; `data_collection:"deny"` fixo). É o que paga a IA |
 | `APOLLO_API_KEY` | **Apollo.io** | `ob-enrich-leads` · `ob-cold-call-enrich` (14/10/2026: busca de telefone com `reveal_phone_number`; o celular revelado sai do mesmo saldo de créditos) |
+| `APIFY_API_TOKEN` 🆕 | **Apify** (atores `harvestapi~*`) | criado em **13/10/2026** para a prova de premissa de `prd-campanha-conexoes` — enriquecer perfil e empresa do LinkedIn **sem a sessão de nenhuma conta**. **Dona desde 14/10: a edge `ob-cx-enrich`** (tarefa 3.0), que o manda no header `Authorization: Bearer` (nunca na URL). A sonda temporária `ob-cx-probe-apify` (3.1) foi **desativada** em 15/10 e não o lê mais; falta apagá-la pelo painel. **Não está no Vault e não precisa**: quem chama é o Deno, não o SQL. 💸 **Gasta dinheiro**: cada run sai com teto duro no próprio run (`maxTotalChargeUsd`) e dentro do teto da rodada (`ob_cx_rounds.budget_usd`). Trocar o token: Edge Function Secrets, vale sem redeploy. |
 | `DISCORD_WEBHOOK_URL` | **Discord** | `ob-engine-alert` · `warmup-alert` — canal de alertas |
 | `DISCORD_WEBHOOK_URL_US` | **Discord** | `email-inbound` · `unipile-admin` — canal do mercado US |
 | `OB_ENGINE_ALERT_DISCORD_WEBHOOK` | **Discord** | `ob-engine-alert` — canal só dos alertas de saúde do motor |

@@ -83,6 +83,64 @@ Direto do `CASE r_step.type` do `ob_tick`. **Só estes funcionam:**
 | `linkedin_comment_post` | `{"language":"pt-BR","tone_hint":"…"}` | LinkedIn | **Implementado, só com a chave ligada.** `language` é **OBRIGATÓRIO** e não tem fallback; `tone_hint` é opcional (até 280 caracteres) e nunca revoga as regras do texto. |
 | `linkedin_reply_comment` | — | LinkedIn | **NÃO implementado** — o motor faz skip seguro (`linkedin_step_deferred`), com a chave ligada ou desligada. Não use. |
 
+### Copy pré-aprovada ("copy fixa") — texto revisado por humano que sai sem nada reescrever
+
+Serve quando o texto de **cada pessoa** foi escrito e aprovado antes (planilha, revisão a quatro olhos) e
+precisa sair **exatamente** como aprovado. Não existe modo "fixo" no motor: o caminho é o modo `template`.
+
+Por toque de texto fixo são **três linhas** — e a terceira é a que ninguém lembra:
+
+```sql
+-- 1) o prompt: OBRIGATÓRIO mesmo em template (o gerador busca `prompts` antes de olhar o modo e dá 404 sem ele)
+insert into prompts (id, prompt) values ('<chave>', 'copy fixa: o texto vem de ob_leads.variables');
+-- 2) a config de template cujo corpo é SÓ o token, com o limite explícito
+insert into prompt_configs (prompt_id, channel, mode, template_message, msg_char_limit, active)
+values ('<chave>', 'linkedin', 'template', '{<chave>}', <ceil(maior_texto × 1,1)>, true);
+-- 3) o toque aponta para a chave: é daqui que o ob_tick copia li_outbox.prompt_version
+--    content = {"prompt_id": "<chave>", "language": "pt-BR", "days": 0}
+-- e o texto aprovado, por pessoa, na mesma chave:
+update ob_leads set variables = variables || jsonb_build_object('<chave>', '<texto exato>') where id = ...;
+-- CONFERIR depois de carregar e antes de ativar - TRÊS números:
+select ob_copy_fixa_status('<CAMPAIGN_ID>');
+```
+
+**Provado em produção** (campanha "Webinar Legacy to AI-Ready - Alon - US - Out/26", conferido 2026-10-14):
+283 de 283 toques com `li_outbox_steps.body_text` **idêntico** ao texto gravado, zero chamada de LLM. Funciona.
+
+⚠️ **As cinco regras — quatro delas falham em silêncio** (ver gotcha 6):
+
+1. **`msg_char_limit` ≥ o maior texto do lote.** O default é **500** e o gerador corta nele sem avisar. Na
+   campanha do Alon o maior texto tinha 549 e o limite estava em 600 — no default, **42 mensagens** teriam saído
+   cortadas. Regra da casa: `ceil(maior_texto × 1,1)`.
+2. **Todo lead carregado com `people_id IS NULL`.** Com `people_id`, a chave não é lida e a mensagem sai
+   **vazia**. Isso proíbe usar `ob-enrich-leads` (Apollo) neste lote, e exige atenção ao `ob-ingest-leads`,
+   cujo dedup pode **reaproveitar uma linha antiga que já tem `people_id`**.
+3. **`ob_steps.content.prompt_id` = a chave.** Sem ele, o `ob_tick` não sabe qual config usar e o gerador cai no
+   prompt padrão `li-offer-ai-v1`, que está em **modo IA**: o modelo **reescreve** a mensagem aprovada.
+4. **A chave só com letra sem acento, número e `_`** (`[A-Za-z0-9_]`). O gerador troca o token com
+   `/\{(\w+)\}/g` (o `\w` do JavaScript): **hífen ou acento na chave** e o token sai **literal** para o
+   prospect — `{cx-3f2a9b1c_t1}` nunca é substituído.
+5. **Chave com nome próprio por campanha**, nunca `{gancho}` genérico: `ob_leads.variables` é **pool
+   compartilhado**, e a chave genérica é sobrescrita pela próxima campanha que fizer o mesmo. Pior: em passo
+   de **IA**, `variables` inteiro entra no JSON `{person}` que vai ao modelo — um texto pronto de outra
+   campanha ali dentro vira material de alucinação.
+
+**`ob_copy_fixa_status(campaign_id)`** (migração `conexoes/001`) espelha o `gen-li-copy` v38 e devolve
+`passos_template`, `bloqueia`, `leads_em_voo`, `resumo` e, por passo (`passos[]`): `copy_fixa`, `prompt_id`,
+`tokens`, `msg_char_limit`, `maior_texto`, `texto_vazio`, `texto_cortado`, `token_sem_valor` e exemplos de
+`lead_id`. ⛔ **Confira TRÊS números, não um:** `passos_template` = número de toques de texto fixo,
+**`bloqueia = 0`** e **`tokens` não vazio** em cada passo (igual a `[prompt_id]`). `bloqueia = 0` **sozinho não
+prova nada**: sem `prompt_id` no toque a função não acha passo nenhum (`passos_template = 0`) e, com hífen na
+chave, não acha token (`tokens = []`) — nos dois casos ela diz `bloqueia = 0` e a mensagem sai errada.
+
+> O gatilho que recusaria a ativação (`conexoes/002`, `trg_ob_campaigns_copy_fixa`) está **escrito mas NÃO
+> instalado** — a aplicação foi recusada em 14/10. Enquanto não existir, a conferência é **conselho, não
+> trava**: quem ativa tem de rodar a função. E mesmo com ele, há um buraco conhecido, igual ao do RF-38: a
+> conferência acontece no instante da ativação, então **ativar vazia e carregar depois** passa por fora.
+> Suíte: `conexoes/003_ob_copy_fixa.test.sql` (11 OK; os 2 casos do gatilho ficam pulados sem ele).
+> **Campanha de conexões (skill `campanha-conexoes`):** a montagem e a ativação já fazem as três conferências
+> **dentro do banco** (`ob_cx_build_campaign` e `ob_cx_activate`), e recusam com a campanha pausada.
+
 ### Análise de perfil do prospect (`profile_analysis`) — só LinkedIn IA
 Toque de IA com `"profile_analysis":true` no `content`: **antes** de gerar a copy, o `ob_tick` dispara a edge
 `ob-profile-insights` (read-only), que lê o **perfil raso + Apollo `employment_history` + os 3 posts recentes** do
@@ -131,9 +189,16 @@ confere) ao ligar a chave.
 3. **Janela tem 2 regimes.** Step de e-mail usa a janela da CAMPANHA (`ob_in_window`). Step de LinkedIn usa
    a janela do MERCADO do sender (`ob_li_in_window` → `li_market_config`; só `us` e `br` existem). Fora da
    janela = no-op reagendado (esperado, não é bug).
-   ⚠️ **Hoje só há contas LinkedIn `market='us'`** ⇒ uma campanha **BR** que use LinkedIn envia o LinkedIn no
-   **horário US** (a copy sai em PT-BR via `content.language`). A skill de criar avisa o usuário disso na Fase 0.
-   Para LinkedIn em horário BR, seria preciso uma conta `li_senders.market='br'`.
+   ⚠️ **Existem contas `br`, mas quase todas inativas** (registro datado em `conexoes/README.md`, CX-76: na manhã de
+   16/10, ativas 9 `us` e 1 `br`; à tarde, 8 `us` — o número muda, **conte na hora**). As janelas de hoje, em `li_market_config`: **`us` = seg–sex, 9h–19h
+   de `America/New_York`**; **`br` = seg–sex, 9h–18h de `America/Sao_Paulo`**. Uma campanha **BR** que use
+   LinkedIn numa conta `us` envia no **horário US** (a copy sai em PT-BR via `content.language`); para horário
+   BR, o sender tem de ser uma conta `market='br'` ativa. A skill de criar avisa o usuário disso na Fase 0.
+   Conferir na hora: `select market, active, count(*) from li_senders group by 1,2;` e
+   `select market, business_tz, hour_start, hour_end, days_mon_fri from li_market_config where market in ('us','br');`.
+   ⚠️ **Mensagem de LinkedIn só olha a janela do mercado.** O horário da campanha (`ob_campaigns.start_hour`/
+   `end_hour`/`timezone`) não é conferido no ramo de mensagem do `ob_tick`; ele governa o passo **`wait`**
+   (onde a espera termina). Por isso a campanha de conexões grava a janela do mercado da conta na campanha.
 4. **Sender é fixo na inscrição** (`assigned_email_sender_id`/`assigned_linkedin_account`). Trocar caps depois
    vale; trocar sender não (só loads futuros). Nunca `active=false` num sender com enrollments → lead órfão.
    ⚠️ **Conta LinkedIn que caiu (`401` nos envios; `status='CREDENTIALS'` no Unipile): reconectar, não
@@ -149,6 +214,13 @@ confere) ao ligar a chave.
    throttled). A verdade de envio LinkedIn está em `li_outbox.connection_sent_at`.
 6. **Copy de lead sem `people`:** desde `gen-li-copy` v25 e `gen-email-copy`, os dois canais leem `ob_leads`
    direto (campos + `variables`) quando `people_id` é NULL. Template e IA funcionam no caminho CSV.
+   ⚠️ **O inverso também é verdade, e morde:** com `people_id` preenchido o `gen-li-copy` lê `people`+`targets`
+   e **não olha `ob_leads.variables`**. Token que vem de `variables` (um `{gancho}`, um `{copy_t1}`) renderiza
+   **string vazia** — e a mensagem sai vazia, sem erro. `li_outbox.person_id` é copiado de `ob_leads.people_id`
+   pelo próprio `ob_tick`, então basta enriquecer o lote no Apollo para quebrar a copy de template.
+   ⚠️ **E o corte é SILENCIOSO:** `bodyText = String(bodyText).slice(0, limit)` roda nos **dois** modos, com
+   `limit = prompt_configs.msg_char_limit` (**NOT NULL, default 500**). Texto maior que o limite sai cortado no
+   meio da frase, sem erro, sem log e sem aparecer em lugar nenhum. Ver **Copy pré-aprovada** abaixo.
 7. **A chave dos passos de engajamento só liga em campanha PAUSADA e SEM NINGUÉM CARREGADO.** O banco recusa
    (erro `22023`) ligar `li_engagement_steps` em campanha que não está `paused`, em campanha que já tem gente
    carregada, ou com algum passo de comentário **que já exista** sem `content.language`. Por isso a ordem é
