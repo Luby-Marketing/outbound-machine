@@ -24,6 +24,7 @@ detalhe de negócio e PERGUNTE**, oferecendo um default como ponto de partida qu
 | "step / `content` jsonb / `sort_order`" | "toque / passo da sequência" |
 | "`prompt_id` / `template_id` / modo IA vs template" | "mensagem personalizada por pessoa vs. igual para todos" |
 | "`connection_sent_at` / `li_outbox`" | "convites enviados" |
+| "`li_outbox_steps.sent_at` (mensagem)" | "mensagens enviadas" |
 | "campanha `paused`/`active`" | "campanha pausada (não envia) / no ar (enviando)" |
 | "`variables._src` / `people_id` NULL / `ob_campaign_registry`" | (não mencione — é bastidor) |
 | "`linkedin_visit` / `linkedin_react_post` / `linkedin_comment_post`" | "visitar o perfil" / "curtir um post" / "comentar um post" |

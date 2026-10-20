@@ -202,24 +202,26 @@ begin
   perform pg_temp._t04_expect(v_caso, v_got, '23514', 'ob_cx_rounds_batch_label_check');
   v_ok := v_ok + 1;
 
+  -- 9.0: com os parametros de copy (CHECK da 6.0), para isolar a voz - as CHECK sao avaliadas em ordem de
+  -- nome, e copy_params_required viria antes de voice_required.
   v_caso := '13 fase copy sem voz congelada nao existe';
   v_got := pg_temp._t04_try(format(
-    'insert into public.ob_cx_rounds %s, phase) values (%L, %L, %L, %L, %L, %L, %L, %L)',
-    c_cols, gen_random_uuid(), v_acc, v_offer, v_snap, 'pt-BR', 'lote-t04-13', 'suite', 'copy'));
+    'insert into public.ob_cx_rounds %s, phase, copy_toques, copy_char_limit) values (%L, %L, %L, %L, %L, %L, %L, %L, %s, %s)',
+    c_cols, gen_random_uuid(), v_acc, v_offer, v_snap, 'pt-BR', 'lote-t04-13', 'suite', 'copy', 2, 600));
   perform pg_temp._t04_expect(v_caso, v_got, '23514', 'ob_cx_rounds_voice_required_check');
   v_ok := v_ok + 1;
 
   v_caso := '14 campanha_pausada sem campaign_id nao existe (com voz, para isolar)';
   v_got := pg_temp._t04_try(format(
-    'insert into public.ob_cx_rounds %s, phase, voice_snapshot) values (%L, %L, %L, %L, %L, %L, %L, %L, %L)',
+    'insert into public.ob_cx_rounds %s, phase, voice_snapshot, copy_toques, copy_char_limit) values (%L, %L, %L, %L, %L, %L, %L, %L, %L, %s, %s)',
     c_cols, gen_random_uuid(), v_acc, v_offer, v_snap, 'pt-BR', 'lote-t04-14', 'suite',
-    'campanha_pausada', '{"tom":"direto"}'));
+    'campanha_pausada', '{"tom":"direto"}', 2, 600));   -- 9.0 (review m2): so a campanha falta, nada mais
   perform pg_temp._t04_expect(v_caso, v_got, '23514', 'ob_cx_rounds_campaign_required_check');
   -- e com a campanha, a mesma linha passa (a recusa era so pela campanha)
   v_got := pg_temp._t04_try(format(
-    'insert into public.ob_cx_rounds %s, phase, voice_snapshot, campaign_id) values (%L, %L, %L, %L, %L, %L, %L, %L, %L, %L)',
+    'insert into public.ob_cx_rounds %s, phase, voice_snapshot, campaign_id, copy_toques, copy_char_limit) values (%L, %L, %L, %L, %L, %L, %L, %L, %L, %L, %s, %s)',
     c_cols, gen_random_uuid(), v_acc, v_offer, v_snap, 'pt-BR', 'lote-t04-14', 'suite',
-    'campanha_pausada', '{"tom":"direto"}', v_camp));
+    'campanha_pausada', '{"tom":"direto"}', v_camp, 2, 600));
   if v_got <> 'OK' then
     raise exception 'FALHOU %: com campaign_id deveria passar: %', v_caso, v_got;
   end if;
@@ -272,7 +274,7 @@ begin
   perform pg_temp._t04_expect(v_caso, v_got, '22023', 'msg:voz_congelada');
   update public.ob_cx_rounds set phase = 'revisao1' where id = v_r1;
   update public.ob_cx_rounds set phase = 'voz', voice_id = v_voice, voice_snapshot = '{"tom":"direto"}' where id = v_r1;
-  update public.ob_cx_rounds set phase = 'copy' where id = v_r1;
+  update public.ob_cx_rounds set phase = 'copy', copy_toques = 2, copy_char_limit = 600 where id = v_r1;  -- 9.0: CHECK da 6.0
   v_got := pg_temp._t04_try(format(
     'update public.ob_cx_rounds set voice_snapshot = %L where id = %L', '{"tom":"outro"}', v_r1));
   perform pg_temp._t04_expect(v_caso, v_got, '22023', 'msg:voz_congelada');

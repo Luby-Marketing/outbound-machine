@@ -219,7 +219,7 @@ begin
          voice_id = (select id from public.ob_cx_voices where unipile_account_id = v_acc and status = 'aprovado'),
          voice_snapshot = (select card from public.ob_cx_voices where unipile_account_id = v_acc and status = 'aprovado')
    where id = v_r1;
-  update public.ob_cx_rounds set phase = 'copy' where id = v_r1;
+  update public.ob_cx_rounds set phase = 'copy', copy_toques = 2, copy_char_limit = 600 where id = v_r1;  -- 9.0: CHECK da 6.0
   update public.ob_cx_voices set status = 'arquivado' where unipile_account_id = v_acc and status = 'aprovado';
   insert into public.ob_cx_voices (unipile_account_id, status, card, approved_at, approved_by)
   values (v_acc, 'aprovado', '{"tom":"v2"}', now(), 'suite');

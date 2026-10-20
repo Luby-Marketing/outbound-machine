@@ -211,7 +211,8 @@ confere) ao ligar a chave.
    callback `notify` grava `active=false` → reativar à mão:
    `update li_senders set active=true where unipile_account_id='<ID>';` (não precisa `li_sync_senders()`).
 5. **`dispatched` do tick conta LOOKUP, não envio** (LinkedIn é 2 fases: lookup do grau, depois envio
-   throttled). A verdade de envio LinkedIn está em `li_outbox.connection_sent_at`.
+   throttled). A verdade de envio LinkedIn: **convite** em `li_outbox.connection_sent_at`; **mensagem/InMail** em
+   `li_outbox_steps.sent_at` (`status='sent'`) — o `unipile-push` só escreve `connection_sent_at` na ação `invite`.
 6. **Copy de lead sem `people`:** desde `gen-li-copy` v25 e `gen-email-copy`, os dois canais leem `ob_leads`
    direto (campos + `variables`) quando `people_id` é NULL. Template e IA funcionam no caminho CSV.
    ⚠️ **O inverso também é verdade, e morde:** com `people_id` preenchido o `gen-li-copy` lê `people`+`targets`

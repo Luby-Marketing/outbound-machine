@@ -19,7 +19,7 @@
 - [x] 6.0 Revisão 2: cartão de voz e copy individual — [06_task.md](06_task.md) · ✅ 15/10 · cartão aprovado pela dona, a reescrita dela no Google Sheets voltou com os mesmos md5 · rodada de teste `685ec17e` em `revisao2` (entrada da 7.0) · review tratado (`025d`/`025e`, edges v7/v4)
 - [x] 7.0 `ob_cx_build_campaign` e `ob_cx_status`: campanha pausada com a copy fixa — [07_task.md](07_task.md) · ✅ 15/10 · suítes `030` 26/26 e `006` 12/12 · campanha de teste `c02d8568…` **pausada** (nada enviado; **arquivada**, e a rodada `685ec17e` **abortada** com o "sim" da dona) · ✅ review com ressalvas tratado no mesmo dia ([07_task_review.md](07_task_review.md)): `031` (reconferência, sincronização do opt-out, bloqueio reconferido na carga) e o cron `ob_cx_sync_supressao` (`032`, com o "sim" dela), `030` 30/30
 - [x] 8.0 Plugin 0.7.0: comando `/gerar-campanha-conexoes`, skill e docs — [08_task.md](08_task.md) · ✅ 16/10 · skill `campanha-conexoes` + receitas + mensagens, `ob_cx_activate` (`033`) e `ob_cx_nao_contatar` (`034`), base e docs acertados · suítes `035` 20/20, `036` 24/24 (27/27 mutantes), `006` 12/12 · ✅ review com ressalvas tratado no mesmo dia (`037`, [08_task_review.md](08_task_review.md)) · branch `feat/conexoes-plugin-0.7.0`, **sem push nem merge** (9.0)
-- [ ] 9.0 Piloto do RF-34, E2E byte a byte e go-live — [09_task.md](09_task.md)
+- [x] 9.0 Piloto do RF-34, E2E byte a byte e go-live — [09_task.md](09_task.md) · ✅ 16–20/10 · piloto pela skill até a campanha pausada (`0ef9752f…`, **arquivada, nunca ativa — decisão da dona**) · prova do RF-21: 8/8 md5 no gerador + 1 envio real interno (Wagner) · metas medidas em [`PILOTO-conexoes.md`](../../PILOTO-conexoes.md) · ⚠️ go-live não feito; merge do plugin é gesto da dona
 
 ## Ordem e dependências
 
@@ -200,11 +200,11 @@ ficar sem linha aqui.
 
 | Meta do PRD | Onde se mede | Situação |
 |---|---|---|
-| ≥ 20% de resposta à 1ª mensagem | 9.6 | ⚠️ **não mensurável com 5 pessoas** — a 9.6 propõe o tamanho mínimo da rodada seguinte |
-| 0 visitas de perfil, 0 contas restringidas | 2.0 (listar não visita) + 9.1 (`notify=false` no `lookup` publicado) + 9.6 | alcançável |
-| ≥ 60% das linhas aprovadas sem ajuste | **5.6** (carimbo igual/editada/removida) + 9.6 | só existe por causa do carimbo novo |
-| 100% das mensagens com o texto aprovado | 6.4 (md5 na aprovação) + 7.6 + **9.3/9.4** | alcançável depois das correções 16–19 |
-| 100% de rastreabilidade | 1.0 (`ob_cx_events`, itens) + `ob_cx_status` | alcançável |
-| 0 mensagens para quem pediu para parar | 4.0 + **7.0** (herança + `ob_suppression`) + 9.6 | depende da correção 18 |
-| menos de um dia útil até a campanha pausada | 3.0 (tempo real de 811, medido) + 9.6 | em risco: o tempo nunca foi medido |
-| custo abaixo de US$ 15 por rodada | 3.0 (teto único + `plan`) + `ob_cx_cost_daily` + 9.6 | apertado: pior preço dá ~US$ 12 em 1.500 |
+| ≥ 20% de resposta à 1ª mensagem | 9.6 | ⚠️ **não medido:** nenhuma mensagem foi a prospect (decisão da dona); rodada seguinte com **≥ 100 mensagens** (±8 pontos) |
+| 0 visitas de perfil, 0 contas restringidas | 2.0 (listar não visita) + 9.1 (`notify=false` no `lookup` publicado) + 9.6 | ✅ 0 visitas (leitura sem sessão; `lookup` com `notify=false`, só o do Wagner); conta segue ativa |
+| ≥ 60% das linhas aprovadas sem ajuste | **5.6** (carimbo igual/editada/removida) + 9.6 | ⚠️ revisão 1: **20%** (corte escolhido para chegar a 5, não por confiança na nota); revisão 2: **100%** |
+| 100% das mensagens com o texto aprovado | 6.4 (md5 na aprovação) + 7.6 + **9.3/9.4** | ✅ **8/8** no gerador + **1/1** enviada, por md5 |
+| 100% de rastreabilidade | 1.0 (`ob_cx_events`, itens) + `ob_cx_status` | ✅ 4/4 carregados com nota, justificativa, oferta, idioma e md5; 807 descartes, 0 sem motivo |
+| 0 mensagens para quem pediu para parar | 4.0 + **7.0** (herança + `ob_suppression`) + 9.6 | ✅ 0, mas sem caso real (a rede não tinha opt-out; limite dos 32 só por e-mail) |
+| menos de um dia útil até a campanha pausada | 3.0 (tempo real de 811, medido) + 9.6 | ✅ máquina ~55 min para 811 (leitura 25 min, nota 29 min); ⚠️ tempo humano das revisões não medido |
+| custo abaixo de US$ 15 por rodada | 3.0 (teto único + `plan`) + `ob_cx_cost_daily` + 9.6 | ✅ **US$ 6,54** para 811 (~US$ 12 para 1.500); a nota custou 2× a projeção |

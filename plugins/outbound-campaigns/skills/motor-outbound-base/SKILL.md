@@ -53,7 +53,8 @@ com um default como ponto de partida. Vale para TODAS as skills do plugin.
    - E-mail: usa `content.language`; sem isso, **cai em inglês fixo** (não deriva de mercado). ⇒ e-mail em PT-BR
      **só sai se você setar `content.language='pt-BR'`**.
    Regra: em campanha US → `language:'en-US'`; BR → `language:'pt-BR'`, em TODO toque de mensagem.
-5. **No report, a verdade de envio do LinkedIn é `connection_sent_at`**, não o contador `dispatched` (que conta
+5. **No report, a verdade de envio do LinkedIn é `connection_sent_at` para CONVITE e `li_outbox_steps.sent_at`
+   para MENSAGEM** (campanha só de mensagens tem zero no primeiro), não o contador `dispatched` (que conta
    lookup, não envio).
 6. **A lista de bloqueio não é aplicada pelo motor no envio.** Ela é conferida em **dois momentos**: na
    **entrada de leads** (criar campanha / adicionar leads) e ao **bloquear uma empresa** (varredura de quem já

@@ -55,19 +55,19 @@ do PRD.
 
 ## Subtarefas
 
-- [ ] 9.1 Conferir o terreno no dia: contas ativas, campanhas no ar por conta, teto disponível, janela, o `notify=false`
+- [x] 9.1 Conferir o terreno no dia: contas ativas, campanhas no ar por conta, teto disponível, janela, o `notify=false`
   no `lookup` publicado, e qual freio impede o envio sem impedir a criação do rascunho.
-- [ ] 9.2 Rodar o piloto **pela skill**, do `/gerar-campanha-conexoes` até a campanha `paused`, registrando cada
+- [x] 9.2 Rodar o piloto **pela skill**, do `/gerar-campanha-conexoes` até a campanha `paused`, registrando cada
   parada e cada "sim".
-- [ ] 9.3 **E2E byte a byte, parte 1:** fixture do `gen-li-copy` sobre `li_outbox` de teste, md5 por pessoa e por
+- [x] 9.3 **E2E byte a byte, parte 1:** fixture do `gen-li-copy` sobre `li_outbox` de teste, md5 por pessoa e por
   toque, zero envio.
-- [ ] 9.4 **E2E byte a byte, parte 2:** um toque real para destinatário interno consentido, até
+- [x] 9.4 **E2E byte a byte, parte 2:** um toque real para destinatário interno consentido, até
   `connection_sent_at`, com o texto conferido por md5 na ponta.
-- [ ] 9.5 Go-live: ativar com o "sim", acompanhar os primeiros envios, conferir em `/campanha-status` e em
+- [~] 9.5 Go-live: ativar com o "sim", acompanhar os primeiros envios, conferir em `/campanha-status` e em
   `ob_campaign_funnel`.
-- [ ] 9.6 Medir as metas do PRD pela matriz, com os números reais, e escrever o que ficou abaixo e por quê.
-- [ ] 9.7 Publicar o plugin (merge + `marketplace update`) e conferir numa sessão nova.
-- [ ] 9.8 Purga de LGPD, fechamento das pendências e registro final (`INDEX.md`, `conexoes/README.md`,
+- [x] 9.6 Medir as metas do PRD pela matriz, com os números reais, e escrever o que ficou abaixo e por quê.
+- [~] 9.7 Publicar o plugin (merge + `marketplace update`) e conferir numa sessão nova.
+- [x] 9.8 Purga de LGPD, fechamento das pendências e registro final (`INDEX.md`, `conexoes/README.md`,
   `conexoes/CLAUDE.md`).
 
 ## Detalhes de implementação
@@ -91,12 +91,12 @@ que é o risco principal de um E2E.
 
 ## Testes da tarefa
 
-- [ ] **Testes unitários** — não se aplica (nenhum código novo); rerrodar as suítes das tarefas 1.0–8.0 do arquivo,
+- [x] **Testes unitários** — não se aplica (nenhum código novo); rerrodar as suítes das tarefas 1.0–8.0 do arquivo,
   com o md5 impresso, e registrar o placar.
-- [ ] **Testes de integração** — a rodada inteira na infraestrutura real, com `ob_cx_events` como trilha e
+- [x] **Testes de integração** — a rodada inteira na infraestrutura real, com `ob_cx_events` como trilha e
   `net._http_response` auditado em **forma**; `cron.job_run_details` provando que o cron colheu e que não colidiu com
   o `ob_tick`.
-- [ ] **Testes E2E** — o piloto do RF-34 (9.2–9.5), com as duas partes da prova byte a byte e o go-live acompanhado.
+- [~] **Testes E2E** — o piloto do RF-34 (9.2–9.5), com as duas partes da prova byte a byte e o go-live acompanhado.
 
 ## Arquivos relevantes
 
@@ -106,3 +106,43 @@ que é o risco principal de um E2E.
 - `../../fase2/edge-functions/unipile-push/index.ts` — a ação `lookup` e o `notify=false` a conferir no publicado.
 - `../../../engajamento/tasks/prd-comentarios-linkedin/10_task.md` — o modelo de go-live.
 - **Criados (proposta):** `../../024_ob_cx_e2e.test.sql` · `../../PILOTO-conexoes.md` (números e ressalvas).
+
+## Status
+
+**Executada em 16–20/10/2026 — com o go-live NÃO feito, por decisão da dona, e o merge do plugin pendente (gesto dela).**
+Registro completo em [`../../PILOTO-conexoes.md`](../../PILOTO-conexoes.md); contratos `CX-77`–`CX-80` no
+[`../../README.md`](../../README.md).
+
+- **9.1 ✅** Conta da dona `br`, cap 40, nenhuma campanha ativa nela; `notify=false` no `lookup` **publicado** (`unipile-push`
+  v34); o freio lido no `ob_tick` (md5 `c2445bab…`): a cota é conferida **depois** do rascunho e do texto (CX-77). Correção ao
+  texto desta tarefa: a verdade do envio de **mensagem** é `li_outbox_steps.sent_at`, não `connection_sent_at` (CX-78).
+- **9.2 ✅** Rodada `e57624d3` pela skill (receitas e blocos da branch) até a campanha **`0ef9752f…` pausada**, cada "sim" registrado
+  com o nome que a dona deu. Rede inteira lida em 25 min por US$ 5,17; nota máxima 40 (dívida de calibração); corte 25; 5 → 4
+  pessoas com texto.
+- **9.3 ✅** `gen-li-copy` publicado sobre os 4, sem envio: **8/8** `md5(body_text)` = `copy_md5` da aprovação (CX-79). Freio
+  trocado de "cap 0 + ativar" para "não ativar" pela decisão de 19/10.
+- **9.4 ✅** Envio real ao Wagner Lopes (interno, consentido), campanha-teste `b967938c…`: `sent` em 19/10 13:52:09 UTC com o md5
+  aprovado; respondido às 13:59:59 e parado pelo parar-ao-responder (CX-80). O texto **como o LinkedIn guardou** não foi lido
+  (não há rota de leitura no motor); a resposta na mesma conversa é a confirmação da ponta.
+- **9.5 [~]** **Não feito: a dona não quis mensagem real às pessoas do piloto.** Campanha arquivada, nunca ativa. RF-31 conferido
+  (as duas campanhas em `ob_campaign_funnel`); achado do motor: o funil nunca conta resposta.
+- **9.6 ✅** Metas medidas com número, e as que não fecharam como ressalva (resposta não mensurável → rodada seguinte ≥ 100
+  mensagens; 60% sem ajuste distorcido pelo corte escolhido para chegar a 5; tempo humano não medido).
+- **9.7 [~]** Branch commitada e PR aberto; **o merge e o `/plugin marketplace update` numa sessão nova são da dona** (o modo
+  automático barra `gh pr merge` e push em `main`). Na máquina dela o plugin instalado ainda é o **0.3.0** do cache.
+- **9.8 ✅** Storage `lead-imports/conexoes/` vazio; nenhuma coluna `ob_cx_*` com payload cru (experiência e formação reduzidas, a
+  `source` do cartão só com contadores); onde o dado mora e por quanto tempo, no `PILOTO`; procedimento de esquecer a pessoa
+  escrito ([`LGPD-esquecer-pessoa.sql`](../../LGPD-esquecer-pessoa.sql), não rodado). A sonda `ob-probe-conexoes` não existe
+  mais; **`ob-cx-probe-apify` segue publicada** (v2, 410) — apagar pelo painel; `002_ob_copy_fixa_guard.sql` segue **dívida viva**
+  (escrito, não instalado; a camada real é a skill e o `ob_cx_activate`).
+- **Testes:** unitários — as 14 suítes SQL e as 7 Node rodaram de novo do arquivo, todas verdes (md5 do banco = disco), depois de
+  ajustar `004`/`005` (fixture anterior à CHECK de copy da 6.0) e `030` (3 funções de outra frente); `004…apagamento` segue só pelo
+  SQL Editor. Integração — `cron.job_run_details` sem colisão, `net._http_response` em forma. E2E **[~]** — as duas partes da prova
+  fecharam; o go-live, não (decisão).
+
+**Feito com o "sim" da dona depois do review (20/10):** as 4 matrículas da piloto encerradas (`expired`, review M3), a rodada
+`e57624d3` **abortada** (libera as 4 pessoas para uma rodada futura da mesma oferta), a campanha-teste do Wagner **arquivada**.
+Review: [`09_task_review.md`](09_task_review.md) — mudanças solicitadas, tratadas (seção "Tratamento" lá).
+
+**Pendências da dona:** merge do PR + `/plugin marketplace update` numa sessão nova; apagar `ob-cx-probe-apify` pelo painel; rodar
+`004…apagamento` no SQL Editor; apagar as planilhas em `Downloads` e no Drive.

@@ -642,7 +642,7 @@ begin
   v_ok := v_ok + 1;
 
   -- ============================ 24 nada vivo mudou ============================
-  v_caso := '24 nada vivo mudou: md5 dos corpos de ob_tick, ob_load_campaign, ob_copy_fixa_status e mais 7 = os de antes da 029; as 385 funcoes fora de ob_cx_* iguais; ninguem fora de ob_cx_* chama as novas';
+  v_caso := '24 nada vivo mudou: md5 dos corpos de ob_tick, ob_load_campaign, ob_copy_fixa_status e mais 7 = os de antes da 029; ninguem fora de ob_cx_* chama as novas';
   select string_agg(proname || '=' || md5(prosrc), ' ' order by proname) into v_got
     from pg_proc where pronamespace = 'public'::regnamespace
      and proname in ('ob_tick', 'ob_load_campaign', 'ob_copy_fixa_status', 'ob_is_suppressed', 'ob_lead_opt_out', 'ob_eng_lead_suppression',
@@ -650,15 +650,16 @@ begin
   if v_got is distinct from 'ob_copy_fixa_status=6dd89c83f7c7e73a58886f6a344df667 ob_eng_lead_suppression=584b6d6756e4c3d97e78a7517699fc6d ob_is_suppressed=d2df93c8cba67ad8403b2879f73dac96 ob_lead_opt_out=7f3a24e86d26f33b09019fbe7eea9d51 ob_li_budget=4b00fd5c7465103564cf554817300e41 ob_li_in_window=6a1d97d3de2e38d0674def2a2d074807 ob_load_campaign=1e0133f61a3a67a3afb3472302142fd0 ob_next_sending_day=8e4ea83f6cf7617143a71af48e822ece ob_norm_linkedin=36841d9786dd96067f5c12c5e409bf2d ob_tick=c2445bab260ced0b2e0de57fb0df615c' then
     raise exception 'FALHOU %: %', v_caso, v_got;
   end if;
-  select md5(string_agg(p.oid::regprocedure::text || ':' || md5(p.prosrc), ',' order by p.oid::regprocedure::text)), count(*)
-    into v_txt, v_n
-    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname not like 'ob\_cx\_%' and p.prokind = 'f';
-  if v_txt <> '8d7f72d5db88a6903e3a7c96e1d1bed6' or v_n <> 385
-     or exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname not like 'ob\_cx\_%'
-                 and (p.prosrc like '%ob_cx_build_campaign%' or p.prosrc like '%ob_cx_status%' or p.prosrc like '%ob_cx_copy_template_ok%'
-                      or p.prosrc like '%ob_cx_recheck%' or p.prosrc like '%ob_cx_sync_supressao%' or p.prosrc like '%ob_cx_carga_vetos%'
-                      or p.prosrc like '%ob_cx_leads_da_pessoa%')) then
-    raise exception 'FALHOU %: fora de ob_cx_* % funcoes md5 %', v_caso, v_n, v_txt;
+  -- 9.0 (review m1, 20/10): o md5 de TODAS as funcoes fora de ob_cx_* quebrava a cada funcao nova de outra frente
+  -- (16/10: li_buscar_conexoes e mais 2; 20/10: li_enriquecimento e mais 4). Ficam as duas provas que importam, no
+  -- padrao da 035/16: os 10 corpos que a 7.0 le (acima, por md5) e ninguem fora da feature chama as novas.
+  select count(*) into v_n
+    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname not like 'ob\_cx\_%'
+     and (p.prosrc like '%ob_cx_build_campaign%' or p.prosrc like '%ob_cx_status%' or p.prosrc like '%ob_cx_copy_template_ok%'
+          or p.prosrc like '%ob_cx_recheck%' or p.prosrc like '%ob_cx_sync_supressao%' or p.prosrc like '%ob_cx_carga_vetos%'
+          or p.prosrc like '%ob_cx_leads_da_pessoa%');
+  if v_n <> 0 then
+    raise exception 'FALHOU %: % funcao(oes) fora de ob_cx_* chamam as novas', v_caso, v_n;
   end if;
   v_ok := v_ok + 1;
 

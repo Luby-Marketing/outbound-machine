@@ -22,9 +22,11 @@ para ele ler tudo e só então cria a campanha no motor `ob_*` e dispara pelo Li
 | [`edge-functions/ob-cx-ai/index.ts`](edge-functions/ob-cx-ai/index.ts) | A edge da IA — `score` (5.0), **`voice`** e **`copy`** (6.0); snapshot do publicado (**v7**, com o review da 6.0, md5 `46b16ee8…`, conferido pela CLI) |
 | [`edge-functions/ob-cx-sheet/index.ts`](edge-functions/ob-cx-sheet/index.ts) | A edge das **planilhas** — `export`/`create-upload`/`import`/`purge`, fases `revisao1` (5.0) e **`revisao2`** (6.0); snapshot do publicado (**v4**, com o review da 6.0, md5 `63ed4da9…`, conferido pela CLI) |
 | [`edge-functions/ob-cx-probe-apify/index.ts`](edge-functions/ob-cx-probe-apify/index.ts) | A **sonda temporária da 3.1** — **desativada** em 15/10 (a v2 publicada só responde 410); a v1 das provas (preço, ligação pessoa → empresa, teto mínimo) fica em [`sonda-v1.ts`](edge-functions/ob-cx-probe-apify/sonda-v1.ts). **A apagar pelo painel** |
+| [`PILOTO-conexoes.md`](PILOTO-conexoes.md) · [`PILOTO-parte2-wagner.sql`](PILOTO-parte2-wagner.sql) | O registro do **piloto da 9.0** (terreno, metas, as duas partes da prova) e o SQL da campanha-teste do envio real |
+| [`LGPD-esquecer-pessoa.sql`](LGPD-esquecer-pessoa.sql) | O procedimento de **esquecer a pessoa** (simula por padrão, SQL Editor, não rodado) |
 | [`edge-functions/ob-probe-conexoes/index.ts`](edge-functions/ob-probe-conexoes/index.ts) | A **sonda** da prova de premissa — **já apagada** do projeto (2.7, conferido em 14/10); o arquivo fica como registro da prova |
 
-**Estado em 2026-10-16: o plano está fechado e a construção está em curso (tarefas 1.0 a 8.0 entregues; falta a 9.0 — o piloto, o go-live e a publicação do plugin).** Existem o PRD, a
+**Estado em 2026-10-20: tarefas 1.0 a 9.0 executadas. O piloto rodou e a prova do RF-21 fechou; o go-live NÃO aconteceu, por decisão da dona; o merge da branch do plugin 0.7.0 é gesto dela.** Existem o PRD, a
 [especificação técnica](tasks/prd-campanha-conexoes/techspec.md), as [9 tarefas](tasks/prd-campanha-conexoes/tasks.md)
 com a [revisão do plano](tasks/prd-campanha-conexoes/revisao-do-plano.md) já tratada, e o
 [`README.md`](README.md) com os contratos `CX-NN` e as dívidas. No banco, a **trava da copy fixa**
@@ -66,6 +68,20 @@ skill de criar campanha e na base. Suítes `035` (receita × banco) e `036` (Nod
 pela mesma conferência (retomada), a ativação confere o texto de cada lead contra o aprovado, e o não-contatar resolve o link
 `/in/ACoA…` e diz em quais outras campanhas a pessoa segue. ⚠️ Fora do escopo, registrado no README: a tabela
 `li_first_connections` (com `raw jsonb` das conexões) entrou no banco em 16/10 sem arquivo neste repositório.
+
+**Tarefa 9.0 (16–20/10) — o piloto, a prova byte a byte e o fechamento** ([`PILOTO-conexoes.md`](PILOTO-conexoes.md), contratos
+`CX-77`–`CX-80` no README). A rodada `e57624d3` rodou pela skill até a campanha pausada: rede inteira lida em **25 min por
+US$ 5,17**, nota de 662 pessoas (**máximo 40** — o corte padrão 70 não deixaria ninguém; a dona usou 25), revisões com 5 e 4
+pessoas, campanha **`[PILOTO] Conexões Karime – Legado – Out/26`** (`0ef9752f…`), total **US$ 6,54**. **A dona decidiu que nenhuma
+mensagem real vai às pessoas do piloto:** a campanha nunca foi ativada e está **arquivada**. A prova saiu em duas partes: o
+`gen-li-copy` publicado sobre os 4, sem envio — **8/8 md5 iguais à aprovação**; e um toque **real** para o Wagner Lopes (interno,
+consentido, campanha-teste `b967938c…` fora da rodada, porque a Luby está no `block_company`) — **enviado em 19/10 13:52 UTC com o
+md5 aprovado**, respondido 8 min depois, e a matrícula parada pelo parar-ao-responder. As suítes 1.0–8.0 rodaram de novo do
+arquivo: as 14 SQL e as 7 Node verdes, depois de ajustar fixtures velhas na `004`/`005` (a CHECK de copy da 6.0) e de excluir da `030` as 3
+funções da frente `li_first_connections`. ⚠️ Achados que viraram dívida: a calibração da nota e a barreira (30% sem nota), o
+`ob_campaign_funnel` do motor que nunca conta resposta, o `gen-li-copy` sem segredo. O procedimento de esquecer a pessoa está em
+[`LGPD-esquecer-pessoa.sql`](LGPD-esquecer-pessoa.sql) (não rodado). Pendências da dona: apagar a sonda `ob-cx-probe-apify` pelo painel,
+rodar `004…apagamento` no SQL Editor, o merge do PR e o `/plugin marketplace update`.
 
 ## A prova de premissa (RF-33) — o registro
 
