@@ -18,6 +18,13 @@
 -- Como rodar: no envelope de md5 do README (execute_sql) ou colado no SQL Editor. Fixture SINTETICA (conta de teste
 -- em li_senders, rodadas pela RPC, prefixo zzt35) e TERMINA SEMPRE EM `raise exception`: o placar sai na mensagem e
 -- tudo volta atras. Nao remove linha nenhuma. Nenhuma chamada externa sai daqui. Rodar FORA de minuto par.
+--
+-- 21/10/2026 (tarefa 1.0 de prd-site-empresa-e-ofertas, 039c): o upsert do catalogo passou ao FORMATO 2. Mudaram a
+-- linha dele em c_rpcs, o bloco do upsert em c_rec (o que a receita §2 vai trazer na 8.0) e os placeholders novos
+-- (<setor da lista>, <MERCADO>, <funcionarios>, <perfil|empresa|site>, <forte|medio>), trocados por valores validos
+-- ANTES da troca generica - um setor 'suite-035' seria recusado (setor_fora_da_lista). No review da 1.0 a receita
+-- (§0/§1/§2) foi adiantada para o formato 2 e o bloco 3 (o catalogo) passou a listar as colunas novas: o elo byte a
+-- byte da 036 voltou a fechar.
 -- =============================================================================
 do $suite$
 declare
@@ -25,7 +32,7 @@ declare
 
   -- >>> A TABELA §0 DA RECEITA (a 036 prova que e o mesmo conjunto, linha a linha)
   c_rpcs constant text[] := array[
-    'ob_offers_luby_upsert(p_id text, p_name text, p_resolve text, p_para_quem text, p_sinais text[], p_contraindicacoes text[], p_by text, p_dry_run boolean)',
+    'ob_offers_luby_upsert(p_id text, p_name text, p_resolve text, p_setores text[], p_porte_minimo jsonb, p_cargos_decidem text[], p_cargos_influenciam text[], p_sinais jsonb, p_contraindicacoes text[], p_mercados text[], p_by text, p_dry_run boolean)',
     'ob_offers_luby_disable(p_id text, p_by text, p_dry_run boolean)',
     'ob_cx_round_create(p_account text, p_offer_id text, p_language text, p_budget_usd numeric, p_created_by text, p_cut_score integer, p_dry_run boolean)',
     'ob_cx_enrich_plan(p_round_id uuid)',
@@ -55,7 +62,8 @@ $rec$select s.unipile_account_id, s.display_name, s.market, s.active, s.daily_me
   from li_senders s left join li_market_config m on m.market = s.market
  where s.active
  order by s.display_name;$rec$,
-$rec$select id, name, version, active, resolve, para_quem, sinais, contraindicacoes, updated_by, updated_at
+$rec$select id, name, version, active, resolve, setores, porte_minimo, cargos_decidem, cargos_influenciam,
+       sinais_v2 as sinais, contraindicacoes, mercados, updated_by, updated_at
   from ob_offers_luby
  order by active desc, name;$rec$,
 $rec$select s.round_id, s.conta, s.oferta, s.language, s.phase, s.idade_da_fase, s.created_by, s.created_at,
@@ -66,8 +74,11 @@ $rec$select s.round_id, s.conta, s.oferta, s.language, s.phase, s.idade_da_fase,
  order by s.created_at desc;$rec$,
 $rec$select ob_offers_luby_upsert(
   p_id => '<id-minusculo-com-hifen>', p_name => '<nome>', p_resolve => '<o que resolve>',
-  p_para_quem => '<para quem>', p_sinais => array['<sinal 1>', '<sinal 2>'],
-  p_contraindicacoes => array['<contraindicação 1>'], p_by => '<quem pediu>', p_dry_run => true);$rec$,
+  p_setores => array['<setor da lista>'], p_porte_minimo => '{"<MERCADO>": <funcionarios>}'::jsonb,
+  p_cargos_decidem => array['<cargo que decide>'], p_cargos_influenciam => array['<cargo que influencia>'],
+  p_sinais => '[{"texto": "<sinal>", "onde": "<perfil|empresa|site>", "peso": "<forte|medio>"}]'::jsonb,
+  p_contraindicacoes => array['<contraindicação 1>'], p_mercados => array['<MERCADO>'],
+  p_by => '<quem pediu>', p_dry_run => true);$rec$,
 $rec$select ob_offers_luby_disable(p_id => '<id>', p_by => '<quem pediu>', p_dry_run => true);$rec$,
 $rec$select ob_cx_round_create(
   p_account => '<unipile_account_id>', p_offer_id => '<id da oferta>', p_language => '<pt-BR|en-US>',
@@ -296,6 +307,12 @@ begin
     v_sql := replace(v_sql, '<N>', '2');
     v_sql := replace(v_sql, '<D>', '4');
     v_sql := replace(v_sql, '<link do perfil>', 'https://www.linkedin.com/in/zzt35-a/');
+    -- formato 2 do catalogo (039c): valores validos, antes da troca generica
+    v_sql := replace(v_sql, '<setor da lista>', 'software_produto');
+    v_sql := replace(v_sql, '<MERCADO>', 'BR');
+    v_sql := replace(v_sql, '<funcionarios>', '200');
+    v_sql := replace(v_sql, '<perfil|empresa|site>', 'perfil');
+    v_sql := replace(v_sql, '<forte|medio>', 'forte');
     v_sql := regexp_replace(v_sql, '<[^<>]*>', 'suite-035', 'g');   -- os textos livres (<nome>, <quem pediu>, ...)
     v_got := pg_temp._t35_desfaz(v_sql);
     if c_esperado[v_i] = 'OK' and v_got not like 'OK%' then

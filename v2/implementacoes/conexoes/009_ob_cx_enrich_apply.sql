@@ -1447,6 +1447,8 @@ $$;
 -- -----------------------------------------------------------------------------
 -- Dia em America/Sao_Paulo (a dona le em horario de Brasilia). Run entra no dia em que foi
 -- COLHIDO (quando o custo real e conhecido); run aberto aparece com o teto preso.
+-- ATENCAO (21/10): esta e a versao da 3.0. O ESTADO ATUAL da view (+ o ramo da leitura do site, crawl4ai_* e
+-- openrouter_site_*) esta em 041_ob_cx_site_funcoes.sql (migration ob_cx_site_v1b_funcoes).
 create or replace view public.ob_cx_cost_daily
 with (security_invoker = true)
 as

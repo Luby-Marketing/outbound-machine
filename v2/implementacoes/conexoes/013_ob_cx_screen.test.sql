@@ -86,9 +86,11 @@ begin
   -- ============================ fixture ============================
   insert into public.li_senders (unipile_account_id, display_name, market, active)
   values (v_acc, '[TESTE] cx 013', 'br', true);
+  -- 21/10/2026 (039c): o upsert do FORMATO 2
   perform public.ob_offers_luby_upsert('zzt13-outra', 'Oferta de teste 013', 'Resolve um problema de teste',
-                                       'Para quem testa a suite 013', array['sinal de teste'], array['contra de teste'],
-                                       'suite-013', false);
+                                       array['software_produto'], '{"BR": 200}'::jsonb, array['CTO'], null,
+                                       '[{"texto": "sinal de teste", "onde": "perfil", "peso": "forte"}]'::jsonb,
+                                       array['contra de teste'], array['BR'], 'suite-013', false);
 
   v_r0 := (public.ob_cx_round_create(v_acc, 'modernizacao-de-legado', 'pt-BR', null, 'suite-013', null, false)->>'round_id')::uuid;
   v_r1 := (public.ob_cx_round_create(v_acc, 'modernizacao-de-legado', 'pt-BR', null, 'suite-013', null, false)->>'round_id')::uuid;

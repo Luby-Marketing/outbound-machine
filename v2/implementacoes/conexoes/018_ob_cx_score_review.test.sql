@@ -194,8 +194,11 @@ begin
   v_caso := '03 claim reserva o lote, o 2o lote nao repete item, e a oferta e o SNAPSHOT da rodada (nao o catalogo)';
   select offer_snapshot into v_snap from public.ob_cx_rounds where id = v_r1;
   -- edita o catalogo depois da rodada criada: a rodada nao pode mudar (RF-14)
+  -- 21/10/2026 (039c): o upsert do FORMATO 2
   perform public.ob_offers_luby_upsert('modernizacao-de-legado', 'Oferta EDITADA pela suite 018', 'resolve outra coisa',
-                                       'outro publico', array['outro sinal'], array['outra contra'], 'suite-018', false);
+                                       array['seguros'], '{"BR": 1}'::jsonb, array['outro publico'], null,
+                                       '[{"texto": "outro sinal", "onde": "perfil", "peso": "forte"}]'::jsonb,
+                                       array['outra contra'], array['BR'], 'suite-018', false);
   v_j := public.ob_cx_score_claim(v_r1, 3, 'suite-018', false);
   v_j2 := public.ob_cx_score_claim(v_r1, 10, 'suite-018', false);
   if jsonb_array_length(v_j->'itens') <> 3 or jsonb_array_length(v_j2->'itens') <> 4

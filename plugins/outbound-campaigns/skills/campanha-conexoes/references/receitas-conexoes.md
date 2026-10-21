@@ -12,7 +12,7 @@ frases de `mensagens-conexoes.md`. O contrato do motor (campanha, sequência, co
 
 | RPC | Assinatura |
 |---|---|
-| `ob_offers_luby_upsert` | `(p_id text, p_name text, p_resolve text, p_para_quem text, p_sinais text[], p_contraindicacoes text[], p_by text, p_dry_run boolean)` |
+| `ob_offers_luby_upsert` | `(p_id text, p_name text, p_resolve text, p_setores text[], p_porte_minimo jsonb, p_cargos_decidem text[], p_cargos_influenciam text[], p_sinais jsonb, p_contraindicacoes text[], p_mercados text[], p_by text, p_dry_run boolean)` |
 | `ob_offers_luby_disable` | `(p_id text, p_by text, p_dry_run boolean)` |
 | `ob_cx_round_create` | `(p_account text, p_offer_id text, p_language text, p_budget_usd numeric, p_created_by text, p_cut_score integer, p_dry_run boolean)` |
 | `ob_cx_enrich_plan` | `(p_round_id uuid)` |
@@ -121,7 +121,8 @@ select s.unipile_account_id, s.display_name, s.market, s.active, s.daily_message
 **O catálogo de ofertas:**
 
 ```sql
-select id, name, version, active, resolve, para_quem, sinais, contraindicacoes, updated_by, updated_at
+select id, name, version, active, resolve, setores, porte_minimo, cargos_decidem, cargos_influenciam,
+       sinais_v2 as sinais, contraindicacoes, mercados, updated_by, updated_at
   from ob_offers_luby
  order by active desc, name;
 ```
@@ -145,14 +146,22 @@ select s.round_id, s.conta, s.oferta, s.language, s.phase, s.idade_da_fase, s.cr
 ```sql
 select ob_offers_luby_upsert(
   p_id => '<id-minusculo-com-hifen>', p_name => '<nome>', p_resolve => '<o que resolve>',
-  p_para_quem => '<para quem>', p_sinais => array['<sinal 1>', '<sinal 2>'],
-  p_contraindicacoes => array['<contraindicação 1>'], p_by => '<quem pediu>', p_dry_run => true);
+  p_setores => array['<setor da lista>'], p_porte_minimo => '{"<MERCADO>": <funcionarios>}'::jsonb,
+  p_cargos_decidem => array['<cargo que decide>'], p_cargos_influenciam => array['<cargo que influencia>'],
+  p_sinais => '[{"texto": "<sinal>", "onde": "<perfil|empresa|site>", "peso": "<forte|medio>"}]'::jsonb,
+  p_contraindicacoes => array['<contraindicação 1>'], p_mercados => array['<MERCADO>'],
+  p_by => '<quem pediu>', p_dry_run => true);
 ```
 
-Volta `acao` (`criada` · `editada` · `sem_mudanca` · `reativada`), a `version` e um `aviso` (a edição só vale
-da próxima rodada em diante). Gravar: o mesmo com
-`p_dry_run => false`. **Os seis campos são obrigatórios** — `oferta_incompleta` lista todos os que faltam de
-uma vez, para você perguntar só eles.
+Volta `acao` (`criada` · `editada` · `sem_mudanca` · `reativada`), a `version`, a `oferta` como vai ficar e um
+`aviso` (a edição só vale da próxima rodada em diante). Gravar: o mesmo com
+`p_dry_run => false`. **São obrigatórios** id, nome, o que resolve, setores, cargos que decidem, sinais,
+contraindicações, mercados e quem pediu — `oferta_incompleta` lista todos os que faltam de uma vez, para você
+perguntar só eles; `p_porte_minimo` e `p_cargos_influenciam` podem ir nulos. Setores só da lista `ob_cx_setores`,
+mercados só da lista `ob_cx_mercados` (código do país), sinais com `onde` e `peso`, e contraindicação escrita como
+algo que se vê — senão `setor_fora_da_lista`, `mercado_invalido`, `sinal_invalido` ou `contraindicacao_como_ausencia`.
+*(Formato 2 do catálogo, adiantado da 8.0 no review da 1.0 de `prd-site-empresa-e-ofertas`; a conversa — `OFERTA-CAMPOS`
+e `OFERTA-CONFIRMA` — continua a da 0.7.0 até a 8.0.)*
 
 **Desativar** (não apaga e não toca rodada nem campanha que já usa a oferta):
 
