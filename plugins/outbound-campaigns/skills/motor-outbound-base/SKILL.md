@@ -4,14 +4,15 @@ description: >-
   Base do motor de outbound da Luby (ob_*, Supabase nearsmart pbvjsixlqnuzcnqahbxu): contrato das tabelas e dos
   tipos de toque, receitas SQL, guia de copy/idioma, contrato de CSV, enriquecimento, e a REGRA DE LINGUAGEM com
   o usuário. Esta é a skill-base — as skills criar-campanha-outbound, adicionar-leads-campanha,
-  status-campanha-outbound, bloqueio-empresas, engajamento e lista-cold-call carregam ELA PRIMEIRO. Triggers:
-  contrato do motor ob_*, como funciona a outbound machine, receitas de campanha, referência do motor de campanhas.
+  status-campanha-outbound, bloqueio-empresas, engajamento, lista-cold-call e campanha-conexoes
+  carregam ELA PRIMEIRO. Triggers: contrato do motor ob_*, como funciona a outbound machine, receitas de campanha,
+  referência do motor de campanhas.
 ---
 
 # Base do motor de outbound (`ob_*`)
 
 Skill-base do plugin `outbound-campaigns`. As skills de tarefa (criar / adicionar leads / status / bloqueio /
-engajamento / lista de ligação) **carregam esta skill primeiro** para ter o contrato do motor e a forma certa de
+engajamento / lista de ligação / campanha das conexões) **carregam esta skill primeiro** para ter o contrato do motor e a forma certa de
 falar com o usuário.
 
 **Projeto-alvo:** Supabase `pbvjsixlqnuzcnqahbxu` (nearsmart), sempre via `execute_sql`. Nunca outro projeto.
@@ -46,12 +47,14 @@ com um default como ponto de partida. Vale para TODAS as skills do plugin.
 3. **Cobertura exige o dado:** toque de e-mail só roda com `email`; de LinkedIn só com `linkedin_url`.
    Multicanal exige os dois no lead.
 4. **Idioma da copy** (defina SEMPRE explícito por mercado — não confie no default):
-   - LinkedIn: usa `content.language` do toque; sem isso, vem do mercado do sender (as 6 contas são `us` → cai
-     em **inglês**).
+   - LinkedIn: usa `content.language` do toque; sem isso, vem do mercado do sender (`li_senders.market`: `br` →
+     português, senão inglês). Quase todas as contas ativas são `us` — leia `li_senders.market` da conta, não
+     suponha → na maioria, cai em **inglês**.
    - E-mail: usa `content.language`; sem isso, **cai em inglês fixo** (não deriva de mercado). ⇒ e-mail em PT-BR
      **só sai se você setar `content.language='pt-BR'`**.
    Regra: em campanha US → `language:'en-US'`; BR → `language:'pt-BR'`, em TODO toque de mensagem.
-5. **No report, a verdade de envio do LinkedIn é `connection_sent_at`**, não o contador `dispatched` (que conta
+5. **No report, a verdade de envio do LinkedIn é `connection_sent_at` para CONVITE e `li_outbox_steps.sent_at`
+   para MENSAGEM** (campanha só de mensagens tem zero no primeiro), não o contador `dispatched` (que conta
    lookup, não envio).
 6. **A lista de bloqueio não é aplicada pelo motor no envio.** Ela é conferida em **dois momentos**: na
    **entrada de leads** (criar campanha / adicionar leads) e ao **bloquear uma empresa** (varredura de quem já
@@ -67,6 +70,11 @@ com um default como ponto de partida. Vale para TODAS as skills do plugin.
    irreversível** (não há rota de apagar; só a pessoa dona do perfil remove, à mão) e o resumo do RF-42 antes
    de ativar é obrigatório. Desligar a chave numa campanha no ar **não para: pula** os passos e avança a
    matrícula.
+8. **Copy pré-aprovada (texto fixo por pessoa) se confere com TRÊS números, nunca com um.** Depois de carregar e
+   antes de ativar: `ob_copy_fixa_status` tem de dar `passos_template` = número de toques de texto fixo,
+   `bloqueia = 0` e um token por passo (`tokens` não vazio). `bloqueia = 0` sozinho é verdadeiro também quando nenhum passo foi
+   reconhecido como texto fixo (falta `content.prompt_id` no toque) ou quando a chave tem hífen — e aí a
+   mensagem sai reescrita pela IA ou com a chave literal. Detalhe em `contrato-motor.md` › "Copy pré-aprovada".
 
 ## O que este plugin NÃO faz
 Não mexe na campanha **Talent Pool** ao vivo (tem RUNBOOK próprio). Não faz e-mail marketing em massa

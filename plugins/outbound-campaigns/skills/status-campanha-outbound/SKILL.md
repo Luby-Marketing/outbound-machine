@@ -20,8 +20,10 @@ description: >-
    "enrollment/outbox/connection_sent_at" ou nomes de tabela. Só leitura — não altera nada. Projeto:
    `pbvjsixlqnuzcnqahbxu`, via `execute_sql` (bastidor).
 
-> **Verdade de envio do LinkedIn = `connection_sent_at`**, não o `dispatched` (que conta lookup). Isto é
-> bastidor — no report, diga "convites enviados".
+> **Verdade de envio do LinkedIn:** **convite** = `li_outbox.connection_sent_at`; **mensagem** =
+> `li_outbox_steps.sent_at` (ação `message`/`inmail`) — `connection_sent_at` só existe para convite, e campanha
+> só de mensagens (as de conexões de 1º grau) teria **zero** por ele. Nunca o `dispatched` do tick (que conta
+> lookup). Isto é bastidor — no report, diga "convites enviados" e "mensagens enviadas".
 
 ---
 
@@ -41,10 +43,18 @@ Descubra os canais da campanha (pelos toques) e colete só o que se aplica. Cons
 -- pessoas por situação
 SELECT status, count(*) FROM public.ob_enrollments WHERE campaign_id='<CAMP>' GROUP BY status ORDER BY 2 DESC;
 
--- LinkedIn: a verdade de envio
-SELECT count(connection_sent_at) convites, count(connection_accepted_at) aceites, count(replied_at) respostas
-FROM public.li_outbox
-WHERE ob_enrollment_id IN (SELECT id FROM public.ob_enrollments WHERE campaign_id='<CAMP>');
+-- LinkedIn: a verdade de envio (convite por connection_sent_at; MENSAGEM por li_outbox_steps.sent_at)
+SELECT count(o.connection_sent_at) convites, count(o.connection_accepted_at) aceites,
+       count(DISTINCT o.id) FILTER (WHERE EXISTS (SELECT 1 FROM public.li_outbox_steps s WHERE s.outbox_id = o.id
+                                                   AND s.action IN ('message','inmail') AND s.sent_at IS NOT NULL)) pessoas_com_mensagem,
+       count(o.replied_at) respostas
+FROM public.li_outbox o
+WHERE o.ob_enrollment_id IN (SELECT id FROM public.ob_enrollments WHERE campaign_id='<CAMP>');
+
+SELECT count(*) mensagens_enviadas
+FROM public.li_outbox_steps s JOIN public.li_outbox o ON o.id = s.outbox_id
+WHERE s.action IN ('message','inmail') AND s.sent_at IS NOT NULL
+  AND o.ob_enrollment_id IN (SELECT id FROM public.ob_enrollments WHERE campaign_id='<CAMP>');
 
 -- E-mail: por situação do envio
 SELECT status, count(*) FROM public.email_outbox
@@ -68,7 +78,7 @@ ou `linkedin_comment_post` na sequência), colete também o status deles — uma
 Monte um relatório legível com **taxas**, não só contagens, e uma interpretação curta. Exemplo de tom:
 
 > **Campanha "Squads US" — no ar desde 20/07**
-> LinkedIn: 120 convites enviados · 14 aceitaram (12%) · 3 responderam.
+> LinkedIn: 120 convites enviados · 14 aceitaram (12%) · 9 mensagens enviadas · 3 responderam.
 > E-mail: 300 enviados · 288 entregues · 9 cliques · 2 respostas · 1 bounce (0,3%).
 > Pessoas: 400 na campanha (260 aguardando, 120 em andamento, 20 concluídas).
 > **Leitura:** saudável. O ritmo está limitado pelo limite semanal dos perfis de LinkedIn — por isso ainda tem

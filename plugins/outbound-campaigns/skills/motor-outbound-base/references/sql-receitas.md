@@ -271,8 +271,34 @@ VALUES ('<slug>', '<linkedin|email>', 'ai', 'openai/gpt-4o-mini', <subject/nota:
 ```sql
 INSERT INTO prompts (id, prompt) VALUES ('<slug>','placeholder (template usa prompt_configs)');
 INSERT INTO prompt_configs (prompt_id, channel, mode, template_note, template_message, note_char_limit, msg_char_limit, active)
-VALUES ('<slug>','linkedin','template','<nota, se convite>','Oi {firstName}, ... {company} ...', 300, 500, true);
+VALUES ('<slug>','linkedin','template','<nota, se convite>','Oi {firstName}, ... {company} ...', 300, <SEMPRE EXPLÍCITO>, true);
 ```
+> ⚠️ **Nunca omita `msg_char_limit`.** O default é **500** e o gerador corta nele **em silêncio** — sem erro,
+> sem log, sem aparecer em lugar nenhum. Calcule do conteúdo real: **maior texto renderizado + ~10% de folga**.
+> O LinkedIn aceita ~8.000 caracteres numa mensagem para conexão de 1º grau, então esse limite é nosso, não
+> da plataforma. Lembre que o token encolhe ou cresce na substituição: template de 464 caracteres com
+> `{company}` pode passar de 500 num nome de empresa longo.
+
+**LinkedIn, copy PRÉ-APROVADA por pessoa** — texto revisado por humano antes do envio, um por lead
+(contrato completo em `contrato-motor.md` › "Copy pré-aprovada"). **Três linhas por toque**, a chave só com
+`[A-Za-z0-9_]` (hífen ou acento sai **literal** para o prospect) e com nome próprio da campanha (NUNCA `gancho`
+genérico: `ob_leads.variables` é pool compartilhado e a próxima campanha sobrescreve):
+```sql
+INSERT INTO prompts (id, prompt) VALUES ('<chave>','copy fixa: o texto vem de ob_leads.variables');
+INSERT INTO prompt_configs (prompt_id, channel, mode, template_message, msg_char_limit, active)
+VALUES ('<chave>','linkedin','template','{<chave>}', <ceil(maior_texto × 1,1)>, true);
+-- e no toque (§3): content = {"prompt_id":"<chave>","language":"<pt-BR|en-US>", ...}
+UPDATE ob_leads SET variables = variables || jsonb_build_object('<chave>','<texto exato aprovado>')
+ WHERE id='<lead_id>';
+```
+> As condições, todas silenciosas quando quebradas: `msg_char_limit` ≥ o maior texto do lote; **todo lead com
+> `people_id IS NULL`** (com `people_id` o gerador lê `people`/`targets` e **não** olha `variables` ⇒ mensagem
+> **vazia**); **`content.prompt_id` no toque** (sem ele o gerador usa um prompt de IA e **reescreve** o texto);
+> chave sem hífen. Confira com `select ob_copy_fixa_status('<CAMPAIGN_ID>');` — **três números**:
+> `passos_template` = toques de texto fixo, `bloqueia = 0` e `tokens` não vazio em cada passo. Nunca rode
+> `ob-enrich-leads` num lote de copy pré-aprovada: ele preenche `people_id`.
+> **Para campanha a partir das conexões de 1º grau, não monte isto à mão:** a skill `campanha-conexoes` faz
+> tudo por RPC (§9).
 
 **E-mail, modo template** (Liquid):
 ```sql
@@ -352,6 +378,15 @@ SELECT ob_tick(true, 50, false);
 --  * LinkedIn: a copy é gerada no fluxo; para pré-ver, use um lead de teste (ver o método de validação
 --    do gen-li-copy no histórico do projeto). NÃO gere copy contra leads reais fora do fluxo.
 
+-- ⛔ Campanha com QUALQUER toque de LinkedIn em modo template: confira a copy DEPOIS de carregar e ANTES de
+--    ativar. TRÊS números: passos_template = toques de template, bloqueia = 0 e tokens não vazio em cada
+--    passo. bloqueia = 0 sozinho não prova nada (sem content.prompt_id o passo nem é visto; chave com hífen
+--    não vira token). Pega mensagem vazia (lead com people_id), cortada (maior_texto acima do msg_char_limit),
+--    reescrita pela IA (sem prompt_id) e com a chave literal (hífen) — todas silenciosas no gen-li-copy. Hoje
+--    isto é conferência, não trava: o gatilho existe escrito em v2/implementacoes/conexoes/002, e NÃO está
+--    instalado.
+SELECT ob_copy_fixa_status('<CAMPAIGN_ID>');
+
 -- GO-LIVE (só após confirmação explícita do usuário):
 -- ⛔ Campanha com visitar/curtir/comentar: o "sim" só vale DEPOIS do resumo do RF-42 (§3b (c) + a Fase 7b da
 --    skill de criar). Ativar sem ele é publicar ato irreversível sem consentimento informado.
@@ -398,3 +433,26 @@ Painel (status AO VIVO + snapshot da criação):
 ```sql
 SELECT * FROM public.ob_campaign_overview ORDER BY created_at DESC;
 ```
+
+---
+
+## §9 — Campanha a partir das conexões de 1º grau (skill `campanha-conexoes`)
+
+A rodada que cruza a rede de um perfil com uma oferta **não usa as fases §1–§8 à mão**: ela é feita por RPCs e
+edges próprias (`ob_cx_*`, `ob-cx-*`), que criam a campanha pausada com a copy pré-aprovada, a carga, a
+supressão herdada e as três conferências **dentro do banco**, e ativam por `ob_cx_activate`. As receitas
+dela moram com a skill (`references/receitas-conexoes.md` da `campanha-conexoes`). Daqui, só o que vale para
+qualquer campanha:
+
+```sql
+-- o resumo da rodada (só leitura): conta, oferta, pessoas, idioma, cadência, janela, teto, quando acaba,
+-- quem ficou de fora e por quê, quem está em outra campanha, a reconferência e a conferência da copy fixa
+SELECT ob_cx_status('<ROUND_ID>');
+-- a campanha de uma rodada
+SELECT campaign_id FROM ob_cx_rounds WHERE id = '<ROUND_ID>';
+```
+> Depois de no ar, a campanha é uma campanha `ob_*` como outra qualquer: aparece no `/campanha-status` e para
+> com o mesmo `UPDATE ob_campaigns SET status='paused'` do §7. Pausar segura **só o que não saiu**; mensagem
+> enviada no LinkedIn **não volta**.
+> ⛔ **Mas ela NÃO volta pelo `UPDATE … 'active'` do §7.** Voltar é a skill `campanha-conexoes`: o resumo inteiro e
+> `ob_cx_activate`, que reconfere os três números, o texto de cada pessoa e quem pediu para parar no meio-tempo.

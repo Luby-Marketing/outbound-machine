@@ -347,6 +347,12 @@ Retorno: `{"block_company_id":"…","total_reativadas":9,"campanhas":[…],"avis
 | `criar-campanha-outbound` | **Fase 5a**, entre o `process` e o `confirm` da ingestão |
 | `adicionar-leads-campanha` | **passo 4a**, mesma posição, com confirmação separada da confirmação do lote |
 | `bloqueio-empresas` (`/bloqueio`) | adicionar · remover · consultar, e a varredura ao bloquear |
+| triagem das conexões (`ob_cx_screen`, feature `conexoes/`, tarefa 4.0) | antes da nota de aderência: quem tem lead passa pelo `ob_eng_lead_suppression`; quem não tem cai em `ob_cx_block_match`, que usa **os dois níveis desta §4** sobre o nome da empresa (perfil e página) **e mais um nível "certeza" próprio**: o **domínio do site** da página da empresa (`domain_norm`), porque conexão de LinkedIn não traz e-mail. A paridade do nível "nome" com o dono é provada pela suíte `conexoes/014`. Ver `conexoes/README.md` (CX-42…CX-48) |
+
+> **A própria Luby está na lista desde 14/10/2026** (decisão da Karime na tarefa 4.0 de `conexoes/`): `Luby`
+> (`luby.com.br`) e `Luby US`, motivo `empresa do grupo`. Vale para **todas** as campanhas e para a rotina v1.
+> Efeito colateral: o destinatário interno de teste (`@luby.com.br`) passa a ser `empresa_bloqueada` nos caminhos
+> `ob_eng_*`. "Luby Software do Brasil" normaliza para `luby do brasil` e **não** casa com nenhuma das duas.
 
 A camada de linguagem continua sendo `references/como-falar-com-usuario.md` desta mesma skill-base: esconda
 a máquina (SQL, `staging`, `job_id`), **mostre a decisão de negócio**.

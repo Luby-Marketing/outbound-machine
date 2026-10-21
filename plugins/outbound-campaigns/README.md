@@ -2,7 +2,8 @@
 
 Gerência de campanhas da **Outbound Machine** da Luby (motor `ob_*`, Supabase **nearsmart**
 `pbvjsixlqnuzcnqahbxu`) — para o time criar e operar campanhas de outbound (e-mail, LinkedIn ou multicanal)
-sem tocar em SQL na mão, e para entregar ao comercial a lista de quem ligar.
+sem tocar em SQL na mão, para entregar ao comercial a lista de quem ligar, e para transformar a rede de 1º grau de
+um perfil numa campanha de mensagens revisada por ele.
 
 ## O que tem
 
@@ -13,11 +14,16 @@ sem tocar em SQL na mão, e para entregar ao comercial a lista de quem ligar.
 | `/campanha-status` | `status-campanha-outbound` | Report de andamento (só leitura): funil real por canal, enrollments, erros, taxas. |
 | `/bloqueio` | `bloqueio-empresas` | Mantém a lista de empresas que **não** devem ser prospectadas: bloquear · liberar · consultar. Ao bloquear, varre quem daquela empresa já está em campanha e oferece parar. |
 | `/engajamento` | `engajamento` | Rotina de engajamento no LinkedIn: curtir/reagir nas publicações do próprio lead para aquecê-lo. Criar (parada → carga → **resumo de segurança** → no ar), status, editar e parar. |
+| `/gerar-campanha-conexoes` | `campanha-conexoes` | Campanha a partir das **conexões de 1º grau** de um perfil, cruzadas com **uma oferta** do catálogo: lê a rede, lê os perfis sem usar a conta (custo e tempo antes), tira quem não pode entrar, dá nota, **planilha 1** (quem serve) → cartão de voz → mensagens → **planilha 2** (o que vai ser dito) → campanha pausada → resumo → "sim" → no ar. Também mantém o **catálogo de ofertas**. |
 | `/cold-call [br\|us]` | `lista-cold-call` | Lista de ligação do comercial: quem deu sinal **real** de interesse nas campanhas nos últimos 30 dias, do mais quente ao mais frio, com telefone e motivo. Resumo → planilha ou painel (arquivos na sua máquina) → com o seu "sim", registra a lista como entregue. |
 
 As skills também disparam por linguagem natural (ex.: "criar uma campanha de LinkedIn", "subir mais leads na
 campanha X", "como está a campanha Y", "não prospectar a empresa Z", "curtir os posts dessa lista", "gerar a
-lista de ligação dos EUA").
+lista de ligação dos EUA", "quem da minha rede serve para a oferta de legado").
+
+> O comando e a skill têm **nomes diferentes de propósito** (`/gerar-campanha-conexoes` × `campanha-conexoes`,
+> como `/cold-call` × `lista-cold-call`): com o mesmo nome eles se sombreiam e o pedido em linguagem natural
+> recebia o texto do comando em vez da skill.
 
 ### Sobre o engajamento (`/engajamento`)
 A rotina reage às publicações **do próprio lead** por N dias, com **uma conta fixa por pessoa**, dentro do
@@ -42,6 +48,37 @@ lista dos comentários publicados, os toques pulados e as respostas.
 > ficam de fora), o texto é conferido antes de sair, os limites são baixos (30 visitas / 15 curtidas / **8
 > comentários** por perfil por dia) e a campanha **só vai ao ar depois de um resumo com exemplos reais e um
 > "sim" explícito**. Pausar interrompe o futuro — **não apaga** o que já saiu.
+
+### Sobre a campanha a partir das conexões (`/gerar-campanha-conexoes`, desde a v0.7)
+A rede de 1º grau de um perfil da Luby vira campanha de mensagens **assinada por ele**, cruzada com **uma oferta**
+do catálogo (modernização de legado foi a primeira). A conversa tem **duas paradas de revisão**, e nada sai
+sem as duas:
+
+1. **Quem serve** — uma planilha com quem passou pela nota mínima, a nota, uma frase dizendo por quê e a marca de
+   quem já está em outra campanha ou já respondeu. Tirar a linha é tirar a pessoa. A lista de quem ficou de
+   fora, com o motivo, sai a pedido.
+2. **O que vai ser dito** — a mesma planilha com as mensagens de cada pessoa, escritas na **voz do dono** (um
+   cartão de voz feito dos posts dele e de mensagens que ele cola, aprovado uma vez). Ele reescreve o que
+   quiser, e **o texto aprovado é o texto que sai, letra por letra**.
+
+- **Ler a rede não visita ninguém**, e a leitura dos perfis é feita **sem a sessão da conta**: ninguém é
+  notificado e os limites do LinkedIn do perfil ficam intactos. Antes de ler, a skill diz **quanto custa e
+  quanto tempo leva**; há um teto de gasto por análise.
+- **A planilha vai e volta como arquivo** (Google Sheets, CSV com vírgula), lida pelo servidor — nunca colada na
+  conversa. O arquivo é apagado do servidor depois de aplicado; a cópia no Drive e no computador é do usuário.
+- **Quem pediu para não ser contatado, empresa bloqueada e quem já entrou na mesma oferta** ficam de fora antes
+  da nota; um pedido de não contatar feito na conversa vale para as próximas análises também.
+- **A campanha nasce pausada**, com o próprio perfil como único remetente e o horário comercial do mercado dele.
+  Antes do "sim" a skill mostra o resumo inteiro — pessoas, idioma, mensagens, ritmo, em quanto tempo a lista
+  acaba — e **a conferência das mensagens** (três números). A ativação confere tudo de novo no banco.
+- A análise **pode ser retomada** em outro dia, de onde parou.
+
+> ⚠️ **Limites, ditos sem rodeio:**
+> - **Mensagem enviada no LinkedIn não volta.** Pausar segura só o que ainda não saiu.
+> - O ritmo é o **limite diário do perfil**, dividido com as campanhas que já estão no ar nele — a skill não o
+>   sobe. Uma rede de algumas centenas de pessoas com 2 mensagens leva semanas.
+> - Não lê posts nem comentários das conexões, não manda convite nem e-mail, e não usa duas ofertas na mesma
+>   análise (rode outra: a leitura dos perfis é reaproveitada sem pagar de novo).
 
 ### Sobre a lista de bloqueio
 A conferência acontece **sozinha** quando entram leads (nas duas skills de entrada): se alguém da lista aparecer
@@ -108,7 +145,7 @@ pode aparecer por esse outro registro.
 outbound-campaigns/
 ├── .claude-plugin/plugin.json
 ├── skills/
-│   ├── motor-outbound-base/        # skill-BASE: as 6 de tarefa carregam ela 1º
+│   ├── motor-outbound-base/        # skill-BASE: as 7 de tarefa carregam ela 1º
 │   │   ├── SKILL.md                # contrato + regra de linguagem c/ o usuário
 │   │   └── references/             # contrato-motor, sql-receitas, copy-guia, csv-leads,
 │   │                               #   enriquecimento-people, como-falar-com-usuario,
@@ -120,11 +157,15 @@ outbound-campaigns/
 │   ├── engajamento/                # rotina de engajamento no LinkedIn (ob_eng_*)
 │   │   ├── SKILL.md                # o fluxo da conversa
 │   │   └── references/             # receitas-engajamento (bastidor) + mensagens-engajamento (pt-BR)
-│   └── lista-cold-call/            # lista de ligação do comercial (ob_cold_call_*)
-│       ├── SKILL.md                # o fluxo da conversa e as quatro travas
-│       └── references/             # receitas-cold-call (bastidor), csv-cold-call (as 23 colunas),
-│                                   #   mensagens-cold-call (pt-BR), painel-template.html (o painel)
-├── commands/{campanha-nova, campanha-leads, campanha-status, bloqueio, engajamento, cold-call}.md
+│   ├── lista-cold-call/            # lista de ligação do comercial (ob_cold_call_*)
+│   │   ├── SKILL.md                # o fluxo da conversa e as quatro travas
+│   │   └── references/             # receitas-cold-call (bastidor), csv-cold-call (as 23 colunas),
+│   │                               #   mensagens-cold-call (pt-BR), painel-template.html (o painel)
+│   └── campanha-conexoes/          # campanha a partir das conexões de 1º grau (ob_cx_*)
+│       ├── SKILL.md                # as etapas, as sete travas e as decisões de negócio
+│       └── references/             # receitas-conexoes (bastidor), mensagens-conexoes (pt-BR)
+├── commands/{campanha-nova, campanha-leads, campanha-status, bloqueio, engajamento, cold-call,
+│             gerar-campanha-conexoes}.md
 ├── scripts/csv_to_ob_leads.py      # compartilhado
 └── README.md
 ```
@@ -135,8 +176,9 @@ outbound-campaigns/
 - **Setup (uma vez, técnico):** instalar o plugin e garantir que o Supabase MCP aponta para o nearsmart. Feito
   pela Karime / TI. Passos abaixo.
 - **Uso (dia a dia, não-técnico):** o time só digita `/campanha-nova`, `/campanha-leads`, `/campanha-status`,
-  `/bloqueio`, `/engajamento` ou `/cold-call` (ou pede em português: "criar uma campanha de LinkedIn", "como
-  está a campanha X", "bloquear a empresa Y", "quem ligar hoje nos EUA"). As skills conversam em linguagem de
+  `/bloqueio`, `/engajamento`, `/cold-call` ou `/gerar-campanha-conexoes` (ou pede em português: "criar uma
+  campanha de LinkedIn", "como está a campanha X", "bloquear a empresa Y", "quem ligar hoje nos EUA", "campanha
+  com as minhas conexões"). As skills conversam em linguagem de
   marketing e fazem o resto por baixo.
 
 ## Instalar
@@ -155,7 +197,7 @@ No Claude Code 2.1.275 ou mais novo, dá num passo só:
 `/plugin install outbound-campaigns --marketplace Luby-Marketing/outbound-machine`.
 É o caminho que o time deve usar: não exige clonar o repo nem ter um caminho específico na máquina, e as
 versões novas chegam com `/plugin marketplace update` (é preciso acesso ao repositório). Depois de atualizar,
-abra uma sessão nova: `/plugin` deve mostrar a versão **0.6.1**, e `/cold-call` passa a existir.
+abra uma sessão nova: `/plugin` deve mostrar a versão **0.7.0**, e `/gerar-campanha-conexoes` passa a existir.
 
 **A partir de um clone local** (se você já tem o repo na máquina): aponte para a **raiz** dele —
 `/plugin marketplace add C:/dev/Tasks/outbound_machine` —, não para `plugins/`. O manifesto do marketplace
@@ -170,9 +212,13 @@ mora em `.claude-plugin/marketplace.json` na raiz.
 - Para o `/cold-call`: a conexão com o banco precisa poder **gravar** para registrar a lista (só ler não
   basta — sem escrita, a lista sai, mas não fica marcada); e um terminal com **PowerShell** (Windows) ou
   **Python**, com o qual a skill confere a planilha e o painel contra o banco antes de entregar.
+- Para o `/gerar-campanha-conexoes`: o `curl` (já vem no Windows) para baixar e devolver as planilhas, e o
+  **Google Sheets** (ou o Excel salvando como "CSV UTF-8") para revisá-las. O perfil precisa estar conectado ao
+  motor e ativo.
 
 ## Fronteira (o que este plugin NÃO faz)
 - Não mexe na campanha **Talent Pool** que já está no ar (essa tem RUNBOOK próprio).
 - Não faz e-mail marketing em massa (lemlist / Resend broadcast).
 - Não liga para ninguém, não registra o resultado de ligação e não publica a lista de ligação.
+- Não conecta perfil novo de LinkedIn, não sobe o limite diário de nenhum perfil e não desfaz mensagem enviada.
 - Só o motor `ob_*` do nearsmart.

@@ -1,0 +1,264 @@
+# CLAUDE.md — `conexoes/` (Campanha a partir das conexões de 1º grau)
+
+Guia para o Claude Code **nesta pasta**. As regras do repo inteiro estão no
+[`CLAUDE.md`](../../../CLAUDE.md) da raiz; aqui só o que é específico desta feature.
+
+## O que esta pasta é
+
+**Uma feature, de ponta a ponta** — plano e implementação no mesmo lugar, como
+[`../engajamento/`](../engajamento/CLAUDE.md), que é o modelo a copiar.
+
+A feature: o comando **`/gerar-campanha-conexoes`** lê a rede de 1º grau de uma conta conectada, enriquece
+pessoa e empresa **sem usar a sessão de ninguém**, pontua cada conexão contra **uma oferta** do catálogo,
+entrega uma planilha para o dono da rede revisar, escreve o copy individual **na voz dele**, devolve a planilha
+para ele ler tudo e só então cria a campanha no motor `ob_*` e dispara pelo LinkedIn.
+
+| Caminho | O que é |
+|---|---|
+| [`tasks/prd-campanha-conexoes/prd.md`](tasks/prd-campanha-conexoes/prd.md) | **O PRD** — RF-01…RF-34, escopo e fora de escopo. Numeração **própria**, independente dos RF da rotina de engajamento |
+| `create_prd.md` · `create_techspec.md` · `create_tasks.md` · `execute_*.md` | Os prompts que produzem e executam a feature (genéricos, copiados de `engajamento/`) |
+| [`edge-functions/ob-cx-list/index.ts`](edge-functions/ob-cx-list/index.ts) | A edge da **listagem da rede** (2.0) — snapshot do que está publicado (v3) |
+| [`edge-functions/ob-cx-enrich/index.ts`](edge-functions/ob-cx-enrich/index.ts) | A edge do **enriquecimento sem sessão** (3.0) — `plan`/`start`/`poll`/`cancel` na Apify; snapshot do publicado (**v2**, republicada em 15/10 com o review; md5 `d9a0d35c…`, conferido pela CLI) |
+| [`edge-functions/ob-cx-ai/index.ts`](edge-functions/ob-cx-ai/index.ts) | A edge da IA — `score` (5.0), **`voice`** e **`copy`** (6.0); snapshot do publicado (**v7**, com o review da 6.0, md5 `46b16ee8…`, conferido pela CLI) |
+| [`edge-functions/ob-cx-sheet/index.ts`](edge-functions/ob-cx-sheet/index.ts) | A edge das **planilhas** — `export`/`create-upload`/`import`/`purge`, fases `revisao1` (5.0) e **`revisao2`** (6.0); snapshot do publicado (**v4**, com o review da 6.0, md5 `63ed4da9…`, conferido pela CLI) |
+| [`edge-functions/ob-cx-probe-apify/index.ts`](edge-functions/ob-cx-probe-apify/index.ts) | A **sonda temporária da 3.1** — **desativada** em 15/10 (a v2 publicada só responde 410); a v1 das provas (preço, ligação pessoa → empresa, teto mínimo) fica em [`sonda-v1.ts`](edge-functions/ob-cx-probe-apify/sonda-v1.ts). **A apagar pelo painel** |
+| [`PILOTO-conexoes.md`](PILOTO-conexoes.md) · [`PILOTO-parte2-wagner.sql`](PILOTO-parte2-wagner.sql) | O registro do **piloto da 9.0** (terreno, metas, as duas partes da prova) e o SQL da campanha-teste do envio real |
+| [`LGPD-esquecer-pessoa.sql`](LGPD-esquecer-pessoa.sql) | O procedimento de **esquecer a pessoa** (simula por padrão, SQL Editor, não rodado) |
+| [`edge-functions/ob-probe-conexoes/index.ts`](edge-functions/ob-probe-conexoes/index.ts) | A **sonda** da prova de premissa — **já apagada** do projeto (2.7, conferido em 14/10); o arquivo fica como registro da prova |
+
+**Estado em 2026-10-20: tarefas 1.0 a 9.0 executadas. O piloto rodou e a prova do RF-21 fechou; o go-live NÃO aconteceu, por decisão da dona; o merge da branch do plugin 0.7.0 é gesto dela.** Existem o PRD, a
+[especificação técnica](tasks/prd-campanha-conexoes/techspec.md), as [9 tarefas](tasks/prd-campanha-conexoes/tasks.md)
+com a [revisão do plano](tasks/prd-campanha-conexoes/revisao-do-plano.md) já tratada, e o
+[`README.md`](README.md) com os contratos `CX-NN` e as dívidas. No banco, a **trava da copy fixa**
+(`001_ob_copy_fixa_status.sql` + a suíte `003`, 11 OK, aplicadas em 14/10 — objeto **do motor**, não da feature), o
+esquema `ob_cx_*` e a edge `ob-cx-list` (abaixo). A sonda `ob-probe-conexoes` já foi apagada.
+
+**Tarefa 1.0 entregue em 14/10 (falta um gesto: rodar a suíte de apagamento no SQL Editor):** o esquema `ob_cx_*` (`004`), o catálogo **`ob_offers_luby`** com a primeira oferta
+(`modernizacao-de-legado`) e as RPCs `ob_offers_luby_upsert` / `ob_offers_luby_disable` / `ob_cx_round_create` (`005`),
+todas com `dry_run` padrão `true`. **Inerte:** zero rodada existe e nada chama essas peças — sem cron, sem edge, sem
+skill. Suítes `004` 38/38, `005` 22/22, `006` 12/12 (depois do review); a `004…apagamento` (cascata por comportamento) roda pelo SQL
+Editor e **ainda não foi rodada** (a única pendência da 1.0). Os contratos novos são `CX-17`–`CX-28`.
+
+**Tarefa 2.0 entregue em 14/10 (review tratado; a sonda `ob-probe-conexoes` já foi apagada):** a edge [`ob-cx-list`](edge-functions/ob-cx-list/index.ts) lista a rede pela Unipile e grava por três RPCs novas (`007`: `ob_cx_network_apply`, `ob_cx_list_finish`, `ob_cx_list_fail`), andando a rodada `criada → listada`. **Retomada = relistar do zero** (CX-29). Na conta da Karime: **811 conexões, 3 páginas, ~4 s**; relistar deu `novos: 0`; `li_senders` com o mesmo md5 antes e depois. Quem some da rede sai da rodada como `sem_dado`/`fora_da_rede` antes de custar (CX-33). Lista truncada não marca ninguém (`queda_suspeita`). Suítes `007` 22/22, `008` (Node) 32/32 com 15 de 15 mutantes pegos, `006` 12/12. Existe **uma rodada de teste** (`e57624d3`, `listada`). Contratos `CX-29`–`CX-33`.
+
+**Tarefa 3.0 entregue em 14–15/10 (review tratado em 15/10, delta em `012`):** o enriquecimento sem sessão. Edge [`ob-cx-enrich`](edge-functions/ob-cx-enrich/index.ts) (`plan` só lê; `start` com `dry_run` padrão `true` e `limite`; `poll`; `cancel`), o escritor único da colheita e a reserva do teto único (`009`), o cron `ob_cx_enrich_poll` em `17,27,47,57` que só chama a edge quando há trabalho (`010`), e a view `ob_cx_cost_daily`. As três provas da 3.1 estão nos contratos `CX-34`–`CX-36`; a integração com 5 conexões, no README. Suítes `009` 29/29, `010` 7/7 (o cron, inclusive `secret_lookup_failed`), `011` (Node) 37/37 com 35 de 35 mutantes pegos, `006` 12/12. Do review: no máximo 2 tentativas pagas por chave, casamento pela forma canônica, `inicio_incerto` prendendo teto **e** chaves até `ob_cx_enrich_resolve_incerto`, custo sempre para cima, contadores da colheita em `harvest_stats`, o dataset apagado na Apify depois de colhido. ⚠️ A `009` foi aplicada **em cinco partes**: o conector do MCP devolve `declined` para migration com `DROP … IF EXISTS` ou `TRUNCATE`, mesmo aprovada.
+
+**Tarefa 4.0 entregue em 15/10:** a triagem determinística [`013_ob_cx_screen.sql`](013_ob_cx_screen.sql) — `ob_cx_screen` (`dry_run` padrão `true`) corta `empresa_bloqueada > opt_out > ja_abordado_nesta_oferta > sem_empresa` e **marca** `ja_respondeu`/`em_campanha` sem cortar. Quem já tem lead passa pelo dono único `ob_eng_lead_suppression` **chamado como está**; a regra de empresa (`ob_cx_block_match`) usa **todas as empresas atuais** do perfil (nome, nome da página **e o domínio do site**); `ob_suppression` por `linkedin_url`/`domain` também corta; o item guarda qual empresa/fonte cortou (`motivo_detalhe`). ⚠️ **Por decisão da dona, a própria Luby entrou no `block_company`** — vale para **todo** o motor, inclusive a rotina v1 (11 leads passaram a ser bloqueados — entre eles o **destinatário interno de teste `@luby.com.br`** nos caminhos `ob_eng_*`; 1 colega segue matriculado numa campanha **pausada**, a parar só com o "sim" dela). Limite escrito: opt-out só por e-mail em lead sem LinkedIn não alcança a conexão (CX-48). Nenhuma função viva mudou. Review tratado no mesmo dia (`016`; a verdicts antiga ficou como `ob_cx_screen_verdicts_v1_obsoleta`, a apagar pelo SQL Editor). Suítes `013` 15/15, `014` paridade 6/6 (0 divergência em 2.374 leads sem e-mail, 3 mutantes), `015` 5/5, `006` 12/12. Contratos `CX-42`–`CX-48`. A rodada real `e57624d3` ainda não pode ser triada: 806 conexões sem enriquecimento (9.0).
+
+**Tarefa 5.0 entregue em 15/10 (review tratado no mesmo dia):** a **revisão 1**. Edge [`ob-cx-ai`](edge-functions/ob-cx-ai/index.ts) dá nota e justificativa por pessoa contra o `offer_snapshot` (modelo `anthropic/claude-haiku-5.5`, prompt `ob_cx_score_v1` no banco — `017`; **sem teto para a IA**, decisão da dona) com uma **barreira determinística** antes de qualquer nota chegar ao usuário; o **corte por nota** e a fila com 3 tentativas pagas vivem em [`018_ob_cx_score_review.sql`](018_ob_cx_score_review.sql) (estado atual; deltas `019`, `022` e `023a–d`); edge [`ob-cx-sheet`](edge-functions/ob-cx-sheet/index.ts) leva a planilha ao **Google Sheets** (CSV com BOM e vírgula) e a traz de volta por URL assinada, e `ob_cx_apply_review` (`dry_run` padrão `true`) aplica com o carimbo igual/editada/removida/reincluída. ⚠️ **Duas armadilhas do Haiku 5.5, medidas na integração:** não aceita `temperature` (404 "No endpoints found that can handle the requested parameters" — a v1 o diagnosticou errado como modelo fora do ar) e **raciocina por padrão** (com 400 tokens de saída, devolveu vazio nas 15 chamadas e queimou as 3 tentativas das 5 pessoas). A edge v4 consulta as capacidades do modelo antes de reservar, usa 2.000 tokens e raciocínio curto, e `saida_cortada`/lote inteiro sem saída param sem queimar tentativa. **Review (MUDANÇAS SOLICITADAS) tratado no mesmo dia:** a barreira ganhou o **juiz** (`ob_cx_score_juiz_v1`, `024a`) e o corpus só da pessoa; timeout e 200 sem `choices` pagos e contados, 403 de moderação é da pessoa, `liberado` recua a reserva e tem teto; meta dos 60% **por rodada** com carimbo que não regride; `ob_cx_score_recut` (o corte é sugestão de verdade); freios da volta (nenhuma remoção com `#id` desconhecido, remoção em massa pede confirmação, `planilha_errada` pelo conteúdo); cron **`ob_cx_sheet_purge`**. Migrations `ob_cx_score_review_v4a_fila`/`v4b_legiveis_recut`/`v4c_apply_review`/`v4d_purga` (`023a–d`) + `ob_cx_prompt_juiz_v1` (`024a`); a `024b` (ajuste do prompt da nota) foi **aplicada pela dona no SQL Editor** em 15/10 (fora de `schema_migrations`: o conector recusou o `UPDATE`). Edges **`ob-cx-ai` v5** e **`ob-cx-sheet` v2**. Suítes `018` 28/28, `020` 36/36 (45/45 mutantes), `021` 23/23 (28/28), `006` 12/12. Contratos `CX-49`–`CX-55`. As quatro rodadas de teste (`d8c9f666`, `3bf0b0ef`, `5f6db624`, `9de3f6ef`) foram **abortadas pela dona** em 15/10 — rodada abortada não conta no `ja_abordado_nesta_oferta`. O Talent Pool segue **pelo nome real** na coluna "Em outra campanha" (decisão dela).
+
+**Tarefa 6.0 entregue em 15/10:** a **revisão 2** — cartão de voz e copy individual. Migrations `ob_cx_voz_copy_v1a_voz`/`_v1b_fila`/`_v1c_revisao2`/`_v1d_prompts` (arquivos [`025a`](025a_ob_cx_voz.sql), [`025b`](025b_ob_cx_copy_fila.sql), [`025c`](025c_ob_cx_revisao2.sql), [`026`](026_ob_cx_prompts_voz_copy.sql); md5 de `schema_migrations` = arquivo nas quatro). A edge [`ob-cx-ai`](edge-functions/ob-cx-ai/index.ts) **v6** ganhou `voice` (o **cartão de voz** dos posts **da própria conta** — uma leitura reservada no balde de leitura dela, repost descartado — + os exemplos que o dono cola, no **Sonnet 5.5**; aprovado é **reusado sem ler nem pagar**; a aprovação é gesto humano, `ob_cx_voice_approve` com `p_by`) e `copy` (as N mensagens de cada aprovado, contra o `offer_snapshot` e o `voice_snapshot` congelados; **o nome nunca vai ao modelo** — o redator escreve `{{nome}}` e a edge troca depois; barreira determinística + **juiz** no Haiku; 3 tentativas pagas e a pessoa sai `copy_sem_lastro`). A [`ob-cx-sheet`](edge-functions/ob-cx-sheet/index.ts) **v3** ganhou a fase `revisao2` (uma coluna por mensagem); na volta, **o texto chega ao banco byte a byte** e `ob_cx_apply_copy_review` grava junto o **`copy_md5`** por texto (contrato CX-27 — o que a 9.0 compara com o enviado). A **regra de formato do texto é uma só** (`ob_cx_copy_formato` = `formatoCopy`, mesmos 20 casos nas duas suítes). Suítes `025` **30/30**, `027` **31/31** (43/43 mutantes), `028` **10/10** (10/10), `020`/`021` com uma asserção de cada ajustada (`voice` e `revisao2` passaram a existir), `006` **12/12**. Contratos `CX-56`–`CX-60`. **Review (MUDANÇAS SOLICITADAS) tratado no mesmo dia** — [`06_task_review.md`](tasks/prd-campanha-conexoes/06_task_review.md), seção "Tratamento": deltas [`025d`](025d_ob_cx_voz_copy_review.sql) e [`025e`](025e_ob_cx_copy_formato_zwj.sql) e edges **`ob-cx-ai` v7** / **`ob-cx-sheet` v4**. O juiz do copy que não dá veredito deixou de ser laço pago (403 = reprovação da pessoa, cortado = para tudo, ilegível com teto de 3 → `ia_indisponivel`/`copy_juiz`). A revisão 2 calcula os valores da planilha uma vez (era O(N²) e passava do `statement_timeout` perto de 285 linhas), e o `57014` de planilha virou configuração. `ASP.NET` do perfil deixou de ser "link" e encurtador passou a ser. A regra de formato ganhou emoji do plano básico e invisíveis (nos dois lados). Windows-1252 é recusado na revisão 2, o `apply` é idempotente por lote e existe `copy_em_voo`. Suítes depois do review: `025` **35/35**, `027` **32/32** (52/52), `028` **11/11** (14/14), `020`/`021` de novo verdes. Integração na conta da dona (rodada de teste **`685ec17e`**, que fica em `revisao2` como entrada da 7.0): cartão aprovado por ela, 2 pessoas com texto, e **a reescrita feita por ela no Google Sheets voltou com os mesmos md5** (inclusive a quebra de linha dentro da célula). Decisões dela: Sonnet 5.5 para voz e copy, 2 mensagens, teto de 600.
+
+**Tarefa 7.0 entregue em 15/10 (review com ressalvas tratado no mesmo dia — `031`: o bloqueio de empresa é reconferido na carga, e `ob_cx_recheck` / `ob_cx_sync_supressao` cobrem o opt-out e o bloqueio que chegam DEPOIS da construção; o cron `ob_cx_sync_supressao` (`032`, `25,55`) sincroniza sozinho, instalado com o "sim" da dona; contratos `CX-68`–`CX-72`; `030` 30/30):** a **campanha pausada com a copy fixa**. [`029_ob_cx_status.sql`](029_ob_cx_status.sql) (`ob_cx_status`, o resumo do RF-30, só leitura) e [`030_ob_cx_build_campaign.sql`](030_ob_cx_build_campaign.sql) (`ob_cx_build_campaign`, `dry_run` padrão `true` que **roda tudo e desfaz**; o executor `ob_cx_build_campaign_exec` é interno; `ob_cx_copy_template_ok` é a trava do token). A RPC só **insere** no motor: campanha `paused` com a janela do mercado da conta, **um** remetente, sequência `mensagem → wait → mensagem → end` (o intervalo é **só o `wait`**: o `ob_tick` não confere `content.days` para 1º grau — CX-63), as **três linhas por toque**, um lead **próprio** por pessoa (`people_id` nulo, texto conferido por md5 contra o aprovado), a **supressão herdada** com a linha `ob_suppression(linkedin_url)` (o `hard_bounced` **não** é herdado — CX-65), o CX-26 travando as rodadas da oferta, o par de carga e **a conferência dos três números dentro da própria RPC** (qualquer falha aborta tudo). Nenhuma função viva mudou. Suítes `030` **26/26** (8 mutantes do executor recusados; as 4 fixtures quebradas derrubando exatamente um número cada) e `006` **12/12**. Com o "sim" da dona, a rodada `685ec17e` virou a campanha **`[TESTE] Conexões Karime – Legado – Out/26`** (`c02d8568…`), pausada com 2 pessoas e nada enviado; depois do review, também com o "sim" dela, a campanha foi **arquivada** e a rodada **abortada** (libera as 2 pessoas para o piloto da 9.0). Contratos `CX-61`–`CX-67`.
+
+**Tarefa 8.0 entregue em 16/10 (sem merge; publicar é a 9.0):** a superfície que o time usa. O comando
+**`/gerar-campanha-conexoes`** e a skill **`campanha-conexoes`** (nomes diferentes de propósito — com o mesmo nome eles se
+sombreiam, achado da `/cold-call`), no plugin **0.7.0**: `SKILL.md` (14 etapas, sete travas, as decisões de negócio
+com padrão e pergunta), `references/receitas-conexoes.md` (§0–§14: as RPCs com a assinatura exata, as quatro edges por
+`curl` com o segredo do Vault, a tradução de cada recusa) e `references/mensagens-conexoes.md` (os blocos que o usuário
+lê, sem número de cor). Duas RPCs novas que a skill precisava e não existiam: **`ob_cx_activate`** (`033` — a ativação
+confere no banco os três números da copy fixa e a reconferência, no mesmo instante em que liga a campanha; antes disso
+ativar seria `UPDATE` solto e a fase `ativada` nunca seria escrita) e **`ob_cx_nao_contatar`** (`034` — o pedido de
+não contatar feito na conversa grava `ob_suppression(linkedin_url)`, que a triagem e a carga já leem pela chave da
+pessoa: vale nas rodadas seguintes). Só funções novas, md5 = arquivo, nada vivo mudou. Na base do plugin: o
+`contrato-motor.md` deixou de dizer "só contas `us`" (e ganhou as janelas reais: `us` 9–19 Nova York, `br` 9–18 São
+Paulo) e a copy pré-aprovada passou a exigir **três linhas por toque e três números**; o mesmo em `sql-receitas.md`, na
+skill de criar campanha e na base. Suítes `035` (receita × banco) e `036` (Node, o texto da skill). Contratos
+`CX-73`–`CX-76`. **Review com ressalvas tratado no mesmo dia** (`037`, estado atual das duas RPCs): a campanha pausada volta ao ar
+pela mesma conferência (retomada), a ativação confere o texto de cada lead contra o aprovado, e o não-contatar resolve o link
+`/in/ACoA…` e diz em quais outras campanhas a pessoa segue. ⚠️ Fora do escopo, registrado no README: a tabela
+`li_first_connections` (com `raw jsonb` das conexões) entrou no banco em 16/10 sem arquivo neste repositório.
+
+**Tarefa 9.0 (16–20/10) — o piloto, a prova byte a byte e o fechamento** ([`PILOTO-conexoes.md`](PILOTO-conexoes.md), contratos
+`CX-77`–`CX-80` no README). A rodada `e57624d3` rodou pela skill até a campanha pausada: rede inteira lida em **25 min por
+US$ 5,17**, nota de 662 pessoas (**máximo 40** — o corte padrão 70 não deixaria ninguém; a dona usou 25), revisões com 5 e 4
+pessoas, campanha **`[PILOTO] Conexões Karime – Legado – Out/26`** (`0ef9752f…`), total **US$ 6,54**. **A dona decidiu que nenhuma
+mensagem real vai às pessoas do piloto:** a campanha nunca foi ativada e está **arquivada**. A prova saiu em duas partes: o
+`gen-li-copy` publicado sobre os 4, sem envio — **8/8 md5 iguais à aprovação**; e um toque **real** para o Wagner Lopes (interno,
+consentido, campanha-teste `b967938c…` fora da rodada, porque a Luby está no `block_company`) — **enviado em 19/10 13:52 UTC com o
+md5 aprovado**, respondido 8 min depois, e a matrícula parada pelo parar-ao-responder. As suítes 1.0–8.0 rodaram de novo do
+arquivo: as 14 SQL e as 7 Node verdes, depois de ajustar fixtures velhas na `004`/`005` (a CHECK de copy da 6.0) e de excluir da `030` as 3
+funções da frente `li_first_connections`. ⚠️ Achados que viraram dívida: a calibração da nota e a barreira (30% sem nota), o
+`ob_campaign_funnel` do motor que nunca conta resposta, o `gen-li-copy` sem segredo. O procedimento de esquecer a pessoa está em
+[`LGPD-esquecer-pessoa.sql`](LGPD-esquecer-pessoa.sql) (não rodado). Pendências da dona: apagar a sonda `ob-cx-probe-apify` pelo painel,
+rodar `004…apagamento` no SQL Editor, o merge do PR e o `/plugin marketplace update`.
+
+## A prova de premissa (RF-33) — o registro
+
+O PRD trava a construção atrás do RF-33: *provar na instância real, com chamada de verdade, antes de
+construir*. Isso foi feito em **2026-10-13**, com a sonda `ob-probe-conexoes` chamada por `net.http_post`
+(segredo lido do Vault dentro do SQL) e auditada em `net._http_response`. A sonda devolve **forma** — chave,
+tipo, tamanho, quantos preenchidos — e **nunca conteúdo de perfil**.
+
+### ✅ (a) A Unipile lista a rede inteira de 1º grau — PROVADO
+
+`GET {UNIPILE_DSN}/api/v1/users/relations?account_id=…&limit=…&cursor=…`, header `X-API-KEY`.
+Conta usada: **Karime Kumagai** (`br`, ativa, zero campanha ativa — a própria rede de quem autorizou).
+
+| O que foi medido | Resultado |
+|---|---|
+| Rede inteira | **811 conexões** em **3 páginas**, `cursor` esgotado (`null`) ao fim |
+| Tempo | **2.251 + 1.233 + 490 ms** — a rede toda em **~4 s** |
+| Raiz | `{ object: "UserRelationsList", items: [...], cursor }` |
+| Campos de cada item | `first_name` · `last_name` · `headline` · `public_identifier` · `public_profile_url` · `created_at` (number) · `member_id` (39) · `member_urn` (58) · `connection_urn` (61) · `profile_picture_url` (46/49) · `object` |
+| `headline` | **480/480 preenchida**, de **1 a 218** caracteres |
+| Empresa | **nenhum campo de empresa, organização, cargo ou experiência** |
+| Trava | segredo errado → **401**, antes de qualquer chamada externa |
+
+**O que isso decide:**
+
+- **RF-05 está de pé**: listar é barato, completo e **não gera visita nem consome cota**. Não precisa de
+  amostragem, nem de "ler por dias".
+- **`limit` é um pedido, não uma promessa**: `limit=50` devolveu **49**; `limit=500` devolveu **480**. Quem
+  paginar tem de ir pelo `cursor` até ele vir `null`, **nunca** contar páginas por divisão.
+- **A empresa NÃO vem da lista** (RF-07 e RF-18 já diziam isso) — ela só existe depois do enriquecimento.
+  Qualquer plano que suponha filtrar por empresa antes de enriquecer está errado.
+- **`headline` preenchida ≠ `headline` útil**: o mínimo medido foi **1 caractere**. Pré-filtro por headline
+  teria descartado gente por ela não ter escrito nada no perfil.
+- **`created_at` é a data em que vocês se conectaram** — material honesto para o copy, e de graça.
+- **Não é estreia do endpoint:** a edge `unipile-accept-reconcile` já chama `GET /users/relations` em
+  produção, no cron `ob_li_accept_reconcile` (`0 */6 * * 1-5`). O caminho é conhecido do motor.
+
+### ✅ (b) Enriquecer perfil e empresa sem sessão — PROVADO
+
+`APIFY_API_TOKEN` foi criado nos Edge Function Secrets em **13/10** e as duas ações rodaram contra os atores
+reais. Perfis usados: o da própria Karime (quem autorizou) e um perfil público (`williamhgates`); empresas:
+Microsoft e Luby. **Nenhum cookie nosso em nenhuma das chamadas.**
+
+| Ação | Ator | HTTP | Tempo | Linhas | Campos que importam |
+|---|---|---|---|---|---|
+| `apify_profile` | `harvestapi~linkedin-profile-scraper` | 201 | **4.866 ms** / 2 perfis | 2 | `experience` · `currentPosition` · `organizations` · `education` · `profileTopEducation` · `skills` · `topSkills` |
+| `apify_company` | `harvestapi~linkedin-company` | 201 | **7.586 ms** / 2 empresas | 2 | `industries` · `employeeCount` · `employeeCountRange` · `locations` · `description` · `specialities` · `foundedOn` · `website` · `tagline` · `followerCount` · `universalName` · `phone` |
+
+**O que isso decide:**
+
+- **RF-07 está de pé**: experiência, formação, competências, indústria, porte e sede **existem** por esse
+  caminho — justamente o que a Unipile não entrega no nosso plano (ver a seção seguinte).
+- **O contrato de entrada é POR ATOR, não por família.** O de perfil quer `queries`; o de empresa quer
+  **`companies`** (URLs) ou `searches` (nomes). Mandar `queries` para o de empresa devolve **201 com zero
+  linhas** — foi o que aconteceu na primeira tentativa.
+  ⚠️ *Superado pela 3.1 (CX-34/CX-35, `README.md`):* o ator de perfil aceita `queries` **e** `publicIdentifiers`; a
+  `ob-cx-enrich` usa `publicIdentifiers` com `profileScraperMode` fixado em "no email".
+- **201 com zero linha não é sucesso.** A sonda dizia `ok: true` porque o HTTP estava bom; foi corrigida para
+  `ok: items.length > 0` + `motivo: "zero_linhas"`. É a mesma armadilha do `catch {}` vazio: resposta boa,
+  dado nenhum, diagnóstico errado. Quem escrever o adaptador de produção **tem de tratar lista vazia como
+  falha**, não como "essa pessoa não tem dados".
+- **O caminho síncrono NÃO serve para a rodada inteira.** A sonda usa `run-sync-get-dataset-items`, que a
+  Apify documenta com teto de **300 s**: passando disso a requisição HTTP devolve **408** e **a execução
+  continua rodando em segundo plano** — ou seja, você paga o run e perde o resultado. Dois perfis levaram
+  ~5 s; **quanto 811 levam é medição, não extrapolação**, mas a Especificação Técnica deve partir de **run
+  assíncrono** (`POST /v2/acts/.../runs`, depois `GET /v2/actor-runs/{runId}` ou webhook) e leitura do
+  dataset. Edge function tem o seu próprio limite de tempo, então o padrão a copiar é o do
+  `ob-enrich-leads`: lote, orçamento e retomada.
+- `originalQuery` e `requestId` voltam na resposta: é por aí que se casa a linha com a conexão que a pediu.
+- **Observação para outra feature:** o ator de empresa devolve `phone` da empresa. Pode interessar à tarefa
+  4.0 do [`../cold-call/`](../cold-call/CLAUDE.md), que hoje planeja telefone via Apollo. Não foi avaliado
+  aqui — é só um ponteiro.
+
+Custo medido em preço de tabela: a rede de 811 pessoas sai por **~US$ 3,24** de perfil mais ~US$ 2,40 de
+empresa. A meta do PRD (abaixo de US$ 15 por rodada) tem folga grande. ⚠️ *Superado pela 3.1 (CX-34):* a empresa
+custa US$ 0,004 por item + 0,00005 por run, então o pior caso da rede é **US$ 3,24 de empresas** (US$ 6,49 no total).
+
+### Por que o Apify entra, e por que não é só velocidade
+
+`v2/FEATURE-analise-perfil-do-prospect.md` e a linha do `ob-profile-insights` no
+[`../INDEX.md`](../INDEX.md) registram o mesmo fato: **`with_sections` não funciona no nosso plano da API
+Unipile**. Ou seja, "o Sobre, a experiência detalhada e as competências" **não existem** pelo caminho da
+Unipile, em nenhuma velocidade. A leitura sem sessão não é um atalho de performance — é **a única fonte**
+desses campos. (A Unipile recomenda ~80–100 leituras de perfil por conta por dia; aqui esse teto nem entra
+em jogo, porque a conta não é usada para ler.)
+
+## A fronteira que organiza esta feature
+
+```
+LISTAR  → só pela sessão conectada (dado privado; scraper sem cookie não vê a sua rede)
+LER PERFIL → NUNCA pela sessão (visita, notificação e risco de restrição na conta que vai assinar)
+```
+
+Essa divisão é o requisito, não uma preferência de implementação. **Nenhum cookie de conta real
+(`li_at`, `JSESSIONID`) em ferramenta de terceiro** — foi avaliado e recusado: o risco cairia sobre a conta
+do dono da rede, que é quem assina as mensagens, e se ela for restringida a campanha morre com ela.
+
+## Arquitetura: Supabase-native. Clean Architecture não se aplica
+
+Igual ao resto do motor, e por igual motivo: o valor desta feature é **reusar as primitivas provadas** do
+`ob_*`. Regra de negócio em plpgsql; edge function é adaptador fino (HTTP entra, provedor sai, resultado
+grava); a skill é roteiro de conversa, não camada de aplicação. Sem entidades/casos de uso/repositórios,
+sem ORM, sem build local, sem camada de serviço — as RPCs **são** a API.
+
+## Não reimplementar o que o motor já faz
+
+| Precisa de | Já existe |
+|---|---|
+| Campanha, cadência, matrícula, janela, parar-ao-responder, status | `ob_campaigns` / `ob_sequences` / `ob_steps` / `ob_enrollments` / `ob_load_campaign` / `ob_tick` |
+| Enriquecer pessoa e empresa por provedor pago, com `dry_run` e teto de crédito | edge `ob-enrich-leads` (Apollo) + `ob_enrich_candidates` / `ob_enrich_apply` — **o padrão de orçamento a copiar** |
+| Ler perfil e posts de uma pessoa, destilar com IA e **cachear** | edge `ob-profile-insights` (cache 30 d por `provider_id`) — prior art do **cartão de voz** (RF-23) |
+| Listar as próprias conexões | edge `unipile-accept-reconcile` (já em produção) |
+| Supressão: opt-out, descadastro, não-contatar, bounce | `ob_lead_opt_out`, `ob_is_suppressed`, `ob_suppression`, as colunas de `ob_leads` |
+| Empresa bloqueada, com as 6 razões | `block_company` + a skill `/bloqueio` |
+| Ingerir planilha **no servidor**, sem passar pelo chat | edge `ob-ingest-leads` (CSV, parse/dedup/enroll server-side) — é o caminho do RF-19 |
+| Ritmo e tetos por conta | `li_senders` (`daily_message_cap`, `read_tokens`, janela por mercado) |
+
+## Não negociáveis (herdados)
+
+- **Sempre `dry_run` antes de mutar produção.** Rodar, reportar os contadores em português, esperar um "sim"
+  explícito, só então valer. É a regra mais antiga do motor.
+- **Criar `paused`, ativar por último.** `draft` **não** impede envio; só `paused` impede. Carregar lead em
+  campanha não pausada dispara no tick seguinte.
+- **Nunca inline de CSV.** Não `Read` de arquivo de leads, não `INSERT` linha por linha, não raciocinar sobre
+  duplicata linha a linha. Parse, validação e dedup são server-side.
+- **Idioma explícito** por toque (`ob_steps.content.language`). Sem ele, o e-mail cai em `en-US` fixo e o
+  LinkedIn cai no mercado da conta. O RF-26 manda **perguntar** o idioma da rodada.
+- **Segredo mora no Vault ou em Edge Function Secret, nunca em arquivo e nunca em GUC.** Toda edge roda
+  `verify_jwt=false` e **falha fechado** no header (`x-li-secret` / `x-ob-secret`).
+- **Mensagem enviada no LinkedIn não volta.** Não existe desfazer; o texto aprovado é definitivo.
+- **Tudo em `pbvjsixlqnuzcnqahbxu`.** Nunca outro projeto.
+- Idioma dos docs e de toda saída para o usuário: **pt-BR**.
+
+## Sistemas vivos — não perturbar
+
+As contas que esta feature vai ler **são as mesmas** que mandam o outbound ao vivo: 15 em `li_senders` (conferido 14/10),
+**10 ativas** (9 `us`, 1 `br`), teto de 15 a 55 mensagens/dia, e **8 delas com campanha ativa** (conferido
+13/10; uma tem 4). Só duas contas ativas estão sem campanha no ar — Karime Kumagai e Alon Lubieniecki —, e a
+prova rodou na da Karime, que é quem autorizou ler a própria rede.
+
+Listar relations não gasta cota nem gera visita (provado acima), mas **mandar mensagem gasta**: uma campanha
+desta feature concorre pelo `daily_message_cap` da conta com o que já está no ar. O RF-29 manda usar o teto
+da conta como está — não subir teto para a rodada andar mais rápido.
+
+Parada de emergência, quando existir campanha desta feature:
+
+```sql
+UPDATE ob_campaigns SET status='paused' WHERE id='<CAMPAIGN_ID>';
+```
+
+## Lições já pagas, que valem aqui
+
+- **Premissa de viabilidade em PRD é hipótese até alguém chamar a API.** "Undo é viável: a Unipile remove
+  reação" sobreviveu ao PRD, ao tech spec e a quatro arquivos de tarefa, e era **falsa** para a nossa
+  instância. Custou o RF-11 da rotina de engajamento. Daí o RF-33 vir **antes** do esquema — e daí a parte
+  (b) travar a construção em vez de virar nota de rodapé.
+- **Doc de provedor descreve o produto dele, não a sua instância.** v1 × v2, host dedicado × compartilhado,
+  qual chave autentica onde, e **quais campos o seu plano libera** (`with_sections`!) só a chamada real diz.
+- **`catch {}` vazio + fallback silencioso transforma falha transitória em diagnóstico errado permanente.**
+  Dois bugs do poller IMAP foram mal diagnosticados por dias assim. Por isso a sonda devolve
+  `secret_ausente` (configuração) e não um `ok:false` genérico.
+- **O tempo da falha diz a natureza dela:** ~1 s = credencial recusada; 20 s de silêncio = conta ou serviço
+  desativado. Não rotacione senha quando o sintoma é silêncio.
+- **Verifique o doc contra o banco antes de construir em cima dele.** Quatro afirmações do tech spec da
+  rotina de engajamento já eram falsas quando foram conferidas.
+- **`supabase-js` não lança em erro de PostgREST** — devolve `{data:null, error}`. Confira `error`.
+
+## Por onde começar
+
+| Preciso de | Leia |
+|---|---|
+| O que a feature faz e o que está fora | [`tasks/prd-campanha-conexoes/prd.md`](tasks/prd-campanha-conexoes/prd.md) |
+| Contrato do motor: tabelas, colunas, tipos de toque, armadilhas | [`../../../plugins/outbound-campaigns/skills/motor-outbound-base/references/contrato-motor.md`](../../../plugins/outbound-campaigns/skills/motor-outbound-base/references/contrato-motor.md) |
+| O SQL exato de criar, carregar e lançar campanha | `.../motor-outbound-base/references/sql-receitas.md` |
+| **Como falar com o usuário** (a regra de UX em pt-BR) | `.../motor-outbound-base/references/como-falar-com-usuario.md` |
+| Copy, variáveis e idioma por canal | `.../motor-outbound-base/references/copy-guia.md` |
+| Estado do motor: migrations, edges, crons, secrets | [`../INDEX.md`](../INDEX.md) |
+| Toda credencial e onde ela mora | [`../../../CREDENCIAIS.md`](../../../CREDENCIAIS.md) |
+| O modelo de feature a copiar (PRD → techspec → tarefas → review → QA) | [`../engajamento/CLAUDE.md`](../engajamento/CLAUDE.md) |
+| Prior art de leitura de perfil e cache de digest | `../../FEATURE-analise-perfil-do-prospect.md` |

@@ -250,7 +250,7 @@ O idioma é decidido **por toque**, com fallbacks — e o e-mail tem uma armadil
 
 | Canal | Como o idioma é escolhido |
 |---|---|
-| **LinkedIn** | `ob_steps.content.language` do toque → senão, mercado do sender (`li_senders.market`: `br`→pt-BR, senão en-US). As 6 contas são `us` ⇒ default = **inglês**. |
+| **LinkedIn** | `ob_steps.content.language` do toque → senão, mercado do sender (`li_senders.market`: `br`→pt-BR, senão en-US). Quase todas as contas ativas são `us` (leia o `market` da conta) ⇒ na maioria, default = **inglês**. |
 | **E-mail** | `content.language` do toque → senão `ob_leads.variables.language` → senão **`en-US` fixo** (NÃO deriva de mercado). |
 
 ⚠️ **Gotcha do e-mail:** sem `content.language`, o e-mail sai **em inglês** mesmo numa campanha BR. Um e-mail em

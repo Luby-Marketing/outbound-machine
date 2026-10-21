@@ -677,3 +677,46 @@ Não-regressão de ritmo = **teorema** (corpo byte-idêntico fora dos 6 retoques
 fluxo do analista (envios previsíveis, refletidos em `ob_campaign_health`/`status-campanha-outbound`) e fluxo do
 operador (alerta que dispara e limpa) — cobertos acima pelos dois blocos, com os dois experimentos ao vivo
 sinalizados como pendentes de "pode ir".
+
+---
+
+## Fase Conexões — campanha a partir das conexões de 1º grau (`conexoes/`, plugin 0.7.0)
+
+Tudo aqui é **só leitura** ou **simulação** (`dry_run` padrão `true`): não grava, não paga e não envia. O roteiro de
+cada etapa, com as chamadas às edges, está em `plugins/outbound-campaigns/skills/campanha-conexoes/references/
+receitas-conexoes.md`. As suítes que provam as peças: `conexoes/README.md` › "Como rodar as suítes".
+
+### C.1 — As peças existem com a assinatura que a skill chama
+Rodar `conexoes/035_ob_cx_receitas.test.sql` (envelope do README; termina com o placar no `raise`). Esperado:
+`PLACAR 035 … N/N`.
+
+### C.2 — Estado de uma rodada (o retrato que a skill usa para retomar)
+```sql
+select round_id, conta, oferta, phase, idade_da_fase, itens, aprovado, copy_pronto, carregado,
+       spent_usd, budget_usd, acima_do_teto, runs_abertos, campaign_id
+  from ob_cx_round_status order by created_at desc limit 5;
+select ob_cx_status('<ROUND_ID>');           -- o resumo do RF-30 (sem nome, sem texto)
+select ob_cx_enrich_plan('<ROUND_ID>');      -- custo e tempo de ler os perfis (só lê)
+select ob_cx_recheck('<ROUND_ID>');          -- a_parar tem de ser 0 antes de ativar
+```
+
+### C.3 — A ativação, simulada
+```sql
+select ob_cx_activate('<ROUND_ID>');         -- dry_run: confere tudo, não escreve, não trava
+```
+Esperado numa rodada em `campanha_pausada`: `acao = simulada`, `copia_fixa.passos_template` = toques,
+`copia_fixa.bloqueia = 0`, `copia_fixa.tokens` com um por toque, `reconferencia.a_parar = 0`. Em qualquer outra fase:
+`fase_invalida` (22023). **Ativar de verdade é o "sim" do dono, pela skill.**
+
+### C.4 — A copy fixa de uma campanha de conexões
+```sql
+select ob_copy_fixa_status('<CAMPAIGN_ID>');
+```
+Três números, não um: `passos_template` = toques, `bloqueia = 0` e `passos[].tokens` = `[passos[].prompt_id]` em todos.
+
+### C.5 — Parada de emergência
+```sql
+UPDATE ob_campaigns SET status='paused' WHERE id='<CAMPAIGN_ID>';
+```
+Pausar segura só o que ainda não saiu. **Mensagem enviada no LinkedIn não volta.**
+

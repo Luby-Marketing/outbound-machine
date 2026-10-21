@@ -93,7 +93,9 @@ ob_campaigns (1)
   `content.language='pt-BR'`.
 - **Sender is pinned at enrollment.** Changing caps later works; changing sender does not (only future loads).
   Never set a sender `active=false` while it has enrollments.
-- **`dispatched` in tick output counts LOOKUP, not sends.** LinkedIn send truth is `li_outbox.connection_sent_at`.
+- **`dispatched` in tick output counts LOOKUP, not sends.** LinkedIn send truth is `li_outbox.connection_sent_at` for
+  **invites** and `li_outbox_steps.sent_at` (`status='sent'`) for **messages** — `unipile-push` only writes
+  `connection_sent_at` on `invite`, so a message-only campaign (1st-degree connections) shows zero there.
 - **LinkedIn invites with a personalized note are not supported** (`note_mode:"none"` only).
 - Only these `ob_steps.type` values work: `email`, `wait`, `condition`, `linkedin_invite`, `linkedin_message`,
   `linkedin_inmail`, `end`, plus — **since 2026-09-17, and only behind the per-campaign key
