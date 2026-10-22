@@ -48,6 +48,15 @@ transição para `replied` (1ª resposta humana) e FALSE em replay do webhook �
 papel do `mrInserted` da v22). Campanha com `stop_on_reply=false` não dispara Discord. Forward para caixa
 humana permanece **SEMPRE**.
 
+> 🔧 **22/10/2026 — `ob_stop_on_reply` v3** (Karime, SQL Editor; fora de `schema_migrations`; espelho
+> `../motor/ob_stop_on_reply_resposta_apos_fim.sql`). A v2 protegia `completed`: quem respondia **depois do
+> último toque** ficava só com `email_outbox.replied_at`, e a matrícula seguia `completed` com `replied_at`
+> nulo (6 de 64 respostas de e-mail fora do status). A v3 tira `'completed'` da lista — `bounced`,
+> `unsubscribed`, `do_not_contact` e `error` seguem protegidos — e as 6 foram corrigidas à mão
+> (`replied_at = min(email_outbox.replied_at)`). Efeito na edge: a resposta depois do fim da cadência agora
+> devolve `stopped=TRUE` e **passa a notificar no Discord** (antes ficava muda); o replay continua idempotente.
+> Vale também para o LinkedIn (a função é a mesma).
+
 ## Validação ao vivo
 
 `email_outbox.replied_at` saiu de 0 sozinho: resposta humana real (chris@keysoftwaresystems.com →
