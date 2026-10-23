@@ -1,3 +1,7 @@
+-- ⚠️ SUPERADO em 22/10/2026 por `motor/ob_stop_on_reply_resposta_apos_fim.sql` (v3, aplicada pela Karime
+--    no SQL Editor): a v3 tira `'completed'` da lista de status protegidos, para a resposta depois do fim
+--    da cadência marcar `replied`. REAPLICAR ESTE ARQUIVO DESFAZ ESSA CORREÇÃO — só como rollback.
+--    (Este espelho também diverge da migração f2a_a4 num comentário: "último" aqui, "ultimo" no banco.)
 -- ob_stop_on_reply v2 — carimba email_outbox.replied_at + respeita ob_campaigns.stop_on_reply (Fase 2A / A.4)
 -- APLICADO no nearsmart (pbvjsixlqnuzcnqahbxu) em 2026-09-04. COMPARTILHADA com LinkedIn: bloco step-aware
 -- INALTERADO (a cordial stop_on_reply:false não encerra — regressão verde antes de aplicar).
