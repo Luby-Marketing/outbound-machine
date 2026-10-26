@@ -39,6 +39,18 @@ const MUTANTS = [
     'return falhar("import", roundId, falhaDePlanilha(ap.falha),', 'return falhar("import", roundId, ap.falha,'],
   ["review m2: codificacao_nao_suportada vira recusa_do_banco (configuracao, sem o que fazer)",
     "  codificacao_nao_suportada: {", "  codificacao_nao_suportada_x: {"],
+  // 7.0 de prd-site-empresa-e-ofertas (edge v5)
+  ["7.0: a revisao 2 sai sem as colunas do site (a revisao 2 deixa de reaproveitar as da revisao 1)",
+    "export const colunasRevisao2 = (toques: number): [string, string][] => [...COLUNAS_REVISAO, ...COLUNAS_MENSAGEM.slice(0, toques)];",
+    "export const colunasRevisao2 = (toques: number): [string, string][] => [...COLUNAS_REVISAO.filter(([k]) => !CHAVES_SITE.has(k)), ...COLUNAS_MENSAGEM.slice(0, toques)];"],
+  ["7.0: na volta da revisao 2 as colunas do site vao ao banco",
+    "const chaves: (string | null)[] = reconhecidas.map((k) => (k !== null && CHAVES_SO_LEITURA.has(k) ? null : k));",
+    "const chaves: (string | null)[] = reconhecidas;"],
+  ["7.0: a resposta do import da revisao 2 nao diz quais colunas do site vieram",
+    "colunas_so_leitura: lida.colunas_so_leitura, purga,", "purga,"],
+  ["review M1 da 7.0: na revisao 2 o Porte volta a ir ao banco",
+    'export const CHAVES_SO_LEITURA: ReadonlySet<string> = new Set([...CHAVES_SITE, "porte"]);',
+    "export const CHAVES_SO_LEITURA: ReadonlySet<string> = new Set([...CHAVES_SITE]);"],
 ];
 
 let mortos = 0;

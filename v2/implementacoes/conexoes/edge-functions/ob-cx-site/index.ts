@@ -20,7 +20,8 @@
 //   ob_cx_site_home_v2 (jev-router, json_schema strict + require_parameters, SEM data_collection - decisao da dona). 5. a
 //   CONFERENCIA de cada trecho em todos os niveis (sem evidencia = descartado; motivo do bom alvo em codigo coerente).
 //   RF-11 pelo codigo: so ha decisao com a pagina LIDA e o modelo dizendo que e o site; o resto vai SEM decisao.
-// DEEP (4.0; o job so existe no RF-14): 1. o robots da origem (Crawl-delay acima de CRAWL_DELAY_MAX_MS = crawl_delay_alto,
+// DEEP (4.0; o job so existe no RF-14 - desde a 5.0, v10, tambem o "nao" de quem e potencial cliente: a rede de protecao
+//   da decisao 13 da dona): 1. o robots da origem (Crawl-delay acima de CRAWL_DELAY_MAX_MS = crawl_delay_alto,
 //   sem pagar a home) e a home de novo com os links; 2. ate NIVEIS_MAX niveis (a home e o 1) e PAGINAS_MAX paginas do
 //   MESMO site (www. x raiz), permitidas pelo robots, nunca equipe/login/blog/arquivo, na ordem de PRIORIDADE, por
 //   /scrape/batch (cortado no prazo; com Crawl-delay, uma pagina por pedido e nenhum sono alem do fim da leitura); 3. o
@@ -31,7 +32,10 @@
 //   ob_cx_site_purga_lista; a edge apaga): nenhum objeto no bucket sem o registro em ob_cx_sites.
 //
 // UM WORKER POR VEZ (CX-98): um worker_id por poll em toda claim; sem o lease, fim. No fim (try/finally): purga,
-// worker_release e SO DEPOIS o kick.
+// worker_release e SO DEPOIS o kick. v11 (5.0): o job que volta `sem_tempo` sem custo para a faixa. v12 (review M3 da
+// 5.0): o `sem_tempo` sem custo de quem NAO caberia nem com o poll inteiro (o tempo do proprio job ate a vez + o que ela
+// exige passa de PRAZO_MS) vai como `sem_tempo_no_inicio` - o banco conta e recua (nao_cabe_no_poll na 5a, 045d) e a
+// faixa segue; o de quem so chegou tarde continua `sem_tempo` (nao conta, sem recuo) e para a faixa.
 // TEMPO (a requisicao cai em 150 s; leases de 420 s): nenhum job comeca depois de INICIO_MS; nenhuma chamada passa de
 //   PRAZO_MS; a IA so comeca com o timeout INTEIRO pela frente (abortada, e cobrada - estimada pelo teto); no deep a
 //   leitura para em prazo - DEEP_FIM_MS (o resumo + o upload). Pior caso depois do prazo: apply 2 x 8 s + release + kick
@@ -259,8 +263,9 @@ const SITUACAO_DO_MODELO: Record<string, string> = {
 const trechoLimpo = (t: unknown) => str(t).replace(/\s+/g, " ").trim();
 const cps = (s: string) => [...s].length;
 
-// A coerencia do motivo do bom alvo com os campos gravados (= o fim de ob_cx_site_decisao_erro v2): true = incoerente.
-// "nao" so por motivo VISTO e nunca de quem e potencial cliente; falta de informacao e "sim" de confianca baixa.
+// A coerencia do motivo do bom alvo com os campos gravados (= o fim de ob_cx_site_decisao_erro v3, 045b): true = incoerente.
+// "nao" so por motivo VISTO; falta de informacao e "sim" de confianca baixa. 5.0 (decisao 13 da dona, a rede de protecao do
+// RF-14): o "nao" de quem e potencial cliente VALE (contraindicacao em todas, fora dos setores) - e aprofunda.
 export function bomAlvoIncoerente(d: Record<string, unknown>): boolean {
   const b = obj(d.bom_alvo);
   if (!b) return false;
@@ -270,8 +275,7 @@ export function bomAlvoIncoerente(d: Record<string, unknown>): boolean {
     || (m === "pouca_informacao" && b.confianca !== "baixa")
     || ((m === "concorrente") !== (obj(d.concorrente)?.valor === "sim"))
     || (m === "nao_e_potencial_cliente" && pot !== "nao")
-    || ((m === "setor_da_oferta" || m === "fora_dos_setores") && !obj(d.setor))
-    || (b.valor === "nao" && pot === "sim");
+    || ((m === "setor_da_oferta" || m === "fora_dos_setores") && !obj(d.setor));
 }
 
 export type Montada =
@@ -342,18 +346,22 @@ export function montarDecisao(dados: unknown, pagina: string, url: string): Mont
     }
   }
   // M4/M5: o motivo tem de bater com os campos que FICARAM (um campo descartado pode tirar o chao do motivo): o bom alvo
-  // incoerente e descartado - "nao" de quem e potencial cliente, motivo de "nao" num "sim", concorrente sem concorrente...
+  // incoerente e descartado - motivo de "nao" num "sim", concorrente sem concorrente, nao_e_potencial_cliente de cliente...
   if (bomAlvoIncoerente(dec)) { dec.bom_alvo = null; descartados.push("bom_alvo"); }
   dec.descartados = [...new Set(descartados)];
   dec.ajustes = ajustes;
   const bom = obj(dec.bom_alvo);
   // sem um bom alvo conferido nao ha decisao (o modelo afirmou e a pagina nao sustenta): sem lastro
   if (!bom) return { tipo: "sem_lastro", descartados: dec.descartados as string[] };
-  const aprofundar = !ehConcorrente && (bom.valor === "sim" || (bom.valor === "nao" && bom.confianca === "baixa"));
+  // RF-14: bom alvo = sim, ou "nao" de confianca baixa - e, desde a 5.0, a REDE DE PROTECAO (decisao 13 da dona): o "nao"
+  // de quem e potencial cliente tambem aprofunda (ler mais paginas pode virar a decisao). Concorrente nunca.
+  const aprofundar = !ehConcorrente && (bom.valor === "sim"
+    || (bom.valor === "nao" && (bom.confianca === "baixa" || obj(dec.potencial_cliente)?.valor === "sim")));
   return { tipo: "decisao", decisao: dec, aprofundar, concorrente: ehConcorrente, descartados: dec.descartados as string[] };
 }
 
-// Espelho de ob_cx_site_decisao_erro (042e, v2): o MESMO codigo para os mesmos casos (a 043 e a 042 rodam a mesma lista).
+// Espelho de ob_cx_site_decisao_erro (042e, v2; 045b, v3 - a rede do RF-14): o MESMO codigo para os mesmos casos (a 043 e a
+// 042 rodam a mesma lista).
 export function decisaoErro(p: unknown): string | null {
   const d = obj(p);
   if (!d) return "decisao_nao_e_objeto";
@@ -686,9 +694,15 @@ type C4Resp = { kind: "ok"; status: number; body: Record<string, unknown>; credi
 // Toda leitura passa aqui: chave no HEADER, ritmo do plano, timeout cortado ate o prazo. m15 do review: o tempo e
 // conferido ANTES de reservar a vez - ela so e reservada se, na hora dela, couberem CHAMADA_MIN_MS e o que vem depois
 // (`depois`: a IA, na home). Com o disjuntor caido (c.parado), nada e pedido.
-async function c4Scrape(c: Ctx, url: string, maxMs: number, depois: number, comLinks = false): Promise<C4Resp> {
+async function c4Scrape(c: Ctx, url: string, maxMs: number, depois: number, comLinks = false, marca?: Marca): Promise<C4Resp> {
   if (c.parado) return { kind: "parado", creditos: 0, ms: 0 };
-  if (!(await c.ritmo.vez(c.prazo - depois - CHAMADA_MIN_MS))) return { kind: "sem_tempo", creditos: 0, ms: 0 };
+  const limite = c.prazo - depois - CHAMADA_MIN_MS;
+  if (!(await c.ritmo.vez(limite))) {
+    // review M3 da 5.0: com o poll INTEIRO (o job comecando no inicio e o ritmo livre) a vez caberia? O tempo do proprio
+    // job ate aqui contra o que ela deixa (limite - t0 = PRAZO_MS - depois - CHAMADA_MIN_MS)
+    if (marca) marca.naoCabe = c.now() - marca.inicio > limite - c.t0;
+    return { kind: "sem_tempo", creditos: 0, ms: 0 };
+  }
   // o disjuntor pode ter caido enquanto esta faixa esperava a vez
   if (c.parado) return { kind: "parado", creditos: 0, ms: 0 };
   const t0 = c.now();
@@ -945,6 +959,14 @@ export type Ctx = {
   parado: string | null;
 };
 const resta = (c: Ctx) => c.prazo - c.now();
+// 5.0 (v11): o retorno que e so o prazo deste poll - `retentar/sem_tempo` sem nenhum custo (o banco nao conta a 1a seguida,
+// 045c/045d)
+export const semTempoSemCusto = (s: { resultado: Record<string, unknown>; custo: { creditos?: unknown; cost_usd?: unknown }[] }) =>
+  s.resultado.desfecho === "retentar" && s.resultado.motivo === "sem_tempo"
+  && s.custo.every((x) => !(Number(x.creditos ?? 0) > 0) && !(Number(x.cost_usd ?? 0) > 0));
+// review M3 da 5.0: a marca de UM job (a faixa a cria ao pega-lo) - quando ele comecou e se a vez que lhe faltou faltaria
+// tambem com o poll inteiro (c4Scrape)
+export type Marca = { inicio: number; naoCabe: boolean };
 
 async function rpc(c: Ctx, nome: string, args: Record<string, unknown>): Promise<{ data: Record<string, unknown> | null; falha: Falha | null }> {
   const { data, error } = await c.sb.rpc(nome, args);
@@ -1011,7 +1033,7 @@ async function buscarRobots(c: Ctx, origem: string): Promise<{ status: number; t
   return { erro: "robots_redirecionamentos" };
 }
 
-async function robotsDe(c: Ctx, origem: string, custo: Custo[], depois = IA_MIN_MS + CHAMADA_MIN_MS): Promise<Robots> {
+async function robotsDe(c: Ctx, origem: string, custo: Custo[], depois = IA_MIN_MS + CHAMADA_MIN_MS, marca?: Marca): Promise<Robots> {
   // 1a tentativa: direto, do nosso lado (gratis)
   const d = await buscarRobots(c, origem);
   let falhaDireta: string;
@@ -1031,7 +1053,7 @@ async function robotsDe(c: Ctx, origem: string, custo: Custo[], depois = IA_MIN_
   }
   // 5xx, redirecionamento sem destino ou rede: 2a tentativa pelo provedor (outra rede); falhou de novo -> nao le (RFC:
   // inalcancavel = proibido). Ela deixa o tempo da leitura e da IA (`depois`: a da home, ou a do resumo no deep).
-  const p = await c4Scrape(c, origem + "/robots.txt", ROBOTS_C4_MS, depois);
+  const p = await c4Scrape(c, origem + "/robots.txt", ROBOTS_C4_MS, depois, false, marca);
   if (p.kind === "parado") return { kind: "falha", f: parada(c) };
   if (p.kind === "ok") {
     const txt = robotsDoMarkdown(str(p.body.markdown));
@@ -1083,20 +1105,20 @@ export const notaSemLastro = (campos: string[]) =>
   (campos.length ? campos.join(", ") : "bom_alvo") +
   ". Copie cada trecho da PÁGINA, palavra por palavra, e escolha o motivo da lista que bate com os campos.";
 
-export async function processarHome(c: Ctx, item: Record<string, unknown>, cfg: Cfg, ofertas: string): Promise<Saida> {
-  const s = await processarHome0(c, item, cfg, ofertas);
+export async function processarHome(c: Ctx, item: Record<string, unknown>, cfg: Cfg, ofertas: string, marca?: Marca): Promise<Saida> {
+  const s = await processarHome0(c, item, cfg, ofertas, marca);
   if (s.resultado.desfecho === "configuracao") c.parado = c.parado ?? String(s.resultado.motivo);
   return s;
 }
 
-async function processarHome0(c: Ctx, item: Record<string, unknown>, cfg: Cfg, ofertas: string): Promise<Saida> {
+async function processarHome0(c: Ctx, item: Record<string, unknown>, cfg: Cfg, ofertas: string, marca?: Marca): Promise<Saida> {
   const custo: Custo[] = [];
   if (c.parado) return fimEm(parada(c), null, custo, "configuracao");
   // 1. o endereco, com o robots.txt de cada origem conferido ANTES de qualquer GET nela (m3) - uma vez por origem
   const robots = new Map<string, Robots>();
   const conferir = async (u: URL): Promise<Fim | null> => {
     let rb = robots.get(u.origin);
-    if (!rb) { rb = await robotsDe(c, u.origin, custo); robots.set(u.origin, rb); }
+    if (!rb) { rb = await robotsDe(c, u.origin, custo, undefined, marca); robots.set(u.origin, rb); }
     if (rb.kind === "falha") return parar(c, rb.f);
     if (rb.kind === "inalcancavel") return { desfecho: "concluido", situacao: "robots_inalcancavel", motivo: rb.motivo };
     if (!permitido(caminhoDe(u.href), rb.regras)) return { desfecho: "concluido", situacao: "bloqueado_robots", motivo: "robots_proibe" };
@@ -1120,7 +1142,7 @@ async function processarHome0(c: Ctx, item: Record<string, unknown>, cfg: Cfg, o
   const regras = rb?.kind === "ok" ? rb.regras : [];
   // 3. a home (deixando o tempo INTEIRO da IA)
   let alvo = url;
-  let p = await c4Scrape(c, alvo, SCRAPE_MS, IA_MIN_MS);
+  let p = await c4Scrape(c, alvo, SCRAPE_MS, IA_MIN_MS, false, marca);
   for (let volta = 0; ; volta++) {
     if (p.kind === "ok") { custo.push(custoC4("crawl4ai_scrape", p, true, p.desconhecido ? "custo_estimado" : null)); break; }
     if (p.kind === "parado") return fimEm(parada(c), null, custo, "configuracao");
@@ -1140,7 +1162,7 @@ async function processarHome0(c: Ctx, item: Record<string, unknown>, cfg: Cfg, o
     // a pagina do cadastro sumiu (404/410) mas a raiz pode existir: uma volta pela raiz, tambem pelo robots
     if ((k.origem === 404 || k.origem === 410) && alvo !== raiz && volta === 0 && permitido("/", regras)) {
       alvo = raiz;
-      p = await c4Scrape(c, alvo, SCRAPE_MS, IA_MIN_MS);
+      p = await c4Scrape(c, alvo, SCRAPE_MS, IA_MIN_MS, false, marca);
       continue;
     }
     const f: Fim = [401, 403, 429, 451].includes(k.origem)
@@ -1417,7 +1439,7 @@ async function purgar(c: Ctx): Promise<Record<string, unknown>> {
   return error ? { apagados: 0, falhou: nomes.length } : { apagados: Array.isArray(data) ? data.length : 0, falhou: 0 };
 }
 
-export async function processarDeep(c: Ctx, item: Record<string, unknown>, cfg: Cfg, ofertas: Record<string, unknown>[], textoOf: string): Promise<Saida> {
+export async function processarDeep(c: Ctx, item: Record<string, unknown>, cfg: Cfg, ofertas: Record<string, unknown>[], textoOf: string, marca?: Marca): Promise<Saida> {
   const custo: Custo[] = [];
   const sai = (desfecho: string, motivo: string): Saida =>
     ({ resultado: { desfecho, motivo }, custo, contagem: desfecho, aprofundar: false, concorrente: false });
@@ -1429,7 +1451,7 @@ export async function processarDeep(c: Ctx, item: Record<string, unknown>, cfg: 
   // so se, depois da vez deles, ainda couberem duas vezes do ritmo (as duas faixas) antes do lote (4.4: a Sicoob pagou a
   // home e nao teve vez para o lote)
   const depoisHome = DEEP_FIM_MS + 2 * c.ritmo.intervalo + CHAMADA_MIN_MS;
-  const rb = await robotsDe(c, u0.origin, custo, depoisHome);
+  const rb = await robotsDe(c, u0.origin, custo, depoisHome, marca);
   if (rb.kind === "falha") return sai(parar(c, rb.f).desfecho, rb.f.motivo);
   if (rb.kind === "inalcancavel") return sai("retentar", "robots_inalcancavel");
   if (!permitido(caminhoDe(u0.href), rb.regras)) return sai("falhou", "robots_proibe");
@@ -1437,7 +1459,7 @@ export async function processarDeep(c: Ctx, item: Record<string, unknown>, cfg: 
   // (falhou/crawl_delay_alto, sem custo); abaixo, a home so e paga se depois dela couber tambem o intervalo do site
   const atraso = Math.max(0, Number(rb.crawlDelay ?? 0)) * 1000;
   if (atraso > CRAWL_DELAY_MAX_MS) return sai("falhou", "crawl_delay_alto");
-  const h = await c4Scrape(c, u0.href, SCRAPE_MS, depoisHome + atraso, true);
+  const h = await c4Scrape(c, u0.href, SCRAPE_MS, depoisHome + atraso, true, marca);
   if (h.kind !== "ok") {
     if (h.kind === "parado") return sai("configuracao", parada(c).motivo);
     if (h.kind === "sem_tempo") return sai("retentar", "sem_tempo");
@@ -1580,6 +1602,12 @@ async function acaoPoll(c: Ctx, roundId: string | null, limite: number, simultan
     falhou: 0, apply_falhou: 0 };
   let creditos = 0, usd = 0;
   let pegos = 0;
+  // 5.0 (achado da integracao, v11): o job que volta `retentar/sem_tempo` SEM custo chegou tarde demais para este poll - a
+  // faixa PARA (o banco o devolve sem recuo e sem contar devolucao, 045c: pega-lo de novo agora seria um laco).
+  // Review M3 da 5.0 (v12): o que NAO caberia nem com o poll inteiro (a marca do job, c4Scrape) vai `sem_tempo_no_inicio`
+  // - o banco conta e recua (045d), entao a faixa segue. A guarda `sem_progresso` da v11 saiu: o 1o job de cada faixa ou
+  // cabe, ou e `sem_tempo_no_inicio` (conta), ou so ficou sem vez porque outra faixa a reservou (e essa pagou) - um poll
+  // sem nenhum progresso deixou de existir (e o banco conta a 2a devolucao tardia seguida do mesmo job, 045d).
   let parouPor: string | null = null;
   let ocupado = false;
   let tomou = false;
@@ -1596,7 +1624,10 @@ async function acaoPoll(c: Ctx, roundId: string | null, limite: number, simultan
         tomou = true;
         const it = obj((cl.data?.itens as unknown[] | undefined)?.[0]);
         if (!it) return;
-        const s = it.etapa === "deep" ? await processarDeep(c, it, cfgDeep, linhasOf, ofertasDeep) : await processarHome(c, it, cfg, ofertas);
+        const marca: Marca = { inicio: c.now(), naoCabe: false };
+        const s = it.etapa === "deep" ? await processarDeep(c, it, cfgDeep, linhasOf, ofertasDeep, marca) : await processarHome(c, it, cfg, ofertas, marca);
+        const semTempo = semTempoSemCusto(s);
+        if (semTempo && marca.naoCabe) s.resultado.motivo = "sem_tempo_no_inicio";
         if (s.resultado.desfecho === "configuracao") c.parado = c.parado ?? String(s.resultado.motivo);
         for (const x of s.custo) { creditos += Number(x.creditos ?? 0); usd += Number(x.cost_usd ?? 0); }
         const e = await aplicar(c, it, s);
@@ -1607,6 +1638,7 @@ async function acaoPoll(c: Ctx, roundId: string | null, limite: number, simultan
         if (s.aprofundar) placar.aprofundar++;
         if (s.concorrente) placar.concorrentes++;
         if (s.resultado.desfecho === "configuracao") parouPor = parouPor ?? String(s.resultado.motivo);
+        if (semTempo && !marca.naoCabe) return;
       }
     } catch (e) {
       // m7: uma excecao inesperada para so esta faixa - o poll responde e o worker e solto no finally. Vai para o log

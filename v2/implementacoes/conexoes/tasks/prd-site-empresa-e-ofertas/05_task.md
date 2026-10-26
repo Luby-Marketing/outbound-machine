@@ -76,14 +76,24 @@ encadeamento por `pg_net` fazem a fila andar sozinha; a triagem espera os sites 
 
 ## Subtarefas
 
-- [ ] 5.1 `ob_cx_enrich_plan` e `has_work` com o site (migração `045`).
-- [ ] 5.2 Entrada na fila a partir da colheita (sem mexer na `ob-cx-enrich`: pelo SQL do `apply`/`has_work`).
-- [ ] 5.3 Cron `ob_cx_site_poll` e encadeamento (migração `046`, com o "sim" da dona para o cron). O cron chama o kick
-  sem condição própria: é ele que garante a purga do Markdown sem rodada (M2 do review da 4.0, acima).
-- [ ] 5.4 Triagem: espera dos sites e `empresa_concorrente` (migração `047`).
-- [ ] 5.5 Suítes: `045` (plano e autorização), `013`/`014`/`015` ajustadas e verdes.
-- [ ] 5.6 Integração: rodada de teste até a triagem; `cron.job_run_details` provando o minuto 35 sem colidir com o
-  `ob_tick`.
+- [x] 5.1 `ob_cx_enrich_plan` e `has_work` com o site (migração `045`). — *`ob_cx_site_v5a_etapa5` (`71aeb769…`): a linha do site,
+  o total somado, o saldo sem o preso do site, o "sim" com tudo reaproveitado (CX-128/CX-129); do review, `045d` (a margem da
+  reserva no total e no `cabe_no_teto`, o `so_site` só sem empresa a buscar, a IA da home pela medida — CX-139/CX-141); `045` 06–08, 15, 17.*
+- [x] 5.2 Entrada na fila a partir da colheita (sem mexer na `ob-cx-enrich`: pelo SQL do `apply`/`has_work`). — *pela **claim**
+  (`ob_cx_site_homes_faltando`, CX-127 — com a rede já lida a colheita nem roda); `045` 01–03; ao vivo, as 21 homes criadas pela claim do cron.*
+- [x] 5.3 Cron `ob_cx_site_poll` e encadeamento (migração `046`, com o "sim" da dona para o cron). O cron chama o kick
+  sem condição própria: é ele que garante a purga do Markdown sem rodada (M2 do review da 4.0, acima). — *jobid 78, `35 * * * *`, só
+  o kick (CX-134); 16 execuções `succeeded` (a purga ociosa, o 402 parando sem pagar, a cadeia, os últimos deeps; as 12 com a
+  rodada parada sem chamar a edge); 7 polls encadeados; `045` 11. Do review, `apply` v8 + edge v12: o `deep` que nunca cabe termina (CX-140).*
+- [x] 5.4 Triagem: espera dos sites e `empresa_concorrente` (migração `047`). — *`ob_cx_site_v5c_triagem` (`f733218f…`), a regra única
+  `ob_cx_site_pendencia` (CX-130–CX-132); do review, `047b` (`245a5f72…`): sem nenhum "sim", `leitura_do_site_nao_autorizada`
+  (CX-137); o teto que acaba no meio com nome e as duas saídas (CX-138); a `confianca` no detalhe do concorrente (CX-142).*
+- [x] 5.5 Suítes: `045` (plano e autorização), `013`/`014`/`015` ajustadas e verdes. — *depois do review: `045` **17/17**, `013`
+  **19/19**, `014` 6/6, `015` 5/5, `040` 36/36, `042` 19/19, `044` 12/12, `009` 29/29, `010` 7/7, `006` 12/12 (do arquivo, md5 em
+  `query_logs`); Node `043` **84/84**, **131/131** mutantes.*
+- [x] 5.6 Integração: rodada de teste até a triagem; `cron.job_run_details` provando o minuto 35 sem colidir com o
+  `ob_tick`. — *rodada `aaadb23a` (21 empresas) até `triada` e encerrada; 15 execuções lado a lado com o `ob_tick_linkedin`, sem
+  erro; [`INTEGRACAO-site-5-0.md`](INTEGRACAO-site-5-0.md). As correções do review foram provadas só nas suítes (nenhuma rodada nova).*
 
 ## Detalhes de implementação
 
@@ -91,18 +101,35 @@ encadeamento por `pg_net` fazem a fila andar sozinha; a triagem espera os sites 
 
 ## Critérios de sucesso
 
-- Um "sim" só autoriza perfis e sites; o quadro mostra os dois custos somados.
-- A fila esvazia sem ação humana (cron + encadeamento) no ritmo do plano gratuito.
-- Concorrente sai com o motivo escrito; nenhum outro corte novo.
+- [x] Um "sim" só autoriza perfis e sites; o quadro mostra os dois custos somados. — *o "sim" real (`so_site`, Apify US$ 0); e,
+  desde o review, a triagem **exige** o "sim" quando há site a ler (M1, CX-137) e o total soma a margem da reserva (CX-139).*
+- [~] A fila esvazia sem ação humana (cron + encadeamento) no ritmo do plano gratuito. — *ao vivo a cadeia e o cron das 14:35
+  esvaziaram a fila, mas houve três gestos à mão (o `site_retomado` depois do 402 — não existe RPC, 8.0 —, o poll de verificação e
+  o kick das 13:45, antes da v11); os dois estados em que ela nunca esvaziava (teto no meio e `deep` que nunca cabe) foram
+  fechados no review (CX-138, CX-140) e provados **só nas suítes**.*
+- [x] Concorrente sai com o motivo escrito; nenhum outro corte novo. — *7 de 7 cortados `empresa_concorrente` com o texto
+  legível, 14 aprovados, nenhum outro motivo novo; o detalhe guarda a confiança (CX-142; o piso é decisão da dona).*
 
 ## Testes da tarefa
 
-- [ ] Testes unitários — `045` e os casos novos da `013`.
-- [ ] Testes de integração — rodada de teste real até `triada`; cron e encadeamento auditados.
-- [ ] Testes E2E — não se aplica.
+- [x] Testes unitários — `045` e os casos novos da `013`. — *`045` 17/17 (13 da entrega + 4 do review), `013` 19/19 (16 exige a
+  recusa sem o "sim"); Node `043` 84/84 (82–84 do review: o cenário do revisor é o 83).*
+- [~] Testes de integração — rodada de teste real até `triada`; cron e encadeamento auditados. — *feito ao vivo (rodada
+  `aaadb23a`); o "não é bom alvo" que marca sem cortar e a rede do RF-14 não apareceram ao vivo (nenhum "não" fora dos
+  concorrentes) — provados só nas suítes (`013` 19, `042` 06, `045` 09–10, `043` 80); as correções do review, só nas suítes.*
+- [x] Testes E2E — não se aplica.
+
+**Status:** ✅ concluída em 22/10/2026 (UTC) — review (MUDANÇAS SOLICITADAS: 3 Major, 5 Minor) tratado no mesmo dia, ver
+"Tratamento" em [`05_task_review.md`](05_task_review.md). Ressalvas: a fila sem mão humana e o "não é bom alvo" só provados
+nas suítes depois do review (`[~]`); o piso de confiança do corte de concorrente é decisão da dona (ponto aberto); a skill 0.7.0
+não traduz a recusa nova — não rodar em rede real até a 8.0. Rodada `aaadb23a` encerrada; sem commit.
 
 ## Arquivos relevantes
 
 - `012_ob_cx_enrich_review.sql`, `013_ob_cx_screen.sql`, `016_ob_cx_screen_review.sql`, `010_ob_cx_enrich_cron.sql`
-- **Criados:** `045_ob_cx_site_etapa5.sql`, `046_ob_cx_site_cron.sql`, `047_ob_cx_screen_concorrente.sql`,
-  `045_ob_cx_site_etapa5.test.sql`
+- **Criados:** `045_ob_cx_site_etapa5.sql`, `045b_ob_cx_site_rf14_rede.sql`, `045c_ob_cx_site_sem_tempo.sql`,
+  `046_ob_cx_site_cron.sql`, `047_ob_cx_screen_concorrente.sql`, `045_ob_cx_site_etapa5.test.sql`, do review
+  `045d_ob_cx_site_review_5_0.sql` e `047b_ob_cx_screen_review_5_0.sql`, [`INTEGRACAO-site-5-0.md`](INTEGRACAO-site-5-0.md),
+  [`05_task_review.md`](05_task_review.md)
+- **Alterados:** `edge-functions/ob-cx-site/index.ts` (v10 → v12), `043_ob_cx_site.unit.test.mjs`, `043_ob_cx_site.mutantes.mjs`,
+  `013`, `015`, `040`, `042`, `044`, `009` (`.test.sql`)

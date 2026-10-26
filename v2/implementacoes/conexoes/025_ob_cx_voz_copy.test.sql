@@ -9,6 +9,11 @@
 -- Do review (025d/025e): windows-1252 recusado na revisao 2 (20), copy_em_voo (31), teto do juiz_indisponivel com a
 -- reserva recuada (32), o mesmo lote reenviado nao paga nem conta de novo (33), volume de 1.000 linhas no dry_run abaixo
 -- de 2 s (34) e a trava da aprovacao antes de ler o status (35).
+-- 7.0 de prd-site-empresa-e-ofertas (053-053d): o volume (34) passa a ter empresa e SITE lido com deep para cada pessoa (1.000
+-- pessoas em 600 empresas - as seis colunas do site e o Porte com o porte_alcanca calculados de verdade), mede tambem a IDA
+-- (ob_cx_copy_review_rows); a volta vai como a edge v6 manda, sem as colunas do site e sem o Porte. Review da 7.0 (m3): o limite deixou
+-- de ser o total (que tinha ido de 2 s para 4 s quando a volta com site passou de 2 s) e virou POR LINHA (a linha de base, sem empresa:
+-- < 2 ms - a guarda do M2 da 6.0 da feature original, 2 s em 1.000) e POR EMPRESA (o custo a mais com o site: < 3 ms).
 --
 -- Como rodar: no envelope de md5 pelo execute_sql, ou colado no SQL Editor. Fixture SINTETICA (conta de teste em
 -- li_senders, rodada criada pela RPC, rede/perfis/empresa com prefixo zzt25) e TERMINA EM `raise exception`: o placar
@@ -48,6 +53,10 @@ declare
   v_c      uuid;
   v_t0     timestamptz;
   v_ms     numeric;
+  v_ms0    numeric;
+  v_msb0   numeric;
+  v_msb    numeric;
+  v_snap4  jsonb;
   v_gasto  numeric;
 begin
   create function pg_temp._t25_try(p_sql text) returns text
@@ -637,7 +646,8 @@ begin
   v_ok := v_ok + 1;
 
   -- ============================ 34 volume (review M2) ============================
-  v_caso := '34 revisao 2 com 1.000 pessoas: o dry_run inteiro abaixo de 2 s (os valores da planilha calculados UMA vez, nao por linha)';
+  v_caso := '34 revisao 2 com 1.000 pessoas: sem empresa, a ida e a volta em dry_run abaixo de 2 ms por linha (a guarda do M2 da 6.0 '
+         || 'da feature original); em 600 empresas com site lido e deep, o custo a mais abaixo de 3 ms por empresa (m3 do review da 7.0)';
   insert into public.li_senders (unipile_account_id, display_name, market, active) values (v_acc4, '[TESTE] cx 025 volume', 'br', true);
   v_r4 := (public.ob_cx_round_create(v_acc4, 'modernizacao-de-legado', 'pt-BR', null, 'suite-025', null, false)->>'round_id')::uuid;
   -- a rodada chega a copy pelas RPCs (o gatilho copy_congelado so deixa fixar toques/teto em voz/copy); o item que
@@ -656,16 +666,64 @@ begin
   select v_r4, 'zzt25-v' || g, 'copy_pronto', 80, 'CTO da Zzt25 Sistemas.',
          jsonb_build_object('t1', 'Oi Fulano, tudo bem? Pensei em você ' || g, 't2', 'Oi Fulano, voltando aqui ' || g)
     from generate_series(1, 1000) g;
-  select jsonb_agg(jsonb_build_object('linha', (x.n + 1)::text, 'id', x.l->>'id', 'campos', x.l - 'id') order by x.n) into v_rows
-    from jsonb_array_elements((public.ob_cx_copy_review_rows(v_r4))->'linhas') with ordinality x(l, n);
+  -- a linha de base (m3 do review da 7.0): as 1.000 sem perfil nem empresa
+  v_t0 := clock_timestamp();
+  v_j := public.ob_cx_copy_review_rows(v_r4);
+  v_msb0 := extract(epoch from clock_timestamp() - v_t0) * 1000;
+  select jsonb_agg(jsonb_build_object('linha', (x.n + 1)::text, 'id', x.l->>'id',
+                     'campos', x.l - 'id' - 'setor_site' - 'potencial_cliente' - 'concorrente' - 'bom_alvo' - 'paises_site' - 'ofertas_site' - 'porte')
+                   order by x.n) into v_rows
+    from jsonb_array_elements(v_j->'linhas') with ordinality x(l, n);
+  v_t0 := clock_timestamp();
+  v_j := public.ob_cx_apply_copy_review(v_r4, v_rows, '{"codificacao":"utf-8"}', 'suite', true);
+  v_msb := extract(epoch from clock_timestamp() - v_t0) * 1000;
+  if (v_j->>'iguais')::int <> 1000 then
+    raise exception 'FALHOU % (linha de base): %', v_caso, v_j - 'rejeitadas';
+  end if;
+  -- 7.0 de prd-site-empresa-e-ofertas: cada pessoa numa de 600 empresas, cada empresa com o site lido (home sim) e o deep
+  select offer_snapshot into v_snap4 from public.ob_cx_rounds where id = v_r4;
+  insert into public.ob_cx_companies (company_slug, linkedin_url, name, industry, employee_count_range, employee_count, hq_location, website)
+  select 'zzt25v-c' || g, 'https://www.linkedin.com/company/zzt25v-c' || g, 'Empresa V' || g, 'Insurance', '201-500', 250 + g,
+         case when g % 2 = 0 then 'Curitiba, Brazil' end, 'https://zzt25v-c' || g || '.example'
+    from generate_series(1, 600) g;
+  insert into public.ob_cx_sites (company_slug, url_cadastro, url_lida, situacao, decisao, resumo, modelo_home, modelo_resumo,
+                                  lido_em, aprofundado_em, aprofundar)
+  select 'zzt25v-c' || g, 'https://zzt25v-c' || g || '.example/', 'https://www.zzt25s.example/', 'lido',
+         '{"versao":2,"setor":{"valor":"seguros","trecho":"somos uma seguradora desde 1985","url":"https://www.zzt25s.example/"},"vende":{"valor":"servico","trecho":"seguro auto e residencial","url":"https://www.zzt25s.example/"},"publico":{"valor":"empresas","trecho":"seguros para empresas","url":"https://www.zzt25s.example/"},"potencial_cliente":{"valor":"sim","trecho":"somos uma seguradora desde 1985","url":"https://www.zzt25s.example/"},"concorrente":{"valor":"nao","trecho":"seguro auto e residencial para empresas","url":"https://www.zzt25s.example/"},"setor_regulado":null,"ti_propria":null,"sinais_legado":[],"paises":[{"valor":"BR","trecho":"em todo o Brasil","url":"https://www.zzt25s.example/"},{"valor":"US","trecho":"and in the US","url":"https://www.zzt25s.example/"}],"idioma_site":"pt","bom_alvo":{"valor":"sim","motivo":"setor_da_oferta","confianca":"media","trecho":"somos uma seguradora desde 1985","url":"https://www.zzt25s.example/"},"descartados":[],"ajustes":[]}'::jsonb,
+         jsonb_build_object('versao', 1,
+           'paginas', '[{"url":"https://www.zzt25s.example/","nivel":1},{"url":"https://www.zzt25s.example/ti","nivel":2}]'::jsonb,
+           'ofertas', jsonb_build_array(
+              jsonb_build_object('oferta_id', v_snap4 ->> 'id', 'versao_oferta', v_snap4 -> 'version', 'aderencia', 'alta', 'motivo', 'core antigo',
+                                 'evidencias', '[{"trecho":"nosso core de 1985 roda em COBOL","url":"https://www.zzt25s.example/ti"}]'::jsonb)),
+           'ganchos', '[]'::jsonb, 'descartados', '{"evidencias":0,"ganchos":0}'::jsonb),
+         'm', 'm', now(), now(), true
+    from generate_series(1, 600) g;
+  insert into public.ob_cx_profiles (public_identifier, title, company_name, company_slug)
+  select 'zzt25-v' || g, 'CTO', 'Empresa V' || (g % 600 + 1), 'zzt25v-c' || (g % 600 + 1) from generate_series(1, 1000) g;
+  v_t0 := clock_timestamp();
+  v_j := public.ob_cx_copy_review_rows(v_r4);
+  v_ms0 := extract(epoch from clock_timestamp() - v_t0) * 1000;
+  if (select count(*) from jsonb_array_elements(v_j->'linhas') l
+       where l->>'bom_alvo' not like 'Sim - %' or l->>'ofertas_site' is null or l->>'porte' not like '%alcança o mínimo%') > 0 then
+    raise exception 'FALHOU % (as colunas do site na ida): %', v_caso, v_j->'linhas'->0;
+  end if;
+  -- a volta como a edge v6 manda: sem as seis colunas do site e sem o Porte
+  select jsonb_agg(jsonb_build_object('linha', (x.n + 1)::text, 'id', x.l->>'id',
+                     'campos', x.l - 'id' - 'setor_site' - 'potencial_cliente' - 'concorrente' - 'bom_alvo' - 'paises_site' - 'ofertas_site' - 'porte')
+                   order by x.n) into v_rows
+    from jsonb_array_elements(v_j->'linhas') with ordinality x(l, n);
   v_t0 := clock_timestamp();
   v_j := public.ob_cx_apply_copy_review(v_r4, v_rows, '{"codificacao":"utf-8"}', 'suite', true);
   v_ms := extract(epoch from clock_timestamp() - v_t0) * 1000;
+  raise warning '[025/34] revisao 2, 1000 linhas: sem empresa ida % ms / volta % ms; em 600 empresas com site ida % ms / volta % ms; por linha % / % ms, por empresa a mais % / % ms',
+    round(v_msb0), round(v_msb), round(v_ms0), round(v_ms), round(v_msb0 / 1000, 2), round(v_msb / 1000, 2),
+    round((v_ms0 - v_msb0) / 600, 2), round((v_ms - v_msb) / 600, 2);
   if jsonb_array_length(v_rows) <> 1000 or (v_j->>'aprovadas')::int <> 1000 or (v_j->>'iguais')::int <> 1000
-     or (v_j->>'pendentes')::int <> 0 or v_ms >= 2000 then
-    raise exception 'FALHOU %: % ms, %', v_caso, round(v_ms), v_j - 'rejeitadas';
+     or (v_j->>'pendentes')::int <> 0
+     or v_msb0 / 1000 >= 2 or v_msb / 1000 >= 2 or (v_ms0 - v_msb0) / 600 >= 3 or (v_ms - v_msb) / 600 >= 3 then
+    raise exception 'FALHOU %: sem empresa ida % / volta % ms, com site ida % / volta % ms, %', v_caso, round(v_msb0), round(v_msb),
+      round(v_ms0), round(v_ms), v_j - 'rejeitadas';
   end if;
-  raise warning '[025/34] dry_run da revisao 2 com 1000 linhas: % ms', round(v_ms);
   v_ok := v_ok + 1;
 
   -- ============================ 35 a trava da aprovacao (review m4b) ============================

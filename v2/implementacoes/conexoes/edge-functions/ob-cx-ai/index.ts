@@ -37,20 +37,36 @@
 //   dado:         fase_invalida · pontuacao_incompleta
 //   por pessoa (gravados, nao derrubam a chamada): sem_saida_util (json_invalido, resposta_vazia, campos_faltando,
 //                 formato_inesperado, sem_resposta_paga, resposta_longa_demais, juiz_indisponivel) e as reprovacoes
-//                 da barreira e do juiz (juiz_sem_lastro), mais moderacao (403 de moderacao e do TEXTO da pessoa).
+//                 da barreira e do juiz (juiz_sem_lastro, v9: codigo_na_frase, fato_datado, juiz_trecho_sem_lastro), mais
+//                 moderacao (403 de moderacao e do TEXTO da pessoa).
 // `secret_lookup_failed` nao existe AQUI (segredos de Edge Function Secrets); quem le o Vault e o chamador.
 //
 // LGPD: o perfil vai ao OpenRouter com provider.data_collection = "deny" (FIXO). Nada de texto de perfil nem
 // de justificativa em log ou na resposta - so contadores, motivos e custo. Nome da pessoa nunca vai ao modelo.
+//
+// v8 (tarefa 6.0 de prd-site-empresa-e-ofertas - a nota e a mensagem usando o site; banco 048/049/050):
+//   * O PONTEIRO: o prompt de cada uso (score, score_juiz, voz, copy, copy_juiz) vem de ob_cx_prompts_vigentes(), lido uma vez
+//     por chamada ANTES de reservar; trocar de prompt = inserir a versao nova e trocar o ponteiro por migration. Sem o uso =
+//     prompt_ausente (nunca um id padrao em silencio).
+//   * A PESSOA traz empresa.site (049). O LASTRO do site e o TRECHO (e a URL) - nunca o "fato" do gancho nem um trecho com
+//     nome de pessoa (paraLastro): e o que entra no corpus das duas barreiras, no campo de evidencia "site" (novo em CAMPOS),
+//     no que a NOTA ve e no que os dois JUIZES veem. O redator do copy recebe o fato como sugestao.
+//   * M2 do review da 1.0: da OFERTA, so name + resolve sao lastro da copy (ofertaLastro) - no corpus da barreira e no que o
+//     juiz do copy ve. Setores, porte, cargos, sinais e contraindicacoes sao regua.
+// v9 (review da 6.0; banco 051/052/052b): a URL sai do lastro (so o trecho). A COPY ve paraCopy (redator, barreira e juiz:
+//   sem o fato, sem URL, sem aderencia/bom alvo/porte; sobre a empresa, os trechos de setor/vende/publico e dos ganchos - m5;
+//   na 3a tentativa, sem ganchos). O juiz do copy lista {afirmacao, trecho} e a edge confere o trecho (juiz_trecho_sem_lastro);
+//   fato_datado; codigo_na_frase (m6) na justificativa e na copy; o id do ponteiro com o prefixo do uso (m2b); o prompt usado
+//   vai em cada resultado e o apply o grava no evento do lote (m2a).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 export const ACTOR = "ob-cx-ai";
-export const PROMPT_ID = "ob_cx_score_v1";
 // O JUIZ (review M1): uma 2a chamada, separada, que recebe a pessoa e a justificativa e LISTA as afirmacoes sem lastro.
 // A lista vem de quem nao escreveu o texto (a licao da calibracao: o redator listando o que usou e o oposto).
-export const PROMPT_JUIZ_ID = "ob_cx_score_juiz_v1";
 export const MAX_TOKENS_JUIZ = 1000;
+// v8: os USOS que o ponteiro (ob_cx_prompts_vigentes) resolve em prompt_id
+export const USOS = ["score", "score_juiz", "voz", "copy", "copy_juiz"] as const;
 // Parar o lote inteiro por "todo mundo sem saida util" so faz sentido com gente bastante no lote (review m3).
 export const LOTE_MIN_PARADA = 3;
 export const OPENROUTER = "https://openrouter.ai/api/v1/chat/completions";
@@ -71,7 +87,7 @@ export const MAX_JUSTIFICATIVA = 300;
 // Custo sem usage.cost: estimado PARA CIMA, no preco de um modelo caro (US$/token). Nunca zero.
 export const PRECO_TETO = { entrada: 15e-6, saida: 75e-6 };
 
-export const CAMPOS = ["cargo", "empresa", "industria", "porte", "localidade", "experiencia", "formacao", "competencia", "headline"] as const;
+export const CAMPOS = ["cargo", "empresa", "industria", "porte", "localidade", "experiencia", "formacao", "competencia", "headline", "site"] as const;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -86,7 +102,7 @@ export const FALHAS: Record<string, Regra> = {
   dry_run_invalido:        { natureza: "pedido", http: 400, o_que_fazer: "dry_run e true (simular, o padrao) ou false (gravar)." },
   limite_invalido:         { natureza: "pedido", http: 400, o_que_fazer: "limite e um inteiro de 1 a 1000 (quantas pessoas esta chamada pontua)." },
   secret_ausente:          { natureza: "configuracao", http: 500, o_que_fazer: "Cadastrar o segredo nomeado em detalhe nos Edge Function Secrets do projeto; vale sem redeploy." },
-  prompt_ausente:          { natureza: "configuracao", http: 500, o_que_fazer: "O prompt (prompt_id em detalhe: prompts + prompt_configs ativo, com llm_model e os marcadores) nao esta no banco: aplicar a 017/024a (nota) ou a 026 (voz e copy)." },
+  prompt_ausente:          { natureza: "configuracao", http: 500, o_que_fazer: "O prompt do uso (detalhe: uso/prompt_id) nao esta no banco: o ponteiro ob_cx_prompts_vigentes() (048/050) tem de apontar para um prompt com prompt_configs ativo, llm_model e os marcadores." },
   rodada_inexistente:      { natureza: "pedido", http: 404, o_que_fazer: "Conferir o round_id (ob_cx_round_status)." },
   fase_invalida:           { natureza: "dado", http: 409, o_que_fazer: "A acao nao cabe na fase da rodada: a pontuacao roda com a rodada triada (ob_cx_screen antes); o cartao de voz e congelado com a revisao 1 aplicada; o copy comeca com a voz congelada, mandando toques e limite_caracteres." },
   pontuacao_incompleta:    { natureza: "dado", http: 409, o_que_fazer: "Ainda ha gente sem nota: chamar a pontuacao de novo." },
@@ -160,11 +176,69 @@ export function textos(v: unknown): string[] {
 // deno-lint-ignore no-explicit-any
 type Pessoa = Record<string, any>;
 
+// O LASTRO DA PESSOA (v8; M3 e m2 do review da 4.0 de prd-site-empresa-e-ofertas). Do site, so o que PROVA: o trecho copiado
+// da pagina e a URL de "setor", "vende", "publico", das evidencias da "oferta" e dos "ganchos", mais os codigos (valor,
+// aderencia, bom_alvo). NUNCA o "fato" do gancho (parafrase do modelo do deep, conferida so no numero e na maiuscula), nunca
+// trecho com nome de pessoa (cargo + Nome Sobrenome - a mesma regra da ob-cx-site), nunca chave que nao esteja nesta lista
+// (motivo, o que vier de novo). E o que entra no corpus das barreiras, no campo "site" e no que a nota e os juizes veem.
+// v9 (M2 do review da 6.0): a URL tambem sai - o caminho dela ("/2021-digital-display-line") virava lastro nas duas barreiras.
+// Ela fica no objeto do banco (049/051) so como referencia.
+const CARGO_PESSOA = /(^|[^\p{L}])(ceo|cto|cfo|coo|cio|cmo|presidente|fundador[a]?|fundad[ao]|co-?founder|founder|s[oó]ci[oa]s?|diretor[a]?|director|gerente|head|chairman|vp|dra?\.|sra?\.)(?!\p{L})/iu;
+export const temPessoa = (s: unknown) => typeof s === "string" && CARGO_PESSOA.test(s) && /\p{Lu}\p{Ll}+\s+(?:(?:d[aeo]s?|e)\s+)?\p{Lu}\p{Ll}+/u.test(s);
+const prova = (x: unknown) => (x && typeof x === "object" && !temPessoa((x as Pessoa).trecho) ? { trecho: (x as Pessoa).trecho } : null);
+export function paraLastro(p: Pessoa): Pessoa {
+  const emp: Pessoa | null = p?.empresa && typeof p.empresa === "object" ? p.empresa : null;
+  const site: Pessoa | null = emp?.site && typeof emp.site === "object" ? emp.site : null;
+  if (!site) return p;
+  const l: Pessoa = {};
+  for (const k of ["setor", "vende", "publico"]) {
+    const pv = prova(site[k]);
+    if (pv) l[k] = { valor: site[k].valor, ...pv };
+  }
+  if (typeof site.bom_alvo === "string") l.bom_alvo = site.bom_alvo;
+  if (site.oferta && typeof site.oferta === "object") {
+    l.oferta = { aderencia: site.oferta.aderencia, evidencias: (Array.isArray(site.oferta.evidencias) ? site.oferta.evidencias : []).map(prova).filter(Boolean) };
+  }
+  const g = (Array.isArray(site.ganchos) ? site.ganchos : []).map(prova).filter(Boolean);
+  if (g.length) l.ganchos = g;
+  return { ...p, empresa: { ...emp, site: l } };
+}
+// M2 do review da 1.0: da OFERTA, so o nome e o que ela resolve sao lastro. Setores, porte, cargos, sinais e contraindicacoes
+// (no formato 2, com numeros e siglas: "12 meses", "desde 1995", ERP, SUSEP, 200) sao a regua de quem escolheu a pessoa.
+export const ofertaLastro = (o: unknown) => ({ name: (o as Pessoa | null)?.name ?? null, resolve: (o as Pessoa | null)?.resolve ?? null });
+// v9 (M2 e m5 do review da 6.0): o que a COPY ve - o redator, a barreira e o juiz. O lastro, sem a aderencia e o bom alvo
+// (codigos da nota) e sem mercado/porte minimo/porte_alcanca (regua): sobre a empresa, so os trechos de setor/vende/publico e
+// dos ganchos. Na 3a tentativa (2 reprovacoes pagas antes), sem os ganchos: o laco nao "procura" o sim do juiz.
+export function paraCopy(p: Pessoa, semGanchos = false): Pessoa {
+  const l = paraLastro(p ?? {});
+  if (!l.empresa || typeof l.empresa !== "object") return l;
+  const { mercado: _m, porte_minimo: _pm, porte_alcanca: _pa, ...emp } = l.empresa;
+  if (emp.site && typeof emp.site === "object") {
+    const { oferta: _o, bom_alvo: _b, ganchos, ...s } = emp.site;
+    emp.site = semGanchos || !ganchos ? s : { ...s, ganchos };
+  }
+  return { ...l, empresa: emp };
+}
+// Os trechos da empresa que podem sustentar uma afirmacao da copy (o juiz cita UM; a edge confere que ele existe)
+export const trechosDaEmpresa = (p: Pessoa): string[] => {
+  const s = p?.empresa?.site;
+  return !s || typeof s !== "object" ? [] : [s.setor, s.vende, s.publico, ...(Array.isArray(s.ganchos) ? s.ganchos : [])]
+    .map((x) => x?.trecho).filter((t): t is string => typeof t === "string" && t.trim() !== "");
+};
+// m6 do review da 6.0: codigo interno nunca chega ao leigo (snake_case, campo do objeto, o "nivel" da aderencia, bom alvo, gancho)
+export const CODIGO = /[\p{L}\p{N}]_[\p{L}\p{N}]|\b(?:empresa|site|pessoa|oferta)\.[a-z]|\bn[ií]vel (?:alt|m[eé]di|baix)[oa]\b|\bbom alvo\b|\bganchos?\b|\bader[eê]ncia\b/iu;
+// M2 do review da 6.0: ano que ja passou dito como novidade ("lancaram a nova linha 2021") = fato_datado
+const NOVIDADE = /\b(?:nov[oa]s?|novidade|acaba(?:m|ram|ou)? de|recente(?:mente)?|lan[cç](?:ou|aram|amento|a|am)|anunci(?:ou|aram)|estre(?:ou|aram)|new|recently|just|launch(?:ed|es)?|unveil(?:ed|s)?|announc(?:ed|es))\b/iu;
+export function fatoDatado(t: string, ano = new Date().getUTCFullYear()): boolean {
+  return t.split(/(?<=[.!?\u{2026}])\s+|\n+/u).some((f) => NOVIDADE.test(f) && [...f.matchAll(/\b(19\d\d|20\d\d)\b/g)].some((m) => Number(m[1]) < ano));
+}
+
 // O que cada `campo` de evidencia pode citar.
 export function textosDoCampo(p: Pessoa, campo: string): string[] {
   const exp: Pessoa[] = Array.isArray(p.experiencia) ? p.experiencia : [];
   const emp: Pessoa = p.empresa && typeof p.empresa === "object" ? p.empresa : {};
   switch (campo) {
+    case "site":        return textos(paraLastro(p).empresa?.site);
     case "cargo":       return textos([p.cargo, exp.map((e) => e?.cargo), p.headline]);
     case "empresa":     return textos([p.empresa_atual, emp.nome, exp.map((e) => e?.empresa)]);
     case "industria":   return textos([emp.industria]);
@@ -275,17 +349,20 @@ export function barreira(bruto: string, pessoa: Pessoa, oferta: unknown, univers
   if (just.length > MAX_JUSTIFICATIVA) return { resultado: "reprovado", motivo: "justificativa_longa" };
   if (/\p{Extended_Pictographic}/u.test(just)) return { resultado: "reprovado", motivo: "formato_invalido" };
   if (!umaFrase(just)) return { resultado: "reprovado", motivo: "mais_de_uma_frase" };
+  if (CODIGO.test(just)) return { resultado: "reprovado", motivo: "codigo_na_frase" };
 
   const ev = s.evidencias;
   if (!Array.isArray(ev) || ev.length === 0) return { resultado: "reprovado", motivo: "sem_evidencia" };
+  // v8: o que prova e o LASTRO da pessoa (do site, o trecho - nunca o fato do gancho; v9: nem a URL)
+  const pl = paraLastro(pessoa);
   for (const e of ev) {
     const campo = (e as Record<string, unknown>)?.campo;
     const valor = norm((e as Record<string, unknown>)?.valor);
     if (typeof campo !== "string" || !(CAMPOS as readonly string[]).includes(campo)) return { resultado: "reprovado", motivo: "evidencia_campo_invalido" };
-    if (!valor || !textosDoCampo(pessoa, campo).some((t) => contem(norm(t), valor))) return { resultado: "reprovado", motivo: "evidencia_sem_lastro" };
+    if (!valor || !textosDoCampo(pl, campo).some((t) => contem(norm(t), valor))) return { resultado: "reprovado", motivo: "evidencia_sem_lastro" };
   }
 
-  const corpusPessoa = expandir(norm(textos(pessoa).join(" | ")));
+  const corpusPessoa = expandir(norm(textos(pl).join(" | ")));
   const nomeOferta = norm(String((oferta as Record<string, unknown> | null)?.name ?? ""));
   if (termosSemLastro(just, `${corpusPessoa} ${nomeOferta} ${SEMPRE}`).length > 0) return { resultado: "reprovado", motivo: "termo_sem_lastro" };
   if (empresaDeOutro(just, corpusPessoa, universo)) return { resultado: "reprovado", motivo: "empresa_de_outro_perfil" };
@@ -358,7 +435,7 @@ export function custoDa(data: Record<string, unknown> | null, promptChars: numbe
 // `temperature: null` = o campo NAO vai no pedido. Quem decide e o que os provedores do modelo aceitam (capacidades),
 // nao o banco: o Haiku 5.5 nao aceita `temperature` em provedor nenhum, e com require_parameters o OpenRouter
 // devolve 404 "No endpoints found that can handle the requested parameters" (medido em 15/10).
-type Cfg = { model: string; temperature: number | null; prompt: string; raciocinio?: boolean; preco?: Preco };
+type Cfg = { id?: string; model: string; temperature: number | null; prompt: string; raciocinio?: boolean; preco?: Preco };
 
 export const OPENROUTER_MODELS = "https://openrouter.ai/api/v1/models";
 export const CAPACIDADES_TIMEOUT_MS = 10_000;
@@ -520,6 +597,7 @@ type Ctx = {
   key: string;
   t0: number;
   now: () => number;
+  vigentes?: Record<string, unknown>;
 };
 const semTempo = (c: Ctx) => c.now() - c.t0 > TIME_BUDGET_MS;
 
@@ -537,22 +615,35 @@ function falhar(roundId: string | null, f: Falha, extra: Record<string, unknown>
   }, regra.http);
 }
 
-async function lerUmPrompt(c: Ctx, id: string, marcadores: string[]): Promise<{ cfg: Cfg | null; falha: Falha | null }> {
+// v8: o prompt de cada USO vem do ponteiro (ob_cx_prompts_vigentes, 048/050), lido uma vez por chamada. Uso sem id valido =
+// prompt_ausente: nunca um id padrao em silencio (a licao do catch vazio). v9 (m2 do review da 6.0): o id tem o PREFIXO do uso
+// (score -> ob_cx_score_vN; nada de score -> ob_cx_copy_v2, que tambem tem {{oferta}} e {{pessoa}}).
+export const PREFIXO: Record<string, string> = { score: "score", score_juiz: "score_juiz", voz: "voice", copy: "copy", copy_juiz: "copy_juiz" };
+async function lerUmPrompt(c: Ctx, uso: string, marcadores: string[]): Promise<{ cfg: Cfg | null; falha: Falha | null }> {
+  if (!c.vigentes) {
+    const v = await rpc(c, "ob_cx_prompts_vigentes", {});
+    if (v.falha) return { cfg: null, falha: v.falha };
+    c.vigentes = (v.data ?? {}) as Record<string, unknown>;
+  }
+  const id = c.vigentes[uso];
+  if (typeof id !== "string" || !new RegExp(`^ob_cx_${PREFIXO[uso]}_v[0-9]{1,3}$`).test(id)) {
+    return { cfg: null, falha: { motivo: "prompt_ausente", detalhe: { uso, ponteiro: "ob_cx_prompts_vigentes" } } };
+  }
   const p = await c.sb.from("prompts").select("prompt").eq("id", id).maybeSingle();
   if (p.error) return { cfg: null, falha: rpcFailure(p.error) };
   const k = await c.sb.from("prompt_configs").select("llm_model, temperature, active").eq("prompt_id", id).maybeSingle();
   if (k.error) return { cfg: null, falha: rpcFailure(k.error) };
   if (!p.data?.prompt || !k.data?.llm_model || k.data.active !== true || marcadores.some((m) => !p.data.prompt.includes(m))) {
-    return { cfg: null, falha: { motivo: "prompt_ausente", detalhe: { prompt_id: id } } };
+    return { cfg: null, falha: { motivo: "prompt_ausente", detalhe: { uso, prompt_id: id } } };
   }
-  return { cfg: { model: String(k.data.llm_model), temperature: Number(k.data.temperature ?? 0), prompt: String(p.data.prompt) }, falha: null };
+  return { cfg: { id, model: String(k.data.llm_model), temperature: Number(k.data.temperature ?? 0), prompt: String(p.data.prompt) }, falha: null };
 }
 
 // Os dois prompts (o da nota e o do juiz) e as capacidades de cada modelo, ANTES de reservar qualquer pessoa.
 async function lerPrompts(c: Ctx): Promise<{ score: Cfg; juiz: Cfg } | { falha: Falha }> {
-  const s = await lerUmPrompt(c, PROMPT_ID, ["{{oferta}}", "{{pessoa}}"]);
+  const s = await lerUmPrompt(c, "score", ["{{oferta}}", "{{pessoa}}"]);
   if (s.falha) return { falha: s.falha };
-  const jz = await lerUmPrompt(c, PROMPT_JUIZ_ID, ["{{pessoa}}", "{{justificativa}}"]);
+  const jz = await lerUmPrompt(c, "score_juiz", ["{{pessoa}}", "{{justificativa}}"]);
   if (jz.falha) return { falha: jz.falha };
   const vistas = new Map<string, Awaited<ReturnType<typeof capacidades>>>();
   for (const cfg of [s.cfg!, jz.cfg!]) {
@@ -573,7 +664,8 @@ type Saida = { r: Resultado; erro: string | null; detalhe?: Record<string, unkno
 const soma = (a: number | null, b: number | null) => (a === null && b === null ? null : (a ?? 0) + (b ?? 0));
 
 async function pontuarUm(c: Ctx, conf: Cfg, juiz: Cfg, oferta: unknown, universo: string[], item: Record<string, unknown>): Promise<Saida> {
-  const pessoa = (item.pessoa ?? {}) as Pessoa;
+  // v8: a nota e o juiz veem o LASTRO da pessoa (do site, os trechos - o fato do gancho nao e prova)
+  const pessoa = paraLastro((item.pessoa ?? {}) as Pessoa);
   const id = item.item_id;
   const ch = await chamar(c.key, conf, render(conf.prompt, oferta, pessoa), esquema(), MAX_TOKENS, LLM_TIMEOUT_MS);
   if (ch.kind === "erro") {
@@ -675,7 +767,9 @@ async function acaoScore(c: Ctx, roundId: string, dryRun: boolean, limite: numbe
     if (nCort > 0 && nCort * 2 < itens.length) {
       for (const s of saidas) if (s.erro === "saida_cortada") { s.r.motivo = "resposta_longa_demais"; s.erro = null; }
     }
-    const args = { p_round_id: roundId, p_claim_id: cl.data!.claim_id, p_results: saidas.map((s) => s.r), p_actor: ACTOR, p_dry_run: false };
+    // v9 (m2 do review da 6.0): o prompt usado vai no evento do lote (052b) - a medida se atribui pelo registro, nao pelo relogio
+    const prompts = { score: pr.score.id, score_juiz: pr.juiz.id };
+    const args = { p_round_id: roundId, p_claim_id: cl.data!.claim_id, p_results: saidas.map((s) => ({ ...s.r, prompts })), p_actor: ACTOR, p_dry_run: false };
     let ap = await rpc(c, "ob_cx_score_apply", args);
     if (ap.falha) ap = await rpc(c, "ob_cx_score_apply", args);   // uma repeticao
     if (ap.falha) {
@@ -727,7 +821,7 @@ async function acaoScore(c: Ctx, roundId: string, dryRun: boolean, limite: numbe
   }
   return j({
     ok: true, action: "score", round_id: roundId, dry_run: false, fase,
-    ...resumo({ modelo: { id: pr.score.model, temperatura: pr.score.temperature }, juiz: { id: pr.juiz.model } }),
+    ...resumo({ modelo: { id: pr.score.model, temperatura: pr.score.temperature }, juiz: { id: pr.juiz.model }, prompts: { nota: pr.score.id, juiz: pr.juiz.id } }),
     restantes, em_voo: emVoo, reinvocar: corte === null && (!rodou || Number(restantes ?? 0) > 0), corte, ms: c.now() - c.t0,
   });
 }
@@ -767,9 +861,6 @@ async function acaoScore(c: Ctx, roundId: string, dryRun: boolean, limite: numbe
 //     Link: dominio solto que esta no texto da pessoa (ASP.NET) e lastro; encurtador (bit.ly, lnkd.in) reprova
 //     (temLink). Emoji do plano basico e invisiveis entram na regra de formato (as duas). Voz aprovada + exemplos sem
 //     refazer devolve exemplos_ignorados e um aviso.
-export const PROMPT_VOZ_ID = "ob_cx_voice_v1";
-export const PROMPT_COPY_ID = "ob_cx_copy_v1";
-export const PROMPT_COPY_JUIZ_ID = "ob_cx_copy_juiz_v1";
 export const COPY_LOTE = 5;
 export const COPY_LIMITE_PADRAO = 100;
 // Parede ~150 s: checado ANTES de cada lote; depois: claim 15 + redator 40 + juiz 20 + apply 15 + (apply de novo 15 |
@@ -913,8 +1004,10 @@ export function barreiraCopy(bruto: string, ctx: CtxCopy): VereditoCopy {
     brutos.push(m.texto);
   }
 
-  const corpusPessoa = expandir(norm(textos(ctx.pessoa).join(" | ")));
-  const corpus = `${corpusPessoa} ${norm(textos(ctx.oferta).join(" | "))} ${norm(ctx.conectados_desde ?? "")} ${SEMPRE} ${MESES_EN}`;
+  // v8: o lastro da pessoa (do site, os trechos - nunca o fato do gancho) e, da OFERTA, so name + resolve (M2 do review da 1.0);
+  // v9: o da COPY (paraCopy - sem URL, sem a aderencia; m5: a empresa so pelos trechos de setor/vende/publico e dos ganchos)
+  const corpusPessoa = expandir(norm(textos(paraCopy(ctx.pessoa)).join(" | ")));
+  const corpus = `${corpusPessoa} ${norm(textos(ofertaLastro(ctx.oferta)).join(" | "))} ${norm(ctx.conectados_desde ?? "")} ${SEMPRE} ${MESES_EN}`;
   const finais: string[] = [];
   for (let i = 0; i < brutos.length; i++) {
     const t = brutos[i];
@@ -930,6 +1023,8 @@ export function barreiraCopy(bruto: string, ctx: CtxCopy): VereditoCopy {
     if (ESTRANHO.some((x) => n.includes(` ${x} `))) return { resultado: "reprovado", motivo: "trata_como_estranho", toque };
     if (HISTORIA.some((x) => n.includes(` ${x} `))) return { resultado: "reprovado", motivo: "historia_inventada", toque };
     if (!idiomaCerto(fim, ctx.idioma)) return { resultado: "reprovado", motivo: "idioma_trocado", toque };
+    if (CODIGO.test(fim)) return { resultado: "reprovado", motivo: "codigo_na_frase", toque };
+    if (fatoDatado(fim)) return { resultado: "reprovado", motivo: "fato_datado", toque };
     const semNome = t.split("{{nome}}").join(" ");
     if (termosCopySemLastro(semNome, corpus).length > 0) return { resultado: "reprovado", motivo: "termo_sem_lastro", toque };
     if (empresaDeOutro(semNome, corpusPessoa, ctx.universo)) return { resultado: "reprovado", motivo: "empresa_de_outro_perfil", toque };
@@ -974,12 +1069,15 @@ export function esquemaCopyJuiz() {
         type: "object",
         properties: {
           sem_lastro: { type: "array", items: { type: "string" } },
+          // v9 (M2 do review da 6.0): cada afirmacao sobre a EMPRESA com o UM trecho que a sustenta - a edge confere o trecho
+          afirmacoes_empresa: { type: "array", items: { type: "object", properties: { afirmacao: { type: "string" }, trecho: { type: "string" } },
+                                                        required: ["afirmacao", "trecho"], additionalProperties: false } },
           trata_como_estranho: { type: "boolean" },
           historia_inventada: { type: "boolean" },
           folheto: { type: "boolean" },
           idioma_certo: { type: "boolean" },
         },
-        required: ["sem_lastro", "trata_como_estranho", "historia_inventada", "folheto", "idioma_certo"],
+        required: ["sem_lastro", "afirmacoes_empresa", "trata_como_estranho", "historia_inventada", "folheto", "idioma_certo"],
         additionalProperties: false,
       },
     },
@@ -987,14 +1085,21 @@ export function esquemaCopyJuiz() {
 }
 
 // O veredito do juiz do copy: null se ilegivel; o MOTIVO da reprovacao, ou "" se passou. O texto da lista nunca sai.
-export function lerJuizCopy(bruto: string): string | null {
+// v9: `trechos` = os da empresa que a copy viu (trechosDaEmpresa); cada afirmacao sobre a empresa tem de citar UM deles (ou um
+// pedaco de 3+ palavras dele): trecho vazio, inventado ou costurado de dois = juiz_trecho_sem_lastro.
+export function lerJuizCopy(bruto: string, trechos: string[] = []): string | null {
   const limpo = bruto.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   let o: Record<string, unknown>;
   try { o = JSON.parse(limpo); } catch { return null; }
-  if (!o || typeof o !== "object" || !Array.isArray(o.sem_lastro)
+  if (!o || typeof o !== "object" || !Array.isArray(o.sem_lastro) || !Array.isArray(o.afirmacoes_empresa)
       || typeof o.trata_como_estranho !== "boolean" || typeof o.historia_inventada !== "boolean"
       || typeof o.folheto !== "boolean" || typeof o.idioma_certo !== "boolean") return null;
   if ((o.sem_lastro as unknown[]).some((x) => typeof x === "string" && x.trim() !== "")) return "juiz_sem_lastro";
+  const ts = trechos.map(norm);
+  for (const a of o.afirmacoes_empresa as unknown[]) {
+    const t = norm((a as Pessoa | null)?.trecho);
+    if (!t || !ts.some((x) => contem(x, t) && (t === x || t.split(" ").length >= 3))) return "juiz_trecho_sem_lastro";
+  }
   if (o.trata_como_estranho) return "juiz_trata_como_estranho";
   if (o.historia_inventada) return "juiz_historia_inventada";
   if (o.folheto) return "juiz_folheto";
@@ -1005,7 +1110,9 @@ export function lerJuizCopy(bruto: string): string | null {
 async function escreverUm(c: Ctx, conf: Cfg, juiz: Cfg, base: Omit<CtxCopy, "pessoa" | "nome" | "conectados_desde">,
                           item: Record<string, unknown>): Promise<Saida> {
   const id = item.item_id;
-  const ctx: CtxCopy = { ...base, pessoa: (item.pessoa ?? {}) as Pessoa, nome: limparNome(item.primeiro_nome),
+  // v9 (M2 do review da 6.0): redator, barreira e juiz veem a MESMA pessoa - paraCopy: so o trecho (o redator copiava o "fato"),
+  // sem URL; na 3a tentativa (2 reprovacoes pagas), sem os ganchos
+  const ctx: CtxCopy = { ...base, pessoa: paraCopy((item.pessoa ?? {}) as Pessoa, Number(item.tentativas ?? 0) >= 2), nome: limparNome(item.primeiro_nome),
                          conectados_desde: typeof item.conectados_desde === "string" ? item.conectados_desde : null };
   const pedido = preencher(conf.prompt, {
     voz: JSON.stringify(item.__voz ?? {}, null, 1), oferta: JSON.stringify(ctx.oferta, null, 1),
@@ -1028,9 +1135,10 @@ async function escreverUm(c: Ctx, conf: Cfg, juiz: Cfg, base: Omit<CtxCopy, "pes
   const v = barreiraCopy(ch.conteudo, ctx);
   if (v.resultado !== "ok") return { r: { ...b0, resultado: v.resultado, motivo: v.motivo }, erro: null };
 
-  // O JUIZ, com {{nome}} ainda no lugar (o nome nao vai a modelo nenhum)
+  // O JUIZ, com {{nome}} ainda no lugar (o nome nao vai a modelo nenhum). Ele confere contra o LASTRO - a pessoa da copy e a
+  // oferta so com name + resolve (o redator recebe a oferta inteira como regua)
   const pj = preencher(juiz.prompt, {
-    pessoa: JSON.stringify(ctx.pessoa, null, 1), oferta: JSON.stringify(ctx.oferta, null, 1), idioma: ctx.idioma,
+    pessoa: JSON.stringify(ctx.pessoa, null, 1), oferta: JSON.stringify(ofertaLastro(ctx.oferta), null, 1), idioma: ctx.idioma,
     mensagens: JSON.stringify(v.textos.map((texto, i) => ({ toque: i + 1, texto })), null, 1),
   });
   const jz = await chamar(c.key, juiz, pj, esquemaCopyJuiz(), COPY_JUIZ_MAX_TOKENS, JUIZ_TIMEOUT_MS);
@@ -1053,7 +1161,7 @@ async function escreverUm(c: Ctx, conf: Cfg, juiz: Cfg, base: Omit<CtxCopy, "pes
              detalhe: { passo: "juiz", tokens_saida: jz.tokens_out, limite: COPY_JUIZ_MAX_TOKENS, modelo: juiz.model } };
   }
   // ilegivel: juiz_indisponivel, com teto proprio no banco (3 -> ia_indisponivel/copy_juiz) e a reserva recuada
-  const veredito = lerJuizCopy(jz.conteudo);
+  const veredito = lerJuizCopy(jz.conteudo, trechosDaEmpresa(ctx.pessoa));
   if (veredito === null) return { r: { ...tot, resultado: "sem_saida_util", motivo: "juiz_indisponivel" }, erro: null };
   if (veredito !== "") return { r: { ...tot, resultado: "reprovado", motivo: veredito }, erro: null };
   const copy: Record<string, string> = {};
@@ -1102,8 +1210,8 @@ async function acaoCopy(c: Ctx, roundId: string, dryRun: boolean, limite: number
   const key = Deno.env.get("OPENROUTER_API_KEY");
   if (!key) return falhar(roundId, { motivo: "secret_ausente", detalhe: { segredo: "OPENROUTER_API_KEY" } }, {}, A);
   c.key = key;
-  const pr = await lerPromptsDe(c, [[PROMPT_COPY_ID, ["{{voz}}", "{{oferta}}", "{{pessoa}}", "{{idioma}}", "{{toques}}", "{{limite}}", "{{tem_nome}}"]],
-                                    [PROMPT_COPY_JUIZ_ID, ["{{pessoa}}", "{{oferta}}", "{{idioma}}", "{{mensagens}}"]]]);
+  const pr = await lerPromptsDe(c, [["copy", ["{{voz}}", "{{oferta}}", "{{pessoa}}", "{{idioma}}", "{{toques}}", "{{limite}}", "{{tem_nome}}"]],
+                                    ["copy_juiz", ["{{pessoa}}", "{{oferta}}", "{{idioma}}", "{{mensagens}}"]]]);
   if ("falha" in pr) return falhar(roundId, pr.falha, {}, A);
   const [conf, juiz] = pr.cfgs;
   if (params) {
@@ -1135,7 +1243,8 @@ async function acaoCopy(c: Ctx, roundId: string, dryRun: boolean, limite: number
     if (nCort > 0 && nCort * 2 < itens.length) {
       for (const s of saidas) if (s.erro === "saida_cortada") { s.r.motivo = "resposta_longa_demais"; s.erro = null; }
     }
-    const args = { p_round_id: roundId, p_claim_id: cl.data!.claim_id, p_results: saidas.map((s) => s.r), p_actor: ACTOR, p_dry_run: false };
+    const prompts = { copy: conf.id, copy_juiz: juiz.id };
+    const args = { p_round_id: roundId, p_claim_id: cl.data!.claim_id, p_results: saidas.map((s) => ({ ...s.r, prompts })), p_actor: ACTOR, p_dry_run: false };
     let ap = await rpc(c, "ob_cx_copy_apply", args);
     if (ap.falha) ap = await rpc(c, "ob_cx_copy_apply", args);
     if (ap.falha) {
@@ -1173,7 +1282,7 @@ async function acaoCopy(c: Ctx, roundId: string, dryRun: boolean, limite: number
   }
   return j({
     ok: true, action: A, round_id: roundId, dry_run: false, fase, ...resumo(),
-    modelo: { redator: conf.model, juiz: juiz.model }, restantes, em_voo: emVoo,
+    modelo: { redator: conf.model, juiz: juiz.model }, prompts: { redator: conf.id, juiz: juiz.id }, restantes, em_voo: emVoo,
     reinvocar: !rodou || Number(restantes ?? 0) > 0, concluiu, ms: c.now() - c.t0,
   });
 }
@@ -1181,8 +1290,8 @@ async function acaoCopy(c: Ctx, roundId: string, dryRun: boolean, limite: number
 // Prompts + capacidades de cada modelo (uma consulta por modelo), ANTES de reservar ou ler qualquer coisa.
 async function lerPromptsDe(c: Ctx, lista: [string, string[]][]): Promise<{ cfgs: Cfg[] } | { falha: Falha }> {
   const cfgs: Cfg[] = [];
-  for (const [id, marcas] of lista) {
-    const p = await lerUmPrompt(c, id, marcas);
+  for (const [uso, marcas] of lista) {
+    const p = await lerUmPrompt(c, uso, marcas);
     if (p.falha) return { falha: p.falha };
     cfgs.push(p.cfg!);
   }
@@ -1351,7 +1460,7 @@ async function acaoVoz(c: Ctx, roundId: string, dryRun: boolean, exemplos: strin
   const key = Deno.env.get("OPENROUTER_API_KEY");
   if (!key) return falhar(roundId, { motivo: "secret_ausente", detalhe: { segredo: "OPENROUTER_API_KEY" } }, {}, A);
   c.key = key;
-  const pr = await lerPromptsDe(c, [[PROMPT_VOZ_ID, ["{{posts}}", "{{exemplos}}"]]]);
+  const pr = await lerPromptsDe(c, [["voz", ["{{posts}}", "{{exemplos}}"]]]);
   if ("falha" in pr) return falhar(roundId, pr.falha, {}, A);
   const [conf] = pr.cfgs;
 

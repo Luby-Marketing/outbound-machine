@@ -21,13 +21,15 @@ do $suite$
 declare
   c_total constant int := 12;
   -- corpos vivos = arquivos 044b (as funcoes novas), 044c (apply v5) e 044d (o tratamento do review: equipe, validador v2,
-  -- kick v3); o has_work NAO mudou (041d); o prompt = arquivo 044
+  -- kick v3); o has_work NAO mudou na 4.0 (041d). 5.0 (21-22/10): o apply e a v7 (045c = a v6 da 045b, a rede do RF-14, +
+  -- o sem_tempo sem custo; o resto do corpo e a v5 da 044c; desde o review da 5.0, a v8 da 045d) e o has_work o da 045
+  -- (as homes que faltam); o prompt = arquivo 044
   c_md5 constant text[] := array[
-    'ob_cx_site_apply:ed087b8e994b3db505a15e99fed81ccb', 'ob_cx_site_url_de_equipe:8f3a51c0d8f5a249735ee888c79e1e04',
+    'ob_cx_site_apply:2ae5fdf1fdbf3abf65ac3056eb15c391', 'ob_cx_site_url_de_equipe:8f3a51c0d8f5a249735ee888c79e1e04',
     'ob_cx_site_prefixo:3da204236777934a5a7b6849f33f2313', 'ob_cx_site_chave:e050fed6735369eafe8976dc6c355bfd',
     'ob_cx_site_resumo_erro:772163cd6e83513cbb4e8e03b8eb57fd', 'ob_cx_site_resumo_ok:1b60c74f47f51283c7e6512e7b619237',
     'ob_cx_site_purga_lista:11bd2fb9e6357815efa7fa1010ca990c', 'ob_cx_site_kick:f6c63aa2887b2f017cd7c94faf43fa87',
-    'ob_cx_site_has_work:fdf8a9870a8abdbc9f6a72a03758a821'];
+    'ob_cx_site_has_work:688038f2dfa1d42a029c210873c2507f'];
   c_md5_prompt constant text := '4a3d14263df76124724316a05dcadeef';
   -- R0: um resumo valido (a base dos casos; a 043 le esta linha)
   v_r0 jsonb := '{"versao":1,"ofertas":[{"oferta_id":"modernizacao-de-legado","versao_oferta":3,"aderencia":"alta","motivo":"Opera um core proprio desde 1985.","evidencias":[{"trecho":"o nosso core proprio desde 1985","url":"https://www.x.com.br/servicos"}]},{"oferta_id":"agentes-de-ia","versao_oferta":1,"aderencia":null,"motivo":null,"evidencias":[]}],"ganchos":[{"fato":"Lancou o app Exemplo em 2026","trecho":"Lancamos o app Exemplo em 2026","url":"https://www.x.com.br/servicos"}],"paginas":[{"url":"https://www.x.com.br/","nivel":1},{"url":"https://www.x.com.br/servicos","nivel":2}],"descartados":{"evidencias":0,"ganchos":0}}';

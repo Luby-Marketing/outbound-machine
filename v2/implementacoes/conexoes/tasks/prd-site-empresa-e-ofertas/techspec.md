@@ -27,17 +27,17 @@ de uma segunda tentativa pela rede do provedor.
 | `ob_cx_round_create` + CHECK do `offer_snapshot` | **mod** | congela o snapshot no formato 2; o CHECK aceita formato 1 (rodadas antigas) ou 2 |
 | `ob_cx_sites` · `ob_cx_site_jobs` · `ob_cx_site_calls` | novo | cache da empresa · fila retomável · custo por chamada |
 | `ob_cx_site_plan` · `_claim` · `_apply` · `_has_work` · `_kick` | novo | projeção, lease de lote, escritor único, despertar |
-| `ob_cx_enrich_plan` · `ob_cx_enrich_has_work` | **mod** | o plano inclui a linha do site e o total; o "mesmo sim" (RF-07) |
-| `ob_cx_screen` / `ob_cx_screen_verdicts` | **mod** | motivo `empresa_concorrente`; `enriquecimento_incompleto` também espera os sites |
-| `ob_cx_pessoa` | **mod** | `empresa.site` vira o objeto da leitura (só campos com evidência) |
-| `ob_cx_review_row_values` | **mod** | 6 valores novos para a planilha 1 |
+| `ob_cx_enrich_plan` · `ob_cx_enrich_has_work` | **mod** | o plano inclui a linha do site e o total; o "mesmo sim" (RF-07). *(5.0, `045`:)* também `ob_cx_enrich_reserve` (o saldo sem o preso do site; o "sim" com tudo reaproveitado grava a autorização) e duas funções novas — `ob_cx_site_homes_faltando` (a claim cria as homes) e `ob_cx_site_pendencia` (a espera da triagem e o `completo`); CX-127–CX-131 |
+| `ob_cx_screen` / `ob_cx_screen_verdicts` | **mod** | motivo `empresa_concorrente`; `enriquecimento_incompleto` também espera os sites *(5.0, `047`; e a rede de proteção do RF-14 — `045b` + edge v10 — CX-132/CX-133)* |
+| `ob_cx_pessoa` | **mod** | `empresa.site` vira o objeto da leitura (só campos com evidência) *(6.0, `049`: assinatura `(p_account, p_public_identifier, p_oferta jsonb default null)` — a oferta da rodada casa a versão no resumo; também `empresa.mercado`, que escolhe o porte; a v1 virou `ob_cx_pessoa_v1_obsoleta`; as duas claims passam a oferta; CX-146–CX-149. A decisão 16 — o `deep` de novo para a versão da oferta — em `049b`, CX-150)* |
+| `ob_cx_review_row_values` | **mod** | 6 valores novos para a planilha 1 *(7.0, `053`–`053d`: chaves `setor_site`, `potencial_cliente`, `concorrente`, `bom_alvo`, `paises_site`, `ofertas_site` pelas funções puras `ob_cx_site_celulas` e `ob_cx_porte_planilha` — o Porte passa a levar o `porte_alcanca` do banco —, calculadas uma vez por empresa; vale nas duas revisões; CX-161–CX-166)* |
 | `ob_cx_cost_daily` | **mod** | ramo `crawl4ai_*` e `openrouter_site_*` |
-| prompts `ob_cx_site_home_v1`, `ob_cx_site_deep_v1`; `ob_cx_score_v1` reescrito; `ob_cx_copy_v1` ajustado | novo/mod | absorve a `038` (RF-18) |
+| prompts `ob_cx_site_home_v1`, `ob_cx_site_deep_v1`; `ob_cx_score_v1` reescrito; `ob_cx_copy_v1` ajustado | novo/mod | absorve a `038` (RF-18) *(6.0: nenhum `UPDATE` no texto medido — versões novas inseridas, `ob_cx_score_v2`…`v5`, `ob_cx_score_juiz_v2`, `ob_cx_copy_v2`, `ob_cx_copy_juiz_v2`, escolhidas pelo **ponteiro `ob_cx_prompts_vigentes()`**; vigente: nota v3 + juiz v2, copy v2 + juiz v2; CX-143–CX-145, CX-153)* |
 | edge **`ob-cx-site`** | novo | lê o site e decide; ações `poll`, `cancel` |
-| `ob-cx-ai` | **mod** (pequena) | `site` vira campo de evidência e entra no corpus da barreira |
-| `ob-cx-sheet` | **mod** | 6 títulos em `COLUNAS_REVISAO` (vão também para a revisão 2) |
+| `ob-cx-ai` | **mod** (pequena) | `site` vira campo de evidência e entra no corpus da barreira *(6.0, v8: o lastro do site é o trecho — `paraLastro`, também no que a nota e os juízes veem —, o ponteiro dos prompts e o M2 da 1.0: da oferta, só `name` + `resolve` são lastro da copy; 101.712 bytes; CX-151/CX-152)* |
+| `ob-cx-sheet` | **mod** | 6 títulos em `COLUNAS_REVISAO` (vão também para a revisão 2) *(7.0, v5: `COLUNAS_SITE` depois de Porte; na volta as seis são reconhecidas e **não vão ao banco**, e a resposta traz `colunas_so_leitura` — CX-163; v6, review: o Porte também — CX-167)* |
 | bucket **`cx-sites`** | novo | Markdown por empresa, privado, sem policy (só `service_role`) |
-| cron **`ob_cx_site_poll`** | novo | `35 * * * *` — o único minuto livre pela regra CX-12 |
+| cron **`ob_cx_site_poll`** | novo | `35 * * * *` — *(5.0, `046`:)* chama `ob_cx_site_kick()` sem condição própria (o relógio da purga); desde 21/10 o `ob_tick_linkedin` ocupa os minutos ímpares e não há minuto livre — o 35 fica por não dividir API nem tabela com os ticks (CX-12 atualizado) |
 | skill `campanha-conexoes` (plugin **0.7.1**) | **mod** | campos da oferta, linha do site, motivo novo, colunas novas |
 
 **Fluxo.** `ob-cx-enrich start` grava `enriquecimento_autorizado` (como hoje). A cada empresa colhida com site e sem

@@ -1,4 +1,5 @@
-// Rodada de mutantes da ob-cx-site (tarefas 3.0 e 4.0 de prd-site-empresa-e-ofertas - edge v3+, o deep da v7 e o review da 4.0 na v9): cada
+// Rodada de mutantes da ob-cx-site (tarefas 3.0 e 4.0 de prd-site-empresa-e-ofertas - edge v3+, o deep da v7, o review da 4.0 na v9
+// e a rede de protecao do RF-14 da 5.0 na v10; o sem_tempo que nunca cabe, review M3 da 5.0, na v12): cada
 // mutante sabota UMA garantia do index.ts de producao, e a suite 043_ob_cx_site.unit.test.mjs tem de reprovar. Roda a
 // suite SEM mutacao primeiro (M0).
 //
@@ -39,7 +40,7 @@ const MUTANTS = [
   ["robots 4xx tratado como inalcancavel (le menos do que o RFC permite)",
     "if (d.status >= 400 && d.status < 500) return { kind: \"ok\", regras: [], crawlDelay: null, via: \"4xx\" };", ""],
   ["robots 5xx/rede: le sem a 2a tentativa (o RFC manda nao ler)",
-    "  const p = await c4Scrape(c, origem + \"/robots.txt\", ROBOTS_C4_MS, depois);", "  return { kind: \"ok\", regras: [], crawlDelay: null, via: \"4xx\" };\n  const p = await c4Scrape(c, origem + \"/robots.txt\", ROBOTS_C4_MS, depois);"],
+    "  const p = await c4Scrape(c, origem + \"/robots.txt\", ROBOTS_C4_MS, depois, false, marca);", "  return { kind: \"ok\", regras: [], crawlDelay: null, via: \"4xx\" };\n  const p = await c4Scrape(c, origem + \"/robots.txt\", ROBOTS_C4_MS, depois, false, marca);"],
   ["robots: empate vai para Disallow",
     "(r.p.length === melhor.p.length && r.allow)", "(r.p.length === melhor.p.length && !r.allow)"],
   ["robots: a primeira regra que casa vence (nao a mais longa)",
@@ -64,7 +65,26 @@ const MUTANTS = [
   ["concorrente pode ser potencial cliente (sem o ajuste)",
     "  if (ehConcorrente) {", "  if (false) {"],
   ["aprofunda bom alvo = nao de qualquer confianca",
-    '(bom.valor === "nao" && bom.confianca === "baixa")', '(bom.valor === "nao")'],
+    '(bom.valor === "nao" && (bom.confianca === "baixa" || obj(dec.potencial_cliente)?.valor === "sim"))', '(bom.valor === "nao")'],
+  // ---------------------------------------------------------------- 5.0: a rede de protecao do RF-14 (decisao 13 da dona)
+  ["5.0: a rede do RF-14 desligada (o nao de potencial cliente nao aprofunda)",
+    '(bom.confianca === "baixa" || obj(dec.potencial_cliente)?.valor === "sim")', '(bom.confianca === "baixa")'],
+  ["5.0 (v11): o deep sem tempo nao para a faixa (pega o proximo e o devolve tambem)",
+    "        if (semTempo && !marca.naoCabe) return;\n", ""],
+  // ---------------------------------------------------------------- review M3 da 5.0 (v12): o sem_tempo que nunca cabe
+  ["review M3: quem nao cabe nem com o poll inteiro vai como tardio (nao conta: o laco de toda hora pelo cron)",
+    '        if (semTempo && marca.naoCabe) s.resultado.motivo = "sem_tempo_no_inicio";\n', ""],
+  ["review M3: a marca mede o poll, nao o job (todo sem_tempo vira no_inicio e conta - o tardio fecharia o job)",
+    "marca.naoCabe = c.now() - marca.inicio > limite - c.t0;", "marca.naoCabe = true;"],
+  ["review M3: a faixa para depois do no_inicio (o resto do poll e perdido)",
+    "        if (semTempo && !marca.naoCabe) return;", "        if (semTempo) return;"],
+  ["review M3: a marca nao chega a home do deep (o cenario do revisor volta a ser tardio)",
+    "depoisHome + atraso, true, marca);", "depoisHome + atraso, true);"],
+  ["review M3: a marca nao chega a leitura da home (processarHome)",
+    "  let p = await c4Scrape(c, alvo, SCRAPE_MS, IA_MIN_MS, false, marca);", "  let p = await c4Scrape(c, alvo, SCRAPE_MS, IA_MIN_MS, false);"],
+  ["5.0: o nao de potencial cliente volta a ser incoerente (a rede nunca chega ao banco)",
+    '    || ((m === "setor_da_oferta" || m === "fora_dos_setores") && !obj(d.setor));',
+    '    || ((m === "setor_da_oferta" || m === "fora_dos_setores") && !obj(d.setor))\n    || (b.valor === "nao" && pot === "sim");'],
   ["o job deep e processado como home (le a home de novo e decide, sem resumo)",
     'const s = it.etapa === "deep" ? await processarDeep(', 'const s = false ? await processarDeep('],
   ["Linktree deixa de ser plataforma (le o agregador)",
@@ -127,7 +147,7 @@ const MUTANTS = [
   ["M5: motivo livre aceito (sem a lista fechada)",
     '      ok = MOTIVOS_BOM_ALVO.includes(str(o.motivo)) && ["alta", "media", "baixa"].includes(str(o.confianca));',
     '      ok = str(o.motivo).length > 0 && ["alta", "media", "baixa"].includes(str(o.confianca));'],
-  ["M4/M5: bom alvo incoerente aceito ('nao' de potencial cliente, motivo sem o campo)",
+  ["M4/M5: bom alvo incoerente aceito (nao_e_potencial_cliente de cliente, motivo sem o campo)",
     '  if (bomAlvoIncoerente(dec)) { dec.bom_alvo = null; descartados.push("bom_alvo"); }', ""],
   ["M5: o espelho do validador esquece a coerencia do motivo (paridade com o banco)",
     '  if (v2 && bomAlvoIncoerente(d)) return "motivo_incoerente";\n', ""],
@@ -156,7 +176,7 @@ const MUTANTS = [
   ["m12: a 2a chamada e identica a 1a (sem a nota)",
     "    const r = await chamarIA(c, corpoIA(cfg, conteudo + nota), IA_MS, IA_CUSTO_ESTIMADO_USD);", "    const r = await chamarIA(c, corpoIA(cfg, conteudo), IA_MS, IA_CUSTO_ESTIMADO_USD);"],
   ["m15: a vez e reservada sem contar o tempo da IA (dorme e devolve)",
-    "  if (!(await c.ritmo.vez(c.prazo - depois - CHAMADA_MIN_MS))) return", "  if (!(await c.ritmo.vez(c.prazo - CHAMADA_MIN_MS))) return"],
+    "  const limite = c.prazo - depois - CHAMADA_MIN_MS;", "  const limite = c.prazo - CHAMADA_MIN_MS;"],
   // ---------------------------------------------------------------- a 4.0: o aprofundamento
   ["deep: data_collection deny sai do pedido do resumo (LGPD)",
     'provider: { data_collection: "deny", require_parameters: true }, usage: { include: true } };', 'provider: { require_parameters: true }, usage: { include: true } };'],
@@ -243,7 +263,7 @@ const MUTANTS = [
   ["M1: dorme sem conferir o fim da leitura (o resumo fica sem tempo, pago)",
     "        if (c.now() + atraso + CHAMADA_MIN_MS > fimLeitura(Infinity, c.prazo)) {", "        if (false) {"],
   ["M1: a home do deep e paga sem contar o intervalo do site",
-    "c4Scrape(c, u0.href, SCRAPE_MS, depoisHome + atraso, true)", "c4Scrape(c, u0.href, SCRAPE_MS, depoisHome, true)"],
+    "c4Scrape(c, u0.href, SCRAPE_MS, depoisHome + atraso, true, marca)", "c4Scrape(c, u0.href, SCRAPE_MS, depoisHome, true, marca)"],
   ["M1: nenhum sono entre os pedidos (o Crawl-delay do site desrespeitado)",
     "        await c.ritmo.dormir(atraso);\n", ""],
   ["M1: a leitura vai ate prazo - DEEP_FIM_MS (sem a folga do corte do lote)",

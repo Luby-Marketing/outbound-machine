@@ -7,6 +7,8 @@
 // TEXTO VOLTA BYTE A BYTE (RF-21): o que sai na planilha e o que o parser devolve ao banco sao os mesmos bytes UTF-8 -
 // acento, aspas, ponto e virgula, virgula, quebra de linha (LF e CRLF dentro da celula), espaco nas pontas -, tambem
 // quando o arquivo volta com ";" (Excel pt-BR) e em windows-1252. Sem rede.
+// 7.0 de prd-site-empresa-e-ofertas (edge v5): o cabecalho com as seis colunas do site (caso 01) e a volta que nao as manda
+// ao banco (caso 12); review M1 da 7.0 (edge v6): nem o Porte (caso 13).
 //
 // Rodar:  node 028_ob_cx_sheet_revisao2.unit.test.mjs        (OB_CX_SHEET_SRC=<arquivo> roda contra um mutante)
 // =============================================================================
@@ -63,6 +65,10 @@ const T2 = "Oi Zuleica, voltando aqui, rapidinho: faz sentido?";
 const T3 = "Linha 1\r\nLinha 2, com vírgula; e ponto e vírgula";
 const LINHA = (o = {}) => ({
   id: ID1, nome: "Sentinela Da Silva", cargo: "Diretor de TI", empresa: "Ação, \"Ltda\"", industria: "Serviços", porte: "11-50 funcionários",
+  // 7.0 de prd-site-empresa-e-ofertas: as seis colunas do site (so de leitura)
+  setor_site: "Serviços de TI", potencial_cliente: "Não", concorrente: "Sim (confiança baixa)",
+  bom_alvo: "Não - A empresa vende o mesmo que a Luby (concorrente). Confiança baixa.", paises_site: "Brasil, Estados Unidos",
+  ofertas_site: null,
   oferta: "Modernização de legado", nota: "88", justificativa: "Diretor de TI da Ação.", idioma: "pt-BR",
   em_campanha: null, ja_respondeu: null, perfil: "https://www.linkedin.com/in/x", mensagem_1: T1, mensagem_2: T2, ...o,
 });
@@ -140,7 +146,11 @@ await t("01 export revisao2: le ob_cx_copy_review_rows (nao a da revisao 1), col
   eq(calls(db, "ob_cx_review_rows").length, 0);
   eq([...bytes.slice(0, 3)], [0xEF, 0xBB, 0xBF], "BOM nos bytes (o TextDecoder o engole)");
   const txt = new TextDecoder().decode(bytes);
-  ok(txt.startsWith("#id,Nome,Cargo,Empresa,Indústria,Porte,Oferta,Nota,Justificativa,Idioma,Em outra campanha,Já respondeu,Perfil,Mensagem 1,Mensagem 2\r\n"), "cabecalho");
+  // 7.0 de prd-site-empresa-e-ofertas: as 19 colunas da revisao 1 (as seis do site depois de Porte) e as mensagens no fim
+  ok(txt.startsWith("#id,Nome,Cargo,Empresa,Indústria,Porte,Setor (pelo site),Potencial cliente (pelo site),Concorrente (pelo site),"
+                    + "Bom alvo (pelo site),Países (pelo site),Ofertas que encaixam (pelo site),"
+                    + "Oferta,Nota,Justificativa,Idioma,Em outra campanha,Já respondeu,Perfil,Mensagem 1,Mensagem 2\r\n"), "cabecalho");
+  ok(txt.includes(',"Brasil, Estados Unidos",') && txt.includes(",Sim (confiança baixa),"), "celulas do site na revisao 2");
   eq([r.body.arquivo, r.body.linhas, r.body.fase], ["revisao2-mensagens.csv", 2, "revisao2"]);
   const reg = calls(db, "ob_cx_sheet_file_register")[0].args;
   eq([reg.p_fase, reg.p_kind, reg.p_lista], ["revisao2", "export", "revisao"]);
@@ -261,6 +271,35 @@ await t("10 revisao 2 sem ninguem com mensagem: ninguem_com_mensagem (nao 'ningu
   const r = await call(EXP2);
   eq([r.status, r.body.motivo, r.body.natureza], [409, "ninguem_com_mensagem", "dado"]);
   eq(sto(db, "upload").length, 0);
+});
+
+await t("12 7.0: na volta da revisao 2 as colunas do site sao so de leitura - mexidas, nao vao ao banco; as mensagens voltam byte a byte", async () => {
+  const { bytes } = await exportar();
+  // o dono troca "Concorrente" e apaga "Bom alvo" na 1a linha (Google Sheets: sem BOM, LF dentro da celula - a mesma coisa)
+  const lida0 = edge.lerPlanilha(bytes);
+  const cab = new TextDecoder().decode(bytes).replace(/^\u{FEFF}/u, "").split("\r\n")[0];
+  const titulos = edge.parseCsv(cab, ",").linhas[0].cels;
+  const chaves = titulos.map((tt) => edge.colunasRevisao2(2).find(([, x]) => x === tt)[0]);
+  const orig = edge.parseCsv(new TextDecoder().decode(bytes).replace(/^\u{FEFF}/u, ""), ",").linhas.slice(1, 3);
+  const linhas = orig.map((reg, i) => chaves.map((k, j) => edge.celula(i === 0 && k === "concorrente" ? "Não"
+    : i === 0 && k === "bom_alvo" ? "" : reg.cels[j])).join(","));
+  const db = makeDb({ arquivo: enc([cab, ...linhas].join("\r\n") + "\r\n") });
+  const r = await call(IMP2);
+  eq([r.status, r.body.ok, r.body.colunas_so_leitura], [200, true, ["porte", "setor_site", "potencial_cliente", "concorrente", "bom_alvo", "paises_site", "ofertas_site"]]);
+  const rows = calls(db, "ob_cx_apply_copy_review")[0].args.p_rows;
+  eq(rows.map((x) => Object.keys(x.campos).filter((k) => edge.CHAVES_SITE.has(k)).length), [0, 0], "coluna do site foi ao banco");
+  eq([md5(rows[0].campos.mensagem_1), md5(rows[1].campos.mensagem_1)], [md5(T1), md5(T3)], "mensagens byte a byte");
+  eq(lida0.linhas[0].campos.mensagem_2, T2);
+});
+
+await t("13 review M1 da 7.0: na volta da revisao 2 o PORTE tambem nao vai ao banco (texto de outra epoca nao vira ajuste); as mensagens voltam iguais", async () => {
+  const antigo = edge.toCsv(edge.colunasRevisao2(2), [LINHA({ porte: "11-50 funcionários" }), LINHA({ id: ID2, mensagem_1: T3, porte: "" })]);
+  const db = makeDb({ arquivo: enc(antigo) });
+  const r = await call(IMP2);
+  eq([r.status, r.body.ok, r.body.colunas_so_leitura.includes("porte")], [200, true, true]);
+  const rows = calls(db, "ob_cx_apply_copy_review")[0].args.p_rows;
+  eq(rows.map((x) => "porte" in x.campos), [false, false], "porte foi ao banco");
+  eq([md5(rows[0].campos.mensagem_1), md5(rows[1].campos.mensagem_1)], [md5(T1), md5(T3)]);
 });
 
 await t("09 a revisao 1 segue igual: sem colunas de mensagem e pela RPC da 5.0", async () => {

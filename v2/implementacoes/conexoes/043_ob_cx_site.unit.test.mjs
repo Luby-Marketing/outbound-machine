@@ -13,6 +13,10 @@
 // niveis, Crawl-delay), /scrape/batch em NDJSON (custo do resumo do lote, corte no prazo), o resumo pelo Sonnet (deny,
 // require_parameters, sem temperature), a conferencia (gancho sem URL cai), o Storage falso (upload, chave, purga) e a
 // paridade do validador do resumo com o arquivo 044_ob_cx_site_resumo.test.sql.
+// 5.0 (caso 80, e os 24/44/57 ajustados): a rede de protecao do RF-14 - o "nao" de quem e potencial cliente vale e aprofunda.
+// 5.0, o achado da integracao (81; edge v11): o deep sem tempo para a faixa.
+// Review M3 da 5.0 (82-84; edge v12): o sem_tempo de quem nao caberia nem com o poll inteiro vai `sem_tempo_no_inicio`
+// (o banco conta e recua, 045d) e a faixa segue; o de quem so chegou tarde (81, 56, 70, 75, 77) continua `sem_tempo`.
 //
 // Rodar:  node 043_ob_cx_site.unit.test.mjs          (OB_CX_SITE_SRC=<arquivo> roda contra um mutante)
 // =============================================================================
@@ -554,12 +558,13 @@ await t("23 concorrente nunca e potencial cliente nem bom alvo: o codigo ajusta,
   eq(edge.decisaoErro(res.decisao), null);
 });
 
-await t("24 RF-14: aprofunda bom alvo = sim e nao de confianca baixa; nao de confianca alta, nao", async () => {
-  for (const [conf, esp] of [["baixa", true], ["media", false], ["alta", false]]) {
+await t("24 RF-14: aprofunda bom alvo = sim e nao de confianca baixa; nao de confianca alta, nao - salvo a REDE da 5.0 (nao de potencial cliente)", async () => {
+  for (const [pot, conf, esp] of [["nao", "baixa", true], ["nao", "media", false], ["nao", "alta", false],
+                                  ["sim", "media", true], ["sim", "alta", true]]) {
     const d = DADOS_OK(); d.bom_alvo = { valor: "nao", motivo: "fora_dos_setores", confianca: conf, trecho: "Somos uma seguradora" };
-    d.potencial_cliente = { valor: "nao", trecho: "Somos uma seguradora" };
+    d.potencial_cliente = { valor: pot, trecho: "Somos uma seguradora" };
     const { res } = await uma(URL0, { ia: () => iaOk(d) });
-    eq(res.aprofundar, esp, conf);
+    eq(res.aprofundar, esp, pot + "/" + conf);
   }
 });
 
@@ -930,7 +935,7 @@ await t("44 paridade TS x SQL: o espelho decisaoErro da edge da o MESMO codigo q
   const bloco = sql.slice(sql.indexOf("-- CASOS_DECISAO"), sql.indexOf("-- FIM_CASOS_DECISAO"));
   const re = /^\s*\('([^']*)', '(.*)', (null|'[^']*'), (null|'[^']*')\)[,;]\s*$/gm;
   const casos = [...bloco.matchAll(re)];
-  eq(casos.length, 41, "os 41 casos da 042");
+  eq(casos.length, 43, "os 43 casos da 042");
   const tira = (s) => (s === "null" ? null : s.slice(1, -1));
   for (const [, nome, patchTxt, rem, esp] of casos) {
     const patch = JSON.parse(patchTxt.replace("__301__", "x".repeat(301)));
@@ -1116,12 +1121,12 @@ await t("56 m15: a vez do provedor so e reservada se, na hora dela, couberem a l
   eq(dormidas.length, 2, "a 4a faixa nao reservou nem dormiu: " + dormidas.join(","));
 });
 
-await t("57 M4/M5: o motivo do bom alvo e CODIGO coerente - texto livre, 'nao' de potencial cliente (Pipefy) ou motivo sem o campo que o sustenta: bom alvo descartado (sem lastro)", async () => {
+await t("57 M4/M5: o motivo do bom alvo e CODIGO coerente - texto livre, nao_e_potencial_cliente de cliente ou motivo sem o campo que o sustenta: bom alvo descartado (sem lastro)", async () => {
   const casos = [
     ["texto livre (X11)", (d) => { d.bom_alvo.motivo = "900 mil clientes, legado em COBOL e forte aderencia as solucoes da Luby"; }],
     ["texto livre num nao (coerente com o resto - so a lista o pega)", (d) => { d.potencial_cliente = { valor: "nao", trecho: "Somos uma seguradora" };
       d.bom_alvo = { valor: "nao", motivo: "Sem perfil para as ofertas da Luby", confianca: "alta", trecho: "Somos uma seguradora" }; }],
-    ["nao de potencial cliente", (d) => { d.bom_alvo = { valor: "nao", motivo: "contraindicacao_em_todas", confianca: "alta", trecho: "Somos uma seguradora" }; }],
+    ["nao_e_potencial_cliente de quem e potencial cliente", (d) => { d.bom_alvo = { valor: "nao", motivo: "nao_e_potencial_cliente", confianca: "alta", trecho: "Somos uma seguradora" }; }],
     ["setor_da_oferta sem setor", (d) => { d.setor = { valor: "nao_da_para_saber", trecho: "" }; }],
     ["pouca_informacao de confianca alta", (d) => { d.bom_alvo.motivo = "pouca_informacao"; d.bom_alvo.confianca = "alta"; }],
     ["trecho de juizo curto (m8)", (d) => { d.potencial_cliente = { valor: "sim", trecho: "uma seguradora" }; d.bom_alvo.trecho = "uma seguradora"; }],
@@ -1466,6 +1471,87 @@ await t("79 M3/m2/m1: o fato com a GRANDEZA e as palavras com maiuscula do trech
     ganchos: [{ fato: "Atende 21 milhões de segurados", trecho: "Atendemos 21 milhões de segurados", url: H + "/servicos" }] }, PGX, OFERTAS);
   eq([m.tipo, m.resumo.descartados, m.resumo.ofertas.map((o) => o.aderencia)], ["resumo", { evidencias: 0, ganchos: 0, aderencias: 2 }, [null, null]]);
   eq(resumoErroJS(m.resumo), null, "o banco aceita (044d)");
+});
+
+await t("80 5.0, a REDE DE PROTECAO do RF-14 (decisao 13 da dona): o nao de quem e potencial cliente (contraindicacao em todas, fora dos setores) e decisao gravavel e APROFUNDA; concorrente nunca", async () => {
+  for (const motivo of ["contraindicacao_em_todas", "fora_dos_setores"]) {
+    const d = DADOS_OK(); d.bom_alvo = { valor: "nao", motivo, confianca: "alta", trecho: "Somos uma seguradora" };
+    const m = edge.montarDecisao(d, PAGINA, URL0);
+    eq([m.tipo, m.aprofundar, m.concorrente, m.decisao?.bom_alvo?.valor, m.decisao?.potencial_cliente?.valor, edge.decisaoErro(m.decisao)],
+       ["decisao", true, false, "nao", "sim", null], motivo);
+    eq(edge.bomAlvoIncoerente(m.decisao), false, motivo);
+  }
+  // pela edge inteira: o apply recebe aprofundar = true e a decisao com o "nao" (o Pipefy da 3.0, que antes ficava sem decisao)
+  const d = DADOS_OK(); d.bom_alvo = { valor: "nao", motivo: "contraindicacao_em_todas", confianca: "alta", trecho: "Somos uma seguradora" };
+  const { r, res, net } = await uma(URL0, { ia: () => iaOk(d) });
+  eq([res.desfecho, res.aprofundar, res.decisao.bom_alvo.valor, r.body.aprofundar, r.body.lidos, de(net, "openrouter.ai").length],
+     ["concluido", true, "nao", 1, 1, 1]);
+  // o concorrente continua fora da rede (o ajuste o tira de potencial cliente e ele nao aprofunda)
+  const dc = DADOS_OK(); dc.concorrente = { valor: "sim", trecho: "Seguro auto e residencial" };
+  dc.bom_alvo = { valor: "nao", motivo: "contraindicacao_em_todas", confianca: "alta", trecho: "Somos uma seguradora" };
+  const mc = edge.montarDecisao(dc, PAGINA, URL0);
+  eq([mc.tipo, mc.aprofundar, mc.decisao.potencial_cliente.valor, mc.decisao.bom_alvo.motivo], ["decisao", false, "nao", "concorrente"]);
+});
+
+await t("81 5.0 (v11, o achado da integracao): o deep que volta sem_tempo SEM custo PARA a faixa - nao pega o proximo deep no mesmo poll (antes: devolvia um atras do outro, cada um gastando uma devolucao)", async () => {
+  ENV.set("CRAWL4AI_SIMULTANEAS", "1"); ENV.set("CRAWL4AI_POR_MINUTO", "4");
+  const home = item(URL0), dp1 = deepItem(), dp2 = deepItem();
+  const db = makeDb({ itens: [home, dp1, dp2], rpc: { ob_cx_site_kick: () => ({ data: { chamado: true, request_id: 7 } }) } });
+  const net = makeNet({ sites: { "www.empresa.com.br": site() }, durIA: 38_000, c4: (b) => (b.parse ? homeComLinks(["/servicos"]) : c4ok()) });
+  const r = await run({ action: "poll" });
+  const ap1 = db.applies.find((a) => a.p_job_id === dp1.job_id);
+  eq([ap1.p_resultado, ap1.p_custo], [{ desfecho: "retentar", motivo: "sem_tempo" }, []]);
+  eq([calls(db, "ob_cx_site_claim").length, db.applies.some((a) => a.p_job_id === dp2.job_id)], [2, false], "a faixa parou: o dp2 nao foi pego");
+  // houve progresso (a home): o kick e chamado e a cadeia segue
+  eq([calls(db, "ob_cx_site_kick").length, r.body.kick, r.body.reinvocar], [1, "chamado", true]);
+  ok(edge.semTempoSemCusto({ resultado: { desfecho: "retentar", motivo: "sem_tempo" }, custo: [] }), "sem custo");
+  ok(!edge.semTempoSemCusto({ resultado: { desfecho: "retentar", motivo: "sem_tempo" }, custo: [{ creditos: 0.5 }] }), "com credito e tentativa paga");
+  ok(!edge.semTempoSemCusto({ resultado: { desfecho: "retentar", motivo: "crawl4ai_429" }, custo: [] }), "outra devolucao");
+});
+
+await t("82 review M3 (v12): o deep 1o do poll que nao caberia nem com o poll inteiro (ritmo 1/min: a home do deep exige 58 + 2 x 60 + 3 s) volta sem_tempo_no_inicio SEM custo - o banco conta e recua (045d) - e a faixa SEGUE (pega o proximo); sem a guarda sem_progresso da v11, o kick e chamado", async () => {
+  ENV.set("CRAWL4AI_SIMULTANEAS", "1"); ENV.set("CRAWL4AI_POR_MINUTO", "1");
+  const dp1 = deepItem(), dp2 = deepItem();
+  const db = makeDb({ itens: [dp1, dp2], rpc: { ob_cx_site_kick: () => ({ data: { chamado: true, request_id: 8 } }) } });
+  const net = makeNet({ sites: { "www.empresa.com.br": site() }, c4: () => homeComLinks(["/servicos"]) });
+  const r = await run({ action: "poll" });
+  const ap = (it) => db.applies.find((a) => a.p_job_id === it.job_id);
+  eq([ap(dp1)?.p_resultado, ap(dp1)?.p_custo, ap(dp2)?.p_resultado],
+     [{ desfecho: "retentar", motivo: "sem_tempo_no_inicio" }, [], { desfecho: "retentar", motivo: "sem_tempo_no_inicio" }],
+     "os dois: nem com o poll inteiro (e a faixa nao parou no 1o)");
+  eq([r.body.processados, r.body.retentar, r.body.kick, r.body.reinvocar, calls(db, "ob_cx_site_kick").length,
+      calls(db, "ob_cx_site_worker_release").length, de(net, "api.crawl4ai.com").length], [2, 2, "chamado", true, 1, 1, 0]);
+});
+
+// o robots.txt que leva `ms` (saltos de ate 8 s, o ROBOTS_MS) e diz Crawl-delay `delay`
+const robotsLento = (ms, delay = 20) => ({ "www.empresa.com.br": (m, u) => {
+  const txt = { status: 200, body: `User-agent: *\nCrawl-delay: ${delay}\n` };
+  if (u.pathname === "/robots.txt") { agora += Math.min(ms, 8_000); return ms > 8_000 ? { status: 301, headers: { location: "/r2/robots.txt" } } : txt; }
+  if (u.pathname === "/r2/robots.txt") { agora += ms - 8_000; return txt; }
+  return { status: 200, body: "<html>ok</html>" };
+} });
+
+await t("83 review M3 (o cenario do revisor): o deep 1o e unico do poll com Crawl-delay 20 s e o robots.txt levando 16 s (dois saltos de 8 s) nao caberia nem com o poll inteiro -> sem_tempo_no_inicio SEM custo e sem chamar provedor; com o robots em 0 e 12 s, le", async () => {
+  for (const ms of [0, 12_000]) {
+    const x = await umDeep({ sites: robotsLento(ms) });
+    eq([x.res?.desfecho, x.r.body.aprofundados], ["concluido", 1], `robots em ${ms} ms`);
+  }
+  const x = await umDeep({ sites: robotsLento(16_000) });
+  eq([x.res, x.custo, de(x.net, "api.crawl4ai.com").length, de(x.net, "openrouter.ai").length, x.r.body.retentar],
+     [{ desfecho: "retentar", motivo: "sem_tempo_no_inicio" }, [], 0, 0, 1], "robots em 16 s");
+});
+
+await t("84 review M3: a HOME 1a do poll que gasta 80 s no robots.txt (5 redirecionamentos: 6 pedidos de 8 s) e nos saltos do proprio endereco (4 GETs de 8 s) nao caberia nem inteira (a IA exige 45 + 3 s) -> sem_tempo_no_inicio SEM custo; a faixa sem vez so pelo ritmo continua sem_tempo (caso 56)", async () => {
+  const lento = { "www.empresa.com.br": (m, u) => {
+    agora += 8_000;
+    const n = /^\/r(\d)\/robots\.txt$/.exec(u.pathname);
+    if (u.pathname === "/robots.txt" || n) { const i = n ? Number(n[1]) : 0; return i < 5 ? { status: 301, headers: { location: `/r${i + 1}/robots.txt` } } : { status: 404 }; }
+    return u.pathname === "/" ? { status: 301, headers: { location: "/inicio" } } : { status: 200, body: "<html>ok</html>" };
+  } };
+  const { res, custo, net, r } = await uma(URL0, { sites: lento });
+  eq([res, custo, de(net, "api.crawl4ai.com").length, de(net, "openrouter.ai").length, r.body.retentar],
+     [{ desfecho: "retentar", motivo: "sem_tempo_no_inicio" }, [], 0, 0, 1]);
+  ok(r.body.ms > 62_000, "o proprio job passou de PRAZO_MS - IA_MIN_MS - CHAMADA_MIN_MS: " + r.body.ms);
 });
 
 console.log(`\n${pass} de ${pass + fails.length} ok`);

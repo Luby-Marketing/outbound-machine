@@ -33,33 +33,42 @@
 -- Review da 4.0 (21/10, 044d): o kick e a v3 (sem trabalho, chama a edge so para purgar quando a lista da purga nao esta
 -- vazia - caso 12 da 044); aqui a copia do corpo vivo troca TAMBEM a lista da purga por vazia (o bucket vivo nao decide
 -- os casos 01/34/35); os md5 da equipe, do validador v2 e do kick v3 sao os do arquivo 044d.
+-- 5.0 (21/10, 045/045b/046): o has_work, a claim e o plano do site mudaram (as homes que faltam, homes_criadas, o completo
+-- pela pendencia); o validador v3 e o apply v6 (a rede do RF-14); duas funcoes novas (homes_faltando, pendencia - fechadas
+-- como os outros ajudantes); as v1 renomeadas sairam (apagadas pela dona em 21/10); e o cron ob_cx_site_poll existe (046) -
+-- o caso 36 confere que e o UNICO e que chama so o kick. A fixture da 040 nao tem home faltando em rodada ativa (toda
+-- empresa com site da R1 ja tem o job), entao nenhum numero dos casos 01-35 muda; a 045 cobre a criacao das homes.
 -- =============================================================================
 do $suite$
 declare
   c_total constant int := 36;
   -- corpos vivos = arquivos 041 (os que nao mudaram), 041b (situacoes), 041d (o tratamento), 042b (cancel, decisao_ok),
-  -- 042e (decisao_erro v2, reler, motivos), 044b (prefixo, chave, purga), 044c (apply v5), 044d (equipe v2, resumo_erro v2,
-  -- kick v3) e as v1 renomeadas
+  -- 042e (reler, motivos), 044b (prefixo, chave, purga), 044d (equipe v2, resumo_erro v2, kick v3), 045 (has_work, claim,
+  -- plano, homes_faltando, pendencia), 045b (decisao_erro v3), 045c (apply v7: sem_tempo sem custo nao conta nem recua) e
+  -- 045d (o review da 5.0: parametros com a IA da home medida, pendencia, plano com a margem da reserva, apply v8)
+  -- e 049b (6.0, decisao 16 da dona: destino e deeps_faltando criam o deep de novo quando o resumo e de outra versao da oferta)
   c_md5 constant text[] := array[
-    'ob_cx_site_apply:ed087b8e994b3db505a15e99fed81ccb', 'ob_cx_site_cancel:eefdfe4267f99e3478cb97a6cd56ded0',
+    'ob_cx_site_apply:2ae5fdf1fdbf3abf65ac3056eb15c391', 'ob_cx_site_cancel:eefdfe4267f99e3478cb97a6cd56ded0',
     'ob_cx_site_url_de_equipe:8f3a51c0d8f5a249735ee888c79e1e04', 'ob_cx_site_prefixo:3da204236777934a5a7b6849f33f2313',
     'ob_cx_site_chave:e050fed6735369eafe8976dc6c355bfd', 'ob_cx_site_resumo_erro:772163cd6e83513cbb4e8e03b8eb57fd',
     'ob_cx_site_resumo_ok:1b60c74f47f51283c7e6512e7b619237', 'ob_cx_site_purga_lista:11bd2fb9e6357815efa7fa1010ca990c',
-    'ob_cx_site_claim:312cbd676976c62c212113efc28a73c6',
-    'ob_cx_site_decisao_erro:dd14ec872fc54d46e26c79b6c3eaea8b', 'ob_cx_site_decisao_ok:b3ebf385be5d8dc4dcfb1053344c3357',
+    'ob_cx_site_claim:54c9920a8d67d3942f0b855a80578488',
+    'ob_cx_site_decisao_erro:1657a34ec9230d6064f29e8d90180e0d', 'ob_cx_site_decisao_ok:b3ebf385be5d8dc4dcfb1053344c3357',
     'ob_cx_site_reler:86e68754481b4e21c2a0e4b2396e26d2', 'ob_cx_site_motivos_bom_alvo:99ec563c606459081d314cd26bd9b084',
     'ob_cx_site_motivo_legivel:bbc320b655bc372bcb2fd8c35cc5ad14',
-    'ob_cx_site_claim_v1_obsoleta:8a2a3793ed77e00391b39418d90f5aaa',
-    'ob_cx_site_deeps_faltando:4676986510a8cab5bd92258370311807', 'ob_cx_site_destino:7853a72a7ba1fceef68be32c95aded9b',
-    'ob_cx_site_has_work:fdf8a9870a8abdbc9f6a72a03758a821',
-    'ob_cx_site_has_work_v1_obsoleta:5511c01d1a5538dad4ccffa37addb83b',
+    'ob_cx_site_homes_faltando:85c0e648c72613c3fca0c67dc13e3b23', 'ob_cx_site_pendencia:67f498b7fe56b1d5b4d664f4956bc084',
+    'ob_cx_site_deeps_faltando:53e8cb1caa9e0563e8f4297e10e321e0', 'ob_cx_site_destino:53f8165e6b969a74ccab8af1bd43a401',
+    'ob_cx_site_has_work:688038f2dfa1d42a029c210873c2507f',
     'ob_cx_site_kick:f6c63aa2887b2f017cd7c94faf43fa87', 'ob_cx_site_ocupada:66ebf6f09831a7be7b450a45508f7988',
-    'ob_cx_site_parametros:a61db04ec839e1adbd30b01334b57f72', 'ob_cx_site_pior_caso_usd:ef502d7d5b75a6bed8f672e2c9944cde',
-    'ob_cx_site_plan:7ac4d2b0eab88435f533071093de7ed2', 'ob_cx_site_reserva_usd:31466fd35b838cafea038e3bb549d212',
+    'ob_cx_site_parametros:0727bd6cbb2e638b36b5b10458dbcd85', 'ob_cx_site_pior_caso_usd:ef502d7d5b75a6bed8f672e2c9944cde',
+    'ob_cx_site_plan:a909f20a53925081de673ded82241326', 'ob_cx_site_reserva_usd:31466fd35b838cafea038e3bb549d212',
     'ob_cx_site_reservado:abb9fa3238812dcea3291dcf78af49d3', 'ob_cx_site_rodada_ativa:e60439eb4e3baf997f2b1f566a103f65',
     'ob_cx_site_saldo:2e9d8b187407432598a556b2ca9163e1', 'ob_cx_site_situacoes:5fb2d9b584c5b37bfc3838e4b67c26f4',
     'ob_cx_site_teto_avisado:3ede49e7926d46f0f1b218f8b18365ff',
-    'ob_cx_site_worker_release:b718e27c0a3641465e5b2c9a1dc49023'];
+    'ob_cx_site_worker_release:b718e27c0a3641465e5b2c9a1dc49023',
+    -- 6.0 (049/049b; 051 no review da 6.0 - as chaves projetadas): o objeto do site para a nota e a copy, o bom alvo final e o deep da oferta
+    'ob_cx_site_da_pessoa:4c41b0ddc0a53473888fba3ab0c7a382', 'ob_cx_site_bom_alvo_final:2ba7dd9ef4af865c0c66e962a960cec4',
+    'ob_cx_site_resumo_cobre:61579803e4d65327acb3d92d40208476', 'ob_cx_site_deep_da_oferta:1ac37a3130a997105444e4af6f47120a'];
   v_ok     int := 0;
   -- uma decisao VALIDA (a D0 da suite 042): versao 2, motivo em codigo
   v_dv     jsonb := '{"versao":2,"setor":{"valor":"seguros","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"vende":{"valor":"servico","trecho":"seguro auto e residencial","url":"https://www.x.com.br/"},"publico":null,"potencial_cliente":{"valor":"sim","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"concorrente":{"valor":"nao","trecho":"seguro auto e residencial","url":"https://www.x.com.br/"},"setor_regulado":{"valor":"sim","trecho":"autorizada pela SUSEP","url":"https://www.x.com.br/"},"ti_propria":null,"sinais_legado":[{"valor":"desde 1985","trecho":"desde 1985 no mercado","url":"https://www.x.com.br/"}],"paises":[{"valor":"BR","trecho":"em todo o Brasil","url":"https://www.x.com.br/"}],"idioma_site":"pt","bom_alvo":{"valor":"sim","motivo":"setor_da_oferta","confianca":"media","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"descartados":[],"ajustes":[]}';
@@ -426,10 +435,10 @@ begin
   v_ok := v_ok + 1;
 
   -- ============================ 07 parametros ============================
-  v_caso := '07 parametros: reserva home 0,032 / deep 0,145 (creditos max x 0,001 + IA max); estimativa 0,012 / 0,075; '
+  v_caso := '07 parametros: reserva home 0,032 / deep 0,145 (creditos max x 0,001 + IA max); estimativa 0,020 / 0,075 (review m4 da 5.0: a IA da home pela medida); '
          || 'ritmo do plano gratuito (10/min, 2); 2 tentativas, 5 devolucoes, recuo 300 s, lease 420 s, razao minima 0,5';
   if public.ob_cx_site_reserva_usd('home') <> 0.032 or public.ob_cx_site_reserva_usd('deep') <> 0.145
-     or public.ob_cx_site_pior_caso_usd('home') <> 0.012 or public.ob_cx_site_pior_caso_usd('deep') <> 0.075
+     or public.ob_cx_site_pior_caso_usd('home') <> 0.020 or public.ob_cx_site_pior_caso_usd('deep') <> 0.075
      or public.ob_cx_site_reserva_usd('x') is not null
      or public.ob_cx_site_parametros() -> 'ritmo' <> '{"plano": "gratuito", "por_minuto": 10, "simultaneas": 2}'::jsonb
      or (public.ob_cx_site_parametros() ->> 'tentativas_max')::int <> 2
@@ -479,16 +488,19 @@ begin
      or (v_j ->> 'a_ler')::int <> 2 + v_desc or (v_j ->> 'reuso')::int <> 1
      or (v_j ->> 'aprofundar_estimado')::int <> v_ac + v_ad
      or v_j ->> 'aprofundar_base' <> (case when v_n >= 20 then 'historico' else 'pior_caso' end)
-     or (v_j ->> 'custo_conhecidas_usd')::numeric <> 2 * 0.012 + v_ac * 0.075
-     or (v_j ->> 'custo_desconhecidas_usd')::numeric <> v_desc * 0.012 + v_ad * 0.075
-     or (v_j ->> 'custo_pior_caso_usd')::numeric <> 2 * 0.012 + v_ac * 0.075 + v_desc * 0.012 + v_ad * 0.075
+     or (v_j ->> 'custo_conhecidas_usd')::numeric <> 2 * 0.020 + v_ac * 0.075
+     or (v_j ->> 'custo_desconhecidas_usd')::numeric <> v_desc * 0.020 + v_ad * 0.075
+     or (v_j ->> 'custo_pior_caso_usd')::numeric <> 2 * 0.020 + v_ac * 0.075 + v_desc * 0.020 + v_ad * 0.075
      or (v_j ->> 'tempo_estimado_s')::numeric
         <> ceil(greatest((2 + v_desc + v_ac + v_ad) * 6.0, ((2 + v_desc) * 15 + (v_ac + v_ad) * 40) / 2.0))
-     or v_j -> 'por_empresa_usd' <> '{"home_estimado": 0.012, "deep_estimado": 0.075, "home_reserva": 0.032, '
+     or v_j -> 'por_empresa_usd' <> '{"home_estimado": 0.020, "deep_estimado": 0.075, "home_reserva": 0.032, '
                                     '"deep_reserva": 0.145, "tentativas_pagas_max": 2}'::jsonb
      or v_j ->> 'custo_base' not like 'estimativa, nao limite:%'
      or v_j -> 'orcamento' <> jsonb_build_object('teto_usd', 15.00, 'gasto_usd', 0.0000, 'reservado_enriquecimento_usd', 0,
                                                  'reservado_site_usd', 0, 'presumido_site_usd', 0, 'saldo_usd', 15.0000,
+                                                 -- review M2 da 5.0: ate 2 jobs presos com a reserva inteira
+                                                 'margem_reserva_usd', least(2, v_ac + v_ad) * 0.070
+                                                   + least(greatest(2 - (v_ac + v_ad), 0), 2 + v_desc) * 0.012,
                                                  'cabe_no_teto', true)
      or v_j -> 'fila' -> 'home' <> '{"pendente": 3, "em_voo": 0, "feito": 0, "falhou": 1, "cancelado": 0}'::jsonb
      or v_j -> 'fila' -> 'deep' <> '{"pendente": 0, "em_voo": 0, "feito": 0, "falhou": 0, "cancelado": 0}'::jsonb
@@ -1021,7 +1033,7 @@ begin
   v_ok := v_ok + 1;
 
   -- ============================ 31 C4: rede nova ============================
-  -- 2.600 pessoas: com a razao no piso (0,5) e NENHUM aprofundamento, so as homes ja passam de US$ 15 (1.300 x 0,012) -
+  -- 2.600 pessoas: com a razao no piso (0,5) e NENHUM aprofundamento, so as homes ja passam de US$ 15 (1.300 x 0,020) -
   -- a assercao vale com qualquer cache vivo
   v_caso := '31 M3 (C4): rede nova (2.600 pessoas, nenhum perfil): a_ler e custo sao das desconhecidas (razao empresas/pessoa '
          || 'do cache), nao zero, e cabe_no_teto = false quando so elas estouram o teto de US$ 15';
@@ -1035,7 +1047,7 @@ begin
   v_ad := ceil(v_desc * v_frac)::int;
   if (v_j ->> 'a_ler')::int <> v_desc or (v_j -> 'empresas' ->> 'a_ler_conhecidas')::int <> 0
      or (v_j ->> 'custo_conhecidas_usd')::numeric <> 0
-     or (v_j ->> 'custo_pior_caso_usd')::numeric <> v_desc * 0.012 + v_ad * 0.075
+     or (v_j ->> 'custo_pior_caso_usd')::numeric <> v_desc * 0.020 + v_ad * 0.075
      or (v_j ->> 'custo_pior_caso_usd')::numeric <= 15 or (v_j -> 'orcamento' ->> 'cabe_no_teto')::boolean
      or (v_j ->> 'tempo_estimado_s')::numeric <= 0 or (v_j ->> 'aprofundar_estimado')::int <> v_ad then
     raise exception 'FALHOU %: %', v_caso, v_j;
@@ -1151,7 +1163,8 @@ begin
 
   -- ============================ 36 blindagem e corpos ============================
   v_caso := '36 blindagem: RPCs SECURITY DEFINER, search_path fixo, EXECUTE so service_role; ajudantes e v1 renomeadas '
-         || 'fechadas; dry_run DEFAULT true por ultimo; SKIP LOCKED + trava + lease do worker na claim; nenhum cron; corpos = '
+         || 'fechadas; dry_run DEFAULT true por ultimo; SKIP LOCKED + trava + lease do worker na claim; o cron e SO o da 046 '
+         || '(35 * * * *, so o kick); corpos = '
          || 'arquivos';
   select count(*) into v_n from pg_proc p
    where p.oid in ('public.ob_cx_site_plan(uuid)'::regprocedure,
@@ -1188,7 +1201,9 @@ begin
      or v_src not like '%update public.ob_cx_site_worker%' then
     raise exception 'FALHOU % (claim sem SKIP LOCKED/trava/worker)', v_caso;
   end if;
-  if exists (select 1 from cron.job where command ilike '%ob_cx_site%' or jobname ilike '%cx_site%') then
+  if (select count(*) from cron.job where command ilike '%ob_cx_site%' or jobname ilike '%cx_site%') <> 1
+     or not exists (select 1 from cron.job where jobname = 'ob_cx_site_poll' and schedule = '35 * * * *'
+                      and command = 'select public.ob_cx_site_kick()' and active) then
     raise exception 'FALHOU % (cron)', v_caso;
   end if;
   select string_agg(p.proname, ', ' order by p.proname) into v_txt

@@ -8,6 +8,13 @@
 // material, reuso sem pagar, leitura reservada, erros nomeados da Unipile), o copy (o nome NUNCA vai ao modelo, a
 // barreira caso a caso, o juiz, o custo, a parada) e a regra de formato com OS MESMOS casos da funcao do banco. Sem rede.
 //
+// v8 (6.0 de prd-site-empresa-e-ofertas, 22/10): casos 32-35 - o M2 do review da 1.0 (a OFERTA no formato 2 de verdade: a
+// regua - 200, ERP, 1995, 12 meses - nao e lastro; o que ela resolve, sim), o SITE na barreira da copy (o trecho do gancho e
+// lastro; o fato, o motivo, o nome de pessoa e o endereco do site nao), o que o redator e o juiz recebem, e o ponteiro.
+// v9 (review da 6.0, 22/10): casos 36-42 - a URL fora do lastro (X1), fato_datado, codigo_na_frase, o juiz estruturado com o
+// trecho conferido, a 3a tentativa sem ganchos, paraCopy (m5) e o prefixo/os prompts no lote (m2); o 34 invertido (o redator
+// NAO ve o fato).
+//
 // Rodar:  node 027_ob_cx_ai_voz_copy.unit.test.mjs        (OB_CX_AI_SRC=<arquivo> roda contra um mutante)
 // =============================================================================
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
@@ -95,6 +102,45 @@ const P_JUIZ = "Confira.\nPESSOA {{pessoa}}\nOFERTA {{oferta}}\nIDIOMA {{idioma}
 const M1 = "Oi {{nome}}, tudo bem? Como Chief Technology Officer da Zzt Sistemas, fiquei pensando: vocês ainda convivem com sistema antigo e crítico que não pode sair do ar? Topa uma conversa de 15 minutos?";
 const M2 = "Oi {{nome}}, voltando aqui rapidinho: se fizer sentido, a gente conversa sem compromisso.";
 const BOA = { mensagens: [{ toque: 1, texto: M1 }, { toque: 2, texto: M2 }] };
+// v8 (6.0 de prd-site-empresa-e-ofertas): o ponteiro (048/050), a OFERTA no formato 2 de verdade (a modernizacao-de-legado
+// v3, com os numeros e siglas da regua) e a pessoa com o site (o objeto da 049)
+const PONTEIRO = { score: "ob_cx_score_v2", score_juiz: "ob_cx_score_juiz_v1", voz: "ob_cx_voice_v1", copy: "ob_cx_copy_v2", copy_juiz: "ob_cx_copy_juiz_v2" };
+const OFERTA_F2 = {
+  formato: 2, id: "modernizacao-de-legado", name: "Modernização de legado", version: 3,
+  resolve: "Empresa que depende de um sistema antigo e crítico que não pode sair do ar: a regra de negócio está no código e quem a escreveu já saiu, cada funcionalidade nova custa mais que a anterior e o custo de manutenção sobe todo ano com licença de tecnologia antiga, infraestrutura própria e dependência de poucas pessoas. A Luby moderniza com o sistema no ar e sem reescrita total: discovery de até 8 semanas com specs do legado geradas por IA a partir do próprio código, estratégia escolhida por componente (rehost, replatform, refatorar ou reconstruir), migração por etapas com o novo convivendo com o antigo, e o legado só é desligado depois de cada função validada em produção.",
+  setores: ["servicos_financeiros", "seguros", "saude", "automotivo", "agronegocio", "energia_utilities", "logistica", "telecomunicacoes", "varejo", "industria", "software_produto"],
+  porte_minimo: { BR: 200, US: 10 }, mercados: ["BR", "US"],
+  cargos_decidem: ["CIO", "CTO", "CDO ou Diretor(a) de Transformação Digital", "VP, Diretor(a) ou Superintendente de Tecnologia, TI, Sistemas ou Engenharia"],
+  cargos_influenciam: ["Tech lead ou especialista do sistema legado (core, ERP, mainframe)", "CFO ou Diretor(a) Financeiro(a) (paga a manutenção e as licenças)"],
+  sinais: [
+    { texto: "COBOL, mainframe, AS/400 (IBM i), RPG ou Natural/Adabas na experiência atual", onde: "perfil", peso: "forte" },
+    { texto: "A pessoa assumiu o cargo de decisão em tecnologia há menos de 12 meses", onde: "perfil", peso: "medio" },
+    { texto: "A empresa mostra que opera sistema próprio há muitos anos (ex.: \"desde 1995\", core, ERP ou plataforma própria)", onde: "site", peso: "medio" },
+    { texto: "Obrigação regulatória com prazo que exige mexer no sistema (reforma tributária CBS/IBS, Open Finance, Pix Automático, normas da ANS ou da SUSEP)", onde: "site", peso: "medio" },
+  ],
+  contraindicacoes: ["Startup em estágio inicial, fundada nos últimos 5 anos, com produto nascido na nuvem"],
+};
+// sem ERP, sem 1995, sem 12, sem 200 em lugar nenhum da pessoa (o porte e 1001-5000)
+const PESSOA_F2 = {
+  headline: "Diretor de Tecnologia na Acme Seguros", cargo: "Diretor de Tecnologia", empresa_atual: "Acme Seguros",
+  localidade: "São Paulo, Brasil", experiencia: [{ cargo: "Diretor de Tecnologia", empresa: "Acme Seguros", inicio: "2021", fim: "Present" }],
+  competencias: ["Java", "Arquitetura de Software"],
+  empresa: { nome: "Acme Seguros", industria: "Insurance", porte: "1001-5000 funcionários", sede: "São Paulo, Brazil", mercado: "BR" },
+};
+const FATO_SO = "FATO-PARAFRASEADO-Joinville";
+const PESSOA_SITE = {
+  ...PESSOA,
+  empresa: { ...PESSOA.empresa, mercado: "BR", site: {
+    setor: { valor: "servicos_financeiros", trecho: "Somos uma financeira com operação própria", url: "https://www.zzt.com.br/" },
+    bom_alvo: "sim",
+    oferta: { aderencia: "alta", evidencias: [{ trecho: "nosso core bancário roda em mainframe desde 1998", url: "https://www.zzt.com.br/ti" }] },
+    ganchos: [
+      { fato: `${FATO_SO}, a empresa é líder nacional`, trecho: "abrimos a filial de Maringá em 2025", url: "https://www.zzt.com.br/noticias" },
+      { fato: "Fala do diretor sobre a meta", trecho: "segundo o diretor Carlos Pereira da Silva, a meta é dobrar", url: "https://www.zzt.com.br/sobre" },
+    ],
+    motivo: "MOTIVO-QUE-NAO-E-FATO",
+  } },
+};
 const CARTAO = { tom: "direta", tratamento: "você", abertura: "Oi, tudo bem?", fechamento: "pergunta", tamanho: "curto",
                  vocabulario: ["bora"], evita: ["jargão"], exemplos_de_frase: ["bora conversar?"] };
 
@@ -104,14 +150,16 @@ function makeDb({ rpc = {}, round = { id: ROUND, unipile_account_id: CONTA, phas
                   configs = {} } = {}) {
   const db = { calls: [], selects: [] };
   let fila = [...itens];
-  const prompts = { ob_cx_voice_v1: P_VOZ, ob_cx_copy_v1: P_COPY, ob_cx_copy_juiz_v1: P_JUIZ };
-  const cfg = (id) => configs[id] ?? { llm_model: id === "ob_cx_copy_juiz_v1" ? "anthropic/claude-haiku-5.5" : "anthropic/claude-sonnet-5.5", temperature: 0.7, active: true };
+  // v8 (6.0 de prd-site-empresa-e-ofertas): os ids sao os que o PONTEIRO (ob_cx_prompts_vigentes, 048/050) aponta
+  const prompts = { ob_cx_voice_v1: P_VOZ, ob_cx_copy_v2: P_COPY, ob_cx_copy_juiz_v2: P_JUIZ };
+  const cfg = (id) => configs[id] ?? { llm_model: String(id).startsWith("ob_cx_copy_juiz") ? "anthropic/claude-haiku-5.5" : "anthropic/claude-sonnet-5.5", temperature: 0.7, active: true };
   const padrao = {
     ob_li_reserve_read: () => ({ data: reserva }),
     ob_cx_voice_save: (a) => ({ data: { voice_id: VOICE, status: "rascunho", conta: CONTA } }),
     ob_cx_ai_cost_record: (a) => ({ data: { cobrado_usd: a.p_cost_usd } }),
     ob_cx_copy_start: (a) => ({ data: { acao: "iniciado", fase: "copy", toques: a.p_toques, limite_caracteres: a.p_char_limit } }),
     ob_cx_score_universo: () => ({ data: UNIVERSO }),
+    ob_cx_prompts_vigentes: () => ({ data: PONTEIRO }),
     ob_cx_copy_claim: (a) => {
       if (a.p_dry_run) return { data: { fase: "voz", a_escrever: fila.length, em_voo: 0, historico: { chamadas: 0, custo_medio_usd: null }, itens: [], claim_id: null, toques: null, limite_caracteres: null } };
       const lote = fila.slice(0, a.p_limit);
@@ -172,7 +220,7 @@ const POSTS_OK = { status: 200, body: { object: "PostList", items: [
   { text: "POST-DE-OUTRO-AUTOR", is_repost: false, author: { id: "outra" } },
   { text: "  ", is_repost: false },
 ], cursor: null } };
-const JUIZ_OK = () => chat({ sem_lastro: [], trata_como_estranho: false, historia_inventada: false, folheto: false, idioma_certo: true }, { prompt_tokens: 800, completion_tokens: 30, cost: 0.0001 });
+const JUIZ_OK = () => chat({ sem_lastro: [], afirmacoes_empresa: [], trata_como_estranho: false, historia_inventada: false, folheto: false, idioma_certo: true }, { prompt_tokens: 800, completion_tokens: 30, cost: 0.0001 });
 function makeNet({ escrever = () => chat(BOA), juiz = JUIZ_OK, voz = () => chat(CARTAO, { prompt_tokens: 3000, completion_tokens: 400, cost: 0.011 }),
                    posts = () => POSTS_OK, caps = CAPS } = {}) {
   const seen = { escrever: [], juiz: [], voz: [], posts: [], caps: [] };
@@ -215,6 +263,9 @@ const VOICE_REAL = { action: "voice", round_id: ROUND, dry_run: false, exemplos:
 const COPY_REAL = { action: "copy", round_id: ROUND, dry_run: false, toques: 2, limite_caracteres: 600 };
 const CTX = { pessoa: PESSOA, oferta: OFERTA, universo: UNIVERSO, toques: 2, limite: 600, idioma: "pt-BR", nome: NOME, conectados_desde: "2021-10" };
 const bc = (msgs, ctx = {}) => edge.barreiraCopy(JSON.stringify({ mensagens: msgs.map((texto, i) => ({ toque: i + 1, texto })) }), { ...CTX, ...ctx });
+// v9: a claim do copy com UMA pessoa e as tentativas dela (a 3a vai sem os ganchos)
+const claimCom = (pessoa, tentativas = 0, oferta = OFERTA) => (a) => ({ data: { fase: "copy", claim_id: CLAIM, a_escrever: 1, em_voo: 0, oferta, voz: VOZ,
+  idioma: "pt-BR", toques: 2, limite_caracteres: 600, itens: a.p_dry_run ? [] : [{ item_id: I1, pessoa, primeiro_nome: NOME, conectados_desde: "2021-10", tentativas }] } });
 
 console.log("ob-cx-ai (voice e copy)");
 
@@ -538,7 +589,7 @@ await t("24 regra de formato = ob_cx_copy_formato do banco: os MESMOS 27 casos d
 });
 
 await t("25 juiz do copy: lista sem lastro, estranho, historia, folheto e idioma reprovam; ilegivel = juiz_indisponivel", async () => {
-  const marca = (o) => () => chat({ sem_lastro: [], trata_como_estranho: false, historia_inventada: false, folheto: false, idioma_certo: true, ...o }, { prompt_tokens: 1, completion_tokens: 1, cost: 0.0001 });
+  const marca = (o) => () => chat({ sem_lastro: [], afirmacoes_empresa: [], trata_como_estranho: false, historia_inventada: false, folheto: false, idioma_certo: true, ...o }, { prompt_tokens: 1, completion_tokens: 1, cost: 0.0001 });
   for (const [o, motivo] of [[{ sem_lastro: ["usa Oracle"] }, "juiz_sem_lastro"], [{ trata_como_estranho: true }, "juiz_trata_como_estranho"],
                              [{ historia_inventada: true }, "juiz_historia_inventada"], [{ folheto: true }, "juiz_folheto"], [{ idioma_certo: false }, "juiz_idioma"]]) {
     const db = makeDb({ itens: [I1] }); makeNet({ juiz: marca(o) });
@@ -605,6 +656,155 @@ await t("31 a acao invalida lista as tres; score continua com a falha propria (a
   const r = await call({ action: "x", round_id: ROUND });
   eq([r.body.motivo, r.body.detalhe.acoes], ["acao_invalida", ["score", "voice", "copy"]]);
   eq((await call({ action: "copy", round_id: "x" })).body.action, "copy");
+});
+
+// ============================ v8: M2 da 1.0, o site e o ponteiro (6.0 de prd-site-empresa-e-ofertas) ============================
+await t("32 M2 do review da 1.0: com a OFERTA no formato 2 de verdade, frase inventada da REGUA (200, ERP, 1995, 12 meses) reprova; o que a oferta RESOLVE passa", async () => {
+  const ctx = { pessoa: PESSOA_F2, oferta: OFERTA_F2, universo: ["Acme Seguros"] };
+  for (const m1 of ["Oi {{nome}}, vi que a Acme passou de 200 pessoas e ainda roda um ERP desde 1995. Faz sentido a gente conversar?",
+                    "Oi {{nome}}, você assumiu a diretoria há menos de 12 meses, certo? Faz sentido a gente conversar sobre o sistema antigo?"]) {
+    const v = bc([m1, M2], ctx);
+    eq([v.resultado, v.motivo], ["reprovado", "termo_sem_lastro"], m1.slice(0, 50));
+  }
+  eq(bc(["Oi {{nome}}, como Diretor de Tecnologia da Acme Seguros: vocês ainda dependem de um sistema antigo e crítico que não pode sair do ar? A gente moderniza com o sistema no ar, com apoio de IA. Faz sentido conversar?", M2], ctx).resultado,
+     "ok", "o que a oferta RESOLVE (e a sigla IA dela) e lastro");
+});
+
+await t("33 site na barreira da copy: o TRECHO do gancho e lastro; o FATO, o motivo, o nome de pessoa do trecho e o endereco do site NAO", async () => {
+  const ctx = { pessoa: PESSOA_SITE };
+  eq(bc(["Oi {{nome}}, vi que vocês abriram a filial de Maringá em 2025. Como anda o sistema antigo por aí? Faz sentido conversar?", M2], ctx).resultado, "ok", "o trecho do gancho");
+  // v9 (m5 do review da 6.0): a evidencia da ADERENCIA nao e lastro da copy (so setor/vende/publico e ganchos)
+  eq(bc(["Oi {{nome}}, vi que o core de vocês roda em mainframe desde 1998. Faz sentido conversar sobre isso?", M2], ctx).motivo, "termo_sem_lastro", "o trecho da aderencia");
+  for (const [m1, motivo] of [
+    ["Oi {{nome}}, vi que vocês estão crescendo em Joinville. Faz sentido conversar sobre o sistema antigo?", "termo_sem_lastro"],
+    ["Oi {{nome}}, vi a fala do Carlos Pereira sobre dobrar a meta. Faz sentido conversar sobre o sistema antigo?", "termo_sem_lastro"],
+    ["Oi {{nome}}, li em zzt.com.br/noticias que vocês abriram filial. Faz sentido conversar sobre o sistema antigo?", "link"],
+  ]) {
+    const v = bc([m1, M2], ctx);
+    eq([v.resultado, v.motivo], ["reprovado", motivo], m1.slice(0, 50));
+  }
+  eq(bc(["Oi {{nome}}, vi que vocês abriram a filial de Maringá em 2025. Faz sentido conversar?", M2]).motivo, "termo_sem_lastro", "sem o site, Maringa nao tem lastro");
+});
+
+await t("34 o REDATOR e o JUIZ recebem a pessoa da COPY (v9, M2 e m5 do review da 6.0): o trecho - nunca o fato, a URL, a aderencia, o motivo ou o nome de pessoa; a oferta inteira (regua) so o redator", async () => {
+  makeDb({ itens: [I1], rpc: { ob_cx_copy_claim: claimCom(PESSOA_SITE, 0, OFERTA_F2) } });
+  const seen = makeNet();
+  const r = await call({ ...COPY_REAL, limite: 1 });
+  eq([r.status, seen.escrever.length, seen.juiz.length], [200, 1, 1]);
+  const red = seen.escrever[0].body.messages[0].content;
+  const jz = seen.juiz[0].body.messages[0].content;
+  ok(red.includes("abrimos a filial de Maringá em 2025") && red.includes("Somos uma financeira") && red.includes("desde 1995"), "o redator ve os trechos e a regua");
+  ok(jz.includes("abrimos a filial de Maringá em 2025") && jz.includes("Modernização de legado") && jz.includes("sistema antigo e crítico"), "o juiz ve o trecho e o lastro da oferta");
+  for (const [txt, quem] of [[red, "redator"], [jz, "juiz"]]) {
+    ok(!txt.includes(FATO_SO) && !txt.includes("MOTIVO-QUE-NAO-E-FATO") && !txt.includes("Carlos Pereira") && !txt.includes("zzt.com.br") && !txt.includes("mainframe desde 1998"),
+       `o ${quem} NAO ve o fato, o motivo, o nome de pessoa, a URL nem a aderencia`);
+  }
+  ok(!jz.includes("desde 1995") && !jz.includes("SUSEP") && !jz.includes("porte_minimo"), "o juiz NAO ve a regua da oferta");
+});
+
+await t("35 ponteiro no copy e na voz: os prompts sao os que ob_cx_prompts_vigentes aponta; sem o uso = prompt_ausente ANTES de reservar ou ler", async () => {
+  let db = makeDb({ itens: [I1] }); makeNet();
+  let r = await call(COPY_REAL);
+  eq([r.status, r.body.prompts], [200, { redator: "ob_cx_copy_v2", juiz: "ob_cx_copy_juiz_v2" }]);
+  eq([calls(db, "ob_cx_prompts_vigentes").length, db.selects.filter((q) => q.table === "prompts").map((q) => q.filtros[0][1])], [1, ["ob_cx_copy_v2", "ob_cx_copy_juiz_v2"]]);
+  db = makeDb({ itens: [I1], rpc: { ob_cx_prompts_vigentes: () => ({ data: { ...PONTEIRO, copy_juiz: undefined } }) } }); let seen = makeNet();
+  r = await call(COPY_REAL);
+  eq([r.status, r.body.motivo, r.body.detalhe.uso, calls(db, "ob_cx_copy_claim").length, calls(db, "ob_cx_copy_start").length, seen.escrever.length], [500, "prompt_ausente", "copy_juiz", 0, 0, 0]);
+  db = makeDb({ rpc: { ob_cx_prompts_vigentes: () => ({ data: { ...PONTEIRO, voz: undefined } }) } }); seen = makeNet();
+  r = await call({ ...VOICE_REAL, exemplos: [] , refazer: true });
+  eq([r.status, r.body.motivo, r.body.detalhe.uso, calls(db, "ob_li_reserve_read").length, seen.posts.length, seen.voz.length], [500, "prompt_ausente", "voz", 0, 0, 0]);
+});
+
+// ============================ v9: o review da 6.0 (M2, m5, m6, m2) ============================
+// a 3d97a40a da amostra, sintetica: o gancho e um comunicado de 2021, e o caminho da URL tem nome e ano que o trecho nao tem
+const PESSOA_URL = { ...PESSOA, empresa: { ...PESSOA.empresa, porte_minimo: 200, porte_alcanca: "sim", site: {
+  vende: { valor: "produto_proprio", trecho: "displays digitais e totens de autoatendimento", url: "https://www.zzt.com.br/" },
+  ganchos: [{ fato: "Lancou a Linha Quiosque com novos modelos de autoatendimento", trecho: "the new 2021 product line featuring upgrades to current models",
+              url: "https://www.zzt.com.br/2021-Linha-Quiosque-Digital" }] } } };
+
+await t("36 X1 do review da 6.0: nome e ano que so estao no CAMINHO da URL do gancho reprovam (a URL nao e lastro); o trecho segue valendo", async () => {
+  eq(bc(["Oi {{nome}}, vi que vocês têm a Linha Quiosque Digital por aí. Como anda o sistema antigo? Faz sentido conversar?", M2], { pessoa: PESSOA_URL }).motivo,
+     "termo_sem_lastro", "pelo caminho da URL");
+  eq(bc(["Oi {{nome}}, vi que vocês fazem displays digitais e totens de autoatendimento. Como anda o sistema antigo por trás? Faz sentido conversar?", M2], { pessoa: PESSOA_URL }).resultado,
+     "ok", "o trecho do vende");
+  ok(!JSON.stringify(edge.paraCopy(PESSOA_URL)).includes("zzt.com.br") && !JSON.stringify(edge.paraLastro(PESSOA_URL)).includes("zzt.com.br"), "nenhuma URL no lastro");
+});
+
+await t("37 fato_datado (M2 do review da 6.0): ano que ja passou dito como NOVIDADE reprova - mesmo com o ano no trecho; como historia passa", async () => {
+  for (const [m, idioma] of [["Oi {{nome}}, vi que vocês lançaram a linha de 2021 com upgrades nos modelos. Faz sentido conversar sobre o sistema antigo?", "pt-BR"],
+                             ["Oi {{nome}}, vi a nova linha 2021 de vocês. Faz sentido conversar sobre o sistema antigo?", "pt-BR"],
+                             ["Hi {{nome}}, saw the new 2021 product line you launched. Would it make sense to have a quick chat about the old system?", "en-US"]]) {
+    eq(bc([m, M2], { pessoa: PESSOA_URL, idioma }).motivo, "fato_datado", m.slice(0, 45));
+  }
+  eq(bc(["Oi {{nome}}, desde 2021 vocês têm a linha com upgrades nos modelos atuais. Como anda o sistema antigo por trás? Faz sentido conversar?", M2], { pessoa: PESSOA_URL }).resultado,
+     "ok", "o ano como historia");
+  eq([edge.fatoDatado("vocês lançaram a nova linha em 2026", 2026), edge.fatoDatado("vocês lançaram a nova linha em 2025", 2026),
+      edge.fatoDatado("Somos assim desde 1995. A nova sede abriu.", 2026), edge.fatoDatado("We launched it in 2024", 2026)], [false, true, false, true]);
+});
+
+await t("38 m6 do review da 6.0: codigo interno na copy reprova (snake_case, bom alvo, aderencia, gancho, o 'nivel' da aderencia)", async () => {
+  for (const m of ["Oi {{nome}}, vi que a Zzt Sistemas é software_produto. Faz sentido conversar sobre o sistema antigo?",
+                   "Oi {{nome}}, a Zzt Sistemas é um bom alvo para modernizar. Faz sentido conversar sobre o sistema antigo?",
+                   "Oi {{nome}}, vi uma aderência boa da Zzt Sistemas com sistema antigo. Faz sentido conversar?",
+                   "Oi {{nome}}, achei um gancho no site de vocês. Faz sentido conversar sobre o sistema antigo?",
+                   "Oi {{nome}}, a Zzt Sistemas tem nível alto de sistema antigo. Faz sentido conversar?"]) {
+    eq(bc([m, M2]).motivo, "codigo_na_frase", m.slice(0, 45));
+  }
+});
+
+await t("39 o JUIZ estruturado (M2 do review da 6.0): cada afirmacao sobre a empresa com UM trecho do site, conferido pela edge", async () => {
+  const T = ["Somos uma financeira com operação própria", "abrimos a filial de Maringá em 2025"];
+  const j = (afs) => JSON.stringify({ sem_lastro: [], afirmacoes_empresa: afs, trata_como_estranho: false, historia_inventada: false, folheto: false, idioma_certo: true });
+  eq(edge.lerJuizCopy(j([]), T), "", "sem afirmacao sobre a empresa");
+  eq(edge.lerJuizCopy(j([{ afirmacao: "abriram filial", trecho: "abrimos a filial de Maringá em 2025" }]), T), "", "o trecho inteiro");
+  eq(edge.lerJuizCopy(j([{ afirmacao: "financeira", trecho: "uma financeira com operação" }]), T), "", "pedaco de 3+ palavras");
+  for (const [af, nome] of [[{ afirmacao: "x", trecho: "" }, "vazio"], [{ afirmacao: "x", trecho: "abriram uma fábrica em Joinville" }, "inventado"],
+                            [{ afirmacao: "x", trecho: "Somos uma financeira com operação própria abrimos a filial" }, "costurado de dois"],
+                            [{ afirmacao: "x", trecho: "filial de" }, "2 palavras"], [{ afirmacao: "x" }, "sem trecho"]]) {
+    eq(edge.lerJuizCopy(j([af]), T), "juiz_trecho_sem_lastro", nome);
+  }
+  eq(edge.lerJuizCopy(j([{ afirmacao: "x", trecho: "abrimos a filial de Maringá em 2025" }]), []), "juiz_trecho_sem_lastro", "sem trecho na pessoa, nada sustenta");
+  eq(edge.lerJuizCopy(JSON.stringify({ sem_lastro: [], trata_como_estranho: false, historia_inventada: false, folheto: false, idioma_certo: true }), T), null, "sem a lista = ilegivel");
+  ok(JSON.stringify(edge.esquemaCopyJuiz()).includes('"afirmacoes_empresa"'), "a lista esta no esquema estrito");
+  // de ponta a ponta: o juiz cita o FATO do gancho como trecho (a pessoa da copy nao o tem) -> reprovado, contado
+  const db = makeDb({ itens: [I1], rpc: { ob_cx_copy_claim: claimCom(PESSOA_SITE, 0) } });
+  makeNet({ juiz: () => chat(JSON.parse(j([{ afirmacao: "lider", trecho: `${FATO_SO}, a empresa é líder nacional` }])), { prompt_tokens: 1, completion_tokens: 1, cost: 0.0001 }) });
+  await call({ ...COPY_REAL, limite: 1 });
+  eq(calls(db, "ob_cx_copy_apply")[0].args.p_results.map((x) => [x.resultado, x.motivo]), [["reprovado", "juiz_trecho_sem_lastro"]]);
+});
+
+await t("40 a 3a tentativa vai SEM os ganchos (M2 do review da 6.0): redator e juiz nao veem o trecho do gancho, e a barreira o tira do lastro", async () => {
+  for (const [tent, ve] of [[0, true], [1, true], [2, false]]) {
+    makeDb({ itens: [I1], rpc: { ob_cx_copy_claim: claimCom(PESSOA_SITE, tent) } }); const seen = makeNet();
+    await call({ ...COPY_REAL, limite: 1 });
+    const red = seen.escrever[0].body.messages[0].content, jz = seen.juiz[0].body.messages[0].content;
+    eq([red.includes("filial de Maringá"), jz.includes("filial de Maringá"), red.includes("Somos uma financeira")], [ve, ve, true], `tentativas ${tent}`);
+  }
+  const m = "Oi {{nome}}, vi que vocês abriram a filial de Maringá em 2025. Faz sentido conversar sobre o sistema antigo?";
+  eq(bc([m, M2], { pessoa: edge.paraCopy(PESSOA_SITE, true) }).motivo, "termo_sem_lastro", "sem os ganchos, Maringa nao tem lastro");
+  eq(bc([m, M2], { pessoa: edge.paraCopy(PESSOA_SITE) }).resultado, "ok");
+});
+
+await t("41 paraCopy (m5 do review da 6.0): da empresa so os trechos de setor/vende/publico e dos ganchos - sem aderencia, bom alvo, mercado, porte minimo, fato e URL; idempotente", async () => {
+  const P = { ...PESSOA_SITE, empresa: { ...PESSOA_SITE.empresa, porte_minimo: 200, porte_alcanca: "sim" } };
+  const c = edge.paraCopy(P);
+  eq([Object.keys(c.empresa).sort(), Object.keys(c.empresa.site)], [["industria", "nome", "porte", "sede", "site"], ["setor", "ganchos"]]);
+  eq(c.empresa.site.ganchos, [{ trecho: "abrimos a filial de Maringá em 2025" }]);
+  eq(edge.paraCopy(c), c, "idempotente");
+  eq(edge.trechosDaEmpresa(c), ["Somos uma financeira com operação própria", "abrimos a filial de Maringá em 2025"]);
+  ok(P.empresa.site.oferta && P.empresa.porte_minimo === 200 && PESSOA_SITE.empresa.site.ganchos[0].fato, "o original nao muda");
+  eq(edge.paraCopy(PESSOA), PESSOA, "sem empresa.site e sem regua, a mesma pessoa");
+  eq(bc(["Oi {{nome}}, a Zzt Sistemas passou de 200 pessoas? Faz sentido conversar sobre o sistema antigo?", M2], { pessoa: P }).motivo, "termo_sem_lastro", "o porte minimo (regua) nao e lastro");
+});
+
+await t("42 m2 do review da 6.0: o copy com o PREFIXO do uso (copy -> prompt da nota = prompt_ausente) e os prompts em cada resultado do lote", async () => {
+  let db = makeDb({ itens: [I1], rpc: { ob_cx_prompts_vigentes: () => ({ data: { ...PONTEIRO, copy: "ob_cx_score_v3" } }) } }); const seen = makeNet();
+  const r = await call(COPY_REAL);
+  eq([r.status, r.body.motivo, r.body.detalhe.uso, calls(db, "ob_cx_copy_claim").length, seen.escrever.length], [500, "prompt_ausente", "copy", 0, 0]);
+  db = makeDb(); makeNet();
+  await call(COPY_REAL);
+  const rs = calls(db, "ob_cx_copy_apply").flatMap((c) => c.args.p_results);
+  eq([rs.length, [...new Set(rs.map((x) => JSON.stringify(x.prompts)))]], [2, [JSON.stringify({ copy: "ob_cx_copy_v2", copy_juiz: "ob_cx_copy_juiz_v2" })]]);
 });
 
 console.log(`\n${pass} ok, ${fails.length} falhas`);

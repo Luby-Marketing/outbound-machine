@@ -19,6 +19,13 @@
 --      das duas linhas dentro da transacao).
 --
 -- TERMINA EM `raise exception` (rollback) - inclusive o rename das funcoes do caso 03.
+--
+-- Ajustes da 5.0 de prd-site-empresa-e-ofertas (21/10/2026): (1) o md5 do ob_tick no caso 01 e o de DEPOIS da correcao da
+-- outra frente (migration ob_tick_trava_confere_selecao, 20261021184321 - a corrida EvalPlanQual; nao e desta feature: a
+-- 4.0 media c2445bab..., a 5.0 nao toca o ob_tick); (2) o caso 03 nao renomeia mais ob_cx_screen_verdicts_v1_obsoleta,
+-- apagada pela dona em 21/10 pelo SQL Editor; (3) o caso 05 cobre tambem as funcoes que a triagem passou a chamar na 5.0
+-- (ob_cx_site_pendencia e, por ela, ob_cx_site_homes_faltando). Rodar fora de minuto par ja nao e possivel (desde 21/10
+-- 17:33 UTC o ob_tick_linkedin roda nos impares): o lock_timeout de 2 s do caso 03 protege a suite e o tick real.
 -- =============================================================================
 do $suite$
 declare
@@ -38,7 +45,7 @@ begin
     ('ob_eng_lead_suppression',   '584b6d6756e4c3d97e78a7517699fc6d'),
     ('ob_lead_opt_out',           '7f3a24e86d26f33b09019fbe7eea9d51'),
     ('ob_eng_tick',               'adcc59395fcc9f2933ae41eac84a3e17'),
-    ('ob_tick',                   'c2445bab260ced0b2e0de57fb0df615c'),
+    ('ob_tick',                   '066a986c4aecb2dc61daae7a534b951c'),  -- 21/10, a outra frente (ver o cabecalho)
     ('ob_load_campaign',          '1e0133f61a3a67a3afb3472302142fd0'),
     ('ob_block_check_job',        '634df6cb0410814273704ffd9b5feb29'),
     ('ob_block_scan_enrollments', '63878d4089ed4d876bdecca298d6f65c'),
@@ -123,10 +130,9 @@ begin
   alter function public.ob_cx_block_match(text[], text) rename to _t15_fora_block_match;
   alter function public.ob_cx_linkedin_ident(text) rename to _t15_fora_linkedin_ident;
   alter function public.ob_cx_site_domain(text) rename to _t15_fora_site_domain;
-  alter function public.ob_cx_screen_verdicts_v1_obsoleta(uuid) rename to _t15_fora_verdicts_v1;
   if exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace
               and proname in ('ob_cx_screen','ob_cx_screen_verdicts','ob_cx_block_match','ob_cx_linkedin_ident',
-                              'ob_cx_site_domain','ob_cx_screen_verdicts_v1_obsoleta')) then
+                              'ob_cx_site_domain')) then
     raise exception 'FALHOU %: as funcoes novas ainda estao no alcance', v_caso;
   end if;
   select jsonb_object_agg(k, v) into v_t2 from jsonb_each(public.ob_tick(true, 50, false)) j(k, v)
@@ -140,16 +146,16 @@ begin
   select string_agg(x, ' ; ') into v_got from (
     select 'funcao:' || p.proname as x
       from pg_proc p
-     where p.prosrc ~ '(ob_cx_screen|ob_cx_block_match|ob_cx_linkedin_ident|ob_cx_site_domain)'
+     where p.prosrc ~ '(ob_cx_screen|ob_cx_block_match|ob_cx_linkedin_ident|ob_cx_site_domain|ob_cx_site_pendencia|ob_cx_site_homes_faltando)'
        and p.proname not like 'ob\_cx\_%' and p.proname not like '\_t15\_%'
     union all
     select 'gatilho:' || t.tgname
       from pg_trigger t join pg_proc p on p.oid = t.tgfoid
-     where p.proname ~ '^(ob_cx_screen|ob_cx_block_match|ob_cx_linkedin_ident|ob_cx_site_domain|_t15_)'
+     where p.proname ~ '^(ob_cx_screen|ob_cx_block_match|ob_cx_linkedin_ident|ob_cx_site_domain|ob_cx_site_pendencia|ob_cx_site_homes_faltando|_t15_)'
     union all
     select 'cron:' || j.jobname
       from cron.job j
-     where j.command ~ '(ob_cx_screen|ob_cx_block_match|ob_cx_linkedin_ident|ob_cx_site_domain)') q;
+     where j.command ~ '(ob_cx_screen|ob_cx_block_match|ob_cx_linkedin_ident|ob_cx_site_domain|ob_cx_site_pendencia|ob_cx_site_homes_faltando)') q;
   if v_got is not null then
     raise exception 'FALHOU %: %', v_caso, v_got;
   end if;

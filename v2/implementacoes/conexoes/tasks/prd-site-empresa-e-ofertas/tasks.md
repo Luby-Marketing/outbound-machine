@@ -8,13 +8,13 @@
 
 ## Tarefas
 
-- [x] 1.0 Catálogo de ofertas estruturado e as 3 ofertas — [01_task.md](01_task.md) · ✅ 20–21/10, review tratado ([01_task_review.md](01_task_review.md)) · ⚠️ não pontuar rodada real antes da 6.0 · apagar `ob_offers_luby_upsert_v1_obsoleta` pelo SQL Editor
-- [x] 2.0 Estrutura da leitura do site, inerte — [02_task.md](02_task.md) · ✅ 21/10, review tratado ([02_task_review.md](02_task_review.md)) · inerte até a 5.0 · apagar `ob_cx_site_claim_v1_obsoleta`/`_has_work_v1_obsoleta` pelo SQL Editor
+- [x] 1.0 Catálogo de ofertas estruturado e as 3 ofertas — [01_task.md](01_task.md) · ✅ 20–21/10, review tratado ([01_task_review.md](01_task_review.md)) · ⚠️ não pontuar rodada real antes da 6.0 · `ob_offers_luby_upsert_v1_obsoleta` apagada pela dona em 21/10
+- [x] 2.0 Estrutura da leitura do site, inerte — [02_task.md](02_task.md) · ✅ 21/10, review tratado ([02_task_review.md](02_task_review.md)) · inerte até a 5.0 · `ob_cx_site_claim_v1_obsoleta`/`_has_work_v1_obsoleta` apagadas pela dona em 21/10
 - [x] 3.0 `ob-cx-site`: leitura e decisão da página inicial — [03_task.md](03_task.md) · ✅ 21/10, review tratado ([03_task_review.md](03_task_review.md)) · sem cron até a 5.0 · IA acima da meta de custo (decisão da dona) · rodada `6457647e` encerrada e sonda `ob-cx-probe-site` apagada em 21/10
 - [x] 4.0 Aprofundamento dos bons alvos e o Markdown no Storage — [04_task.md](04_task.md) · ✅ 21/10, review tratado ([04_task_review.md](04_task_review.md)) · sem cron até a 5.0 · meta de US$ 0,05 no limite (alavancas: decisão da dona) · confirmar se aderência `baixa` conta no bom alvo final (`06_task.md`/`07_task.md`)
-- [ ] 5.0 Ligação à leitura dos perfis e à triagem — [05_task.md](05_task.md)
-- [ ] 6.0 A nota e a mensagem usando o site — [06_task.md](06_task.md)
-- [ ] 7.0 As seis colunas novas na planilha — [07_task.md](07_task.md)
+- [x] 5.0 Ligação à leitura dos perfis e à triagem — [05_task.md](05_task.md) · ✅ 21–22/10, review tratado ([05_task_review.md](05_task_review.md)) · cron `ob_cx_site_poll` no 35 · a triagem exige o "sim" com site a ler · piso de confiança do concorrente: decisão da dona · não rodar a skill 0.7.0 em rede real até a 8.0
+- [x] 6.0 A nota e a mensagem usando o site — [06_task.md](06_task.md) · ✅ 22/10, review tratado ([06_task_review.md](06_task_review.md)) · vigentes: nota v6 (porte calculado no banco) + juiz v2, copy v3 + juiz v3, edge `ob-cx-ai` v9 · v3 × v5 foi empate: a escolha do prompt é medida na 9.0 · 5 rodadas de teste abertas e 7 mensagens de teste com primeiro nome: gesto da dona (SQL no [INTEGRACAO-site-6-0.md](INTEGRACAO-site-6-0.md))
+- [x] 7.0 As seis colunas novas na planilha — [07_task.md](07_task.md) · ✅ 22/10, review tratado ([07_task_review.md](07_task_review.md)) · edge `ob-cx-sheet` v6 (as seis e o Porte só de leitura na volta) · ida e volta real pelo Google Sheets (`70d52cec` foi para `revisao1`) · as 3 planilhas na lixeira do Drive até a dona esvaziar · segue aberta com a dona: o piso de confiança do concorrente (a lista de quem saiu mostra a confiança da triagem)
 - [ ] 8.0 Skill e plugin 0.7.1, documentação e credenciais — [08_task.md](08_task.md)
 - [ ] 9.0 Rodada de validação no plano gratuito — [09_task.md](09_task.md)
 
@@ -55,7 +55,24 @@ Tomadas com a dona em 20/10 (PRD, rodadas Q1–Q25; techspec, perguntas de escla
 14. **"Oferta aderente" no bom alvo final inclui `baixa`** (dona, 21/10): home `sim`, OU `deep` com ≥ 1 oferta `alta`,
     `media` ou `baixa` (`nenhuma`/`null` não contam) — 6.0 e 7.0.
 15. Rodada de teste `6457647e` encerrada em 21/10 a pedido da dona; as sondas `ob-cx-probe-site` e `ob-cx-probe-apify`
-    apagadas por ela no mesmo dia.
+    apagadas por ela no mesmo dia — e, pelo SQL Editor, as 5 funções `*_v1_obsoleta` (`ob_offers_luby_upsert`,
+    `ob_cx_site_claim`, `ob_cx_site_has_work`, `ob_cx_screen_verdicts`, `ob_cx_apply_review`; conferido: 0 restantes).
+16. **Decisões da dona para o corte 5.0 → 8.0** (21/10, respondidas de uma vez; o corte roda sem parar e para antes da 9.0):
+    - **5.0** — cron `ob_cx_site_poll` **ligado no minuto 35** (desde 21/10 o `ob_tick_linkedin` roda em todo minuto ímpar e
+      não sobra minuto livre; o cron do site não divide API com os ticks e faz uma chamada por hora); **integração até a
+      triagem com no máximo 30 empresas** na conta da dona, rodada encerrada no fim (rede inteira só na 9.0); a **rede de
+      proteção do RF-14** (item 13) entra aqui.
+    - **6.0** — amostra paga de **~40 pessoas do piloto** com a oferta de legado, **até 3 ajustes** do prompt, **teto US$ 3**;
+      metas que não fecharem viram **ressalva com número e a tarefa segue** (a dona decide na 9.0); **resumo de versão de
+      oferta diferente gera o `deep` de novo para a oferta** (o "opcional" do m8); se a `ob-cx-ai` passar do teto do MCP,
+      o deploy vai pela CLI rodada pela dona e só esse passo fica pendente.
+    - **7.0** — a ida e volta no Google Sheets é feita **por um agente pelo conector do Google Drive**, com a planilha das
+      poucas pessoas do teste, e o arquivo é **apagado** no fim.
+    - **8.0** — a sessão real da skill (`claude -p`) **roda mesmo que a cota acabe** (sem cota = ressalva); no fim, push da
+      branch, PR do plugin 0.7.1 e **merge autorizado pela dona** (o PR #16 já foi mergeado em 21/10).
+17. **A 9.0 roda com o crédito que sobrar** do plano gratuito no mês (dona, 21/10): sem comprar crédito; a rodada lê o que
+    couber e registra o resto como ressalva.
+18. **Do review da 6.0** (coordenação, 22/10; a dona confirma ou troca): o **porte** é calculado no banco por uma função só (`ob_cx_porte_alcanca`): com a contagem de funcionários, o número decide; só com a faixa do LinkedIn, a que encosta ou atravessa o mínimo é "não dá para saber" (neutro). O **lastro da copy** sobre a empresa é o trecho de um gancho **ou** das evidências de `setor`/`vende`/`publico` da decisão.
 
 ## Matriz RF → tarefa
 

@@ -5,6 +5,9 @@
 -- (042d/042e): o prompt v2, o validador v2 (motivo do bom alvo em CODIGO coerente, trecho de juizo >= 20, a versao 1 so
 -- para as linhas de antes), o apply v4 (so versao 2, redirecionado, tokens, invalidado_em), ob_cx_site_reler, a lista
 -- de motivos e a traducao legivel.
+-- 5.0 (21/10, 045b - a rede de protecao do RF-14, decisao 13 da dona): o caso 39 (o "nao" de potencial cliente, a Pipefy)
+-- passou a VALIDO e entraram o 42 (nao_e_potencial_cliente de cliente continua incoerente) e o 43 (fora dos setores de
+-- cliente vale); o caso 06 ganhou o aprofundamento da rede (aceito) ao lado das recusas de antes.
 --
 -- O BLOCO CASOS_DECISAO e lido TAMBEM pela suite Node 043 (o espelho decisaoErro da edge): os mesmos casos, os mesmos
 -- codigos - paridade TS x SQL por construcao. Cada caso: (nome, patch, remover, esperado). A decisao do caso e
@@ -19,12 +22,14 @@
 do $suite$
 declare
   c_total constant int := 19;
-  -- corpos vivos = arquivos 042b (cancel, decisao_ok), 042e (decisao_erro v2, reler, motivos) e 044c (apply v5 - a 4.0:
-  -- o mesmo corpo da v4 + o resumo validado, o storage_prefix da leitura e o deep reaberto; diff no README); os prompts =
+  -- corpos vivos = arquivos 042b (cancel, decisao_ok), 042e (reler, motivos), 045b (decisao_erro v3 - a 5.0: a rede de
+  -- protecao do RF-14, o "nao" de quem e potencial cliente vale e aprofunda) e 045c (apply v7 = a v6 da 045b + o
+  -- sem_tempo sem custo que nao conta nem recua; desde o review da 5.0, a v8 da 045d: o sem_tempo que nunca cabe
+  -- conta e fecha nao_cabe_no_poll); os prompts =
   -- arquivos 042 (v1, registro) e 042d (v2, o que a edge v3 le)
   c_md5 constant text[] := array[
-    'ob_cx_site_apply:ed087b8e994b3db505a15e99fed81ccb', 'ob_cx_site_cancel:eefdfe4267f99e3478cb97a6cd56ded0',
-    'ob_cx_site_decisao_erro:dd14ec872fc54d46e26c79b6c3eaea8b', 'ob_cx_site_decisao_ok:b3ebf385be5d8dc4dcfb1053344c3357',
+    'ob_cx_site_apply:2ae5fdf1fdbf3abf65ac3056eb15c391', 'ob_cx_site_cancel:eefdfe4267f99e3478cb97a6cd56ded0',
+    'ob_cx_site_decisao_erro:1657a34ec9230d6064f29e8d90180e0d', 'ob_cx_site_decisao_ok:b3ebf385be5d8dc4dcfb1053344c3357',
     'ob_cx_site_reler:86e68754481b4e21c2a0e4b2396e26d2', 'ob_cx_site_motivos_bom_alvo:99ec563c606459081d314cd26bd9b084',
     'ob_cx_site_motivo_legivel:bbc320b655bc372bcb2fd8c35cc5ad14'];
   c_md5_prompt constant text := '26fd0897ab2f129723f880edaa48064b';
@@ -42,7 +47,7 @@ declare
   v_tag    text := substr(replace(gen_random_uuid()::text, '-', ''), 1, 10);
   v_acc    text;
   v_worker uuid := gen_random_uuid();
-  v_r1 uuid; v_r2 uuid; v_r3 uuid;
+  v_r1 uuid; v_r2 uuid; v_r3 uuid; v_r4 uuid;
   v_rounds uuid[];
   v_job    uuid; v_cl uuid;
   v_c      record;
@@ -128,13 +133,15 @@ begin
     ('36 nao e potencial cliente sem o campo', '{"potencial_cliente":null,"bom_alvo":{"valor":"nao","motivo":"nao_e_potencial_cliente","confianca":"alta","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"}}', null, 'motivo_incoerente'),
     ('37 nao e potencial cliente coerente', '{"potencial_cliente":{"valor":"nao","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"bom_alvo":{"valor":"nao","motivo":"nao_e_potencial_cliente","confianca":"alta","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"}}', null, null),
     ('38 setor da oferta sem setor', '{"setor":null}', null, 'motivo_incoerente'),
-    ('39 nao de quem e potencial cliente (Pipefy)', '{"bom_alvo":{"valor":"nao","motivo":"contraindicacao_em_todas","confianca":"alta","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"}}', null, 'motivo_incoerente'),
+    ('39 nao de quem e potencial cliente (Pipefy) - vale desde a 5.0, a rede do RF-14', '{"bom_alvo":{"valor":"nao","motivo":"contraindicacao_em_todas","confianca":"alta","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"}}', null, null),
     ('40 fora dos setores coerente', '{"potencial_cliente":{"valor":"nao","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"bom_alvo":{"valor":"nao","motivo":"fora_dos_setores","confianca":"media","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"}}', null, null),
-    ('41 sinal da oferta', '{"bom_alvo":{"valor":"sim","motivo":"sinal_da_oferta","confianca":"alta","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"}}', null, null);
+    ('41 sinal da oferta', '{"bom_alvo":{"valor":"sim","motivo":"sinal_da_oferta","confianca":"alta","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"}}', null, null),
+    ('42 nao_e_potencial_cliente de quem e potencial cliente (a rede nao o solta)', '{"bom_alvo":{"valor":"nao","motivo":"nao_e_potencial_cliente","confianca":"alta","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"}}', null, 'motivo_incoerente'),
+    ('43 fora dos setores de quem e potencial cliente (rede do RF-14)', '{"bom_alvo":{"valor":"nao","motivo":"fora_dos_setores","confianca":"media","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"}}', null, null);
   -- FIM_CASOS_DECISAO
 
   -- ============================ 01 os casos do validador ============================
-  v_caso := '01 validador: os 41 casos (a mesma lista da 043) - o codigo do primeiro problema, e o _ok coerente';
+  v_caso := '01 validador: os 43 casos (a mesma lista da 043) - o codigo do primeiro problema, e o _ok coerente';
   for v_c in select * from _t42_casos order by nome loop
     -- __301__ vira um trecho de 301 caracteres (a 043 faz a mesma troca): nada de literal longo repetido no arquivo
     v_c.patch := replace(v_c.patch::text, '__301__', repeat('x', 301))::jsonb;
@@ -144,7 +151,7 @@ begin
       v_bad := v_bad || format(' [%s: veio %s]', v_c.nome, coalesce(v_got, 'NULL'));
     end if;
   end loop;
-  if v_bad <> '' or (select count(*) from _t42_casos) <> 41 then
+  if v_bad <> '' or (select count(*) from _t42_casos) <> 43 then
     raise exception 'FALHOU %:%', v_caso, v_bad;
   end if;
   v_ok := v_ok + 1;
@@ -243,7 +250,8 @@ begin
   v_ok := v_ok + 1;
 
   -- ============================ 06 apply: RF-14 no banco ============================
-  v_caso := '06 apply: aprofundar com bom alvo = nao de confianca alta, ou com concorrente, e recusado (RF-14); sem aprofundar grava';
+  v_caso := '06 apply: aprofundar com bom alvo = nao de confianca alta (de quem NAO e potencial cliente), ou com concorrente, e '
+         || 'recusado (RF-14); sem aprofundar grava; a rede da 5.0 (nao de potencial cliente) aprofunda';
   select j.id, j.claim_id into v_job, v_cl from public.ob_cx_site_jobs j
    where j.round_id = v_r1 and j.company_slug = pg_temp._t42_s('b') and j.etapa = 'home';
   v_got := pg_temp._t42_try(format(
@@ -269,6 +277,28 @@ begin
      or not exists (select 1 from public.ob_cx_sites where company_slug = pg_temp._t42_s('c') and not aprofundar
                       and decisao #>> '{concorrente,valor}' = 'sim') then
     raise exception 'FALHOU % (sem aprofundar): %', v_caso, v_j;
+  end if;
+  -- 5.0 (045b, a rede de protecao): o "nao" de ALTA confianca de quem e potencial cliente (e nao e concorrente) aprofunda -
+  -- numa rodada e numa empresa proprias (R4, h), para nao mexer na fila que os casos 07, 12 e 18 conferem
+  v_r4 := (public.ob_cx_round_create(v_acc, 'modernizacao-de-legado', 'pt-BR', 15, 'suite-042', null, false) ->> 'round_id')::uuid;
+  update public.ob_cx_rounds set phase = 'enriquecendo' where id = v_r4;
+  insert into public.ob_cx_events (round_id, phase, event_type, actor, data)
+  values (v_r4, 'enriquecendo', 'enriquecimento_autorizado', 'suite-042', '{}'::jsonb);
+  insert into pg_temp._t42_emp (letra, slug) values ('h', 'zzt42' || v_tag || '-h');
+  insert into public.ob_cx_companies (company_slug, linkedin_url, name, website)
+  values (pg_temp._t42_s('h'), 'https://www.linkedin.com/company/' || pg_temp._t42_s('h'), 'Empresa H',
+          'https://' || pg_temp._t42_s('h') || '.example.com/');
+  insert into public.ob_cx_site_jobs (round_id, company_slug, etapa) values (v_r4, pg_temp._t42_s('h'), 'home');
+  v_j := public.ob_cx_site_claim(v_worker, 1, 420, array[v_r4], 'suite-042', false);
+  select j.id, j.claim_id into v_job, v_cl from public.ob_cx_site_jobs j
+   where j.round_id = v_r4 and j.company_slug = pg_temp._t42_s('h') and j.etapa = 'home';
+  v_j := public.ob_cx_site_apply(v_job, v_cl, jsonb_build_object('desfecho', 'concluido', 'situacao', 'lido',
+           'url_lida', 'https://h.example.com/', 'modelo', 'm', 'aprofundar', true,
+           'decisao', pg_temp._t42_dec(v_d0, 'nao', 'alta', 'nao', 'sim')), '[]', 'suite-042', false);
+  if v_j ->> 'status' <> 'feito' or not (v_j ->> 'deep_criado')::boolean
+     or not exists (select 1 from public.ob_cx_sites where company_slug = pg_temp._t42_s('h') and aprofundar
+                      and decisao #>> '{bom_alvo,valor}' = 'nao' and decisao #>> '{potencial_cliente,valor}' = 'sim') then
+    raise exception 'FALHOU % (a rede do RF-14): %', v_caso, v_j;
   end if;
   v_ok := v_ok + 1;
 

@@ -4,6 +4,10 @@
 -- colheita), cancel, has_work, ai_cost_record, resolve_incerto e a view ob_cx_cost_daily
 -- (009_ob_cx_enrich_apply.sql, ja com o review da 3.0 - 012). Casos 25-29 e os ajustes de 05, 19, 21-24
 -- vieram do review (03_task_review.md).
+-- 5.0 de prd-site-empresa-e-ofertas (045, 21/10/2026): o plano soma a LINHA DO SITE no total (`custo_projetado.site_usd`,
+-- a estimativa de ob_cx_site_plan - depende do cache vivo, entao o caso 01 a le do proprio plano do site) e o `completo`
+-- passou a esperar os sites (o de antes e `enriquecimento_completo` - caso 18). O review da 5.0 (045d): o total soma
+-- tambem a margem da reserva do site (`custo_projetado.site_margem_reserva_usd`, a do plano do site - caso 01).
 --
 -- Como rodar: no envelope de md5 pelo execute_sql, ou colado no SQL Editor. Fixture SINTETICA
 -- (conta de teste em li_senders, rodadas da oferta viva criadas pela RPC, identificadores
@@ -101,7 +105,12 @@ begin
   select count(*) into v_n2 from public.ob_cx_events where round_id = v_r1;
   if v_n <> v_n2 or (v_j->>'a_buscar')::int <> 5 or (v_j->'perfis'->>'listados')::int <> 5 or (v_j->>'reuso')::int <> 0
      or (v_j->'custo_projetado'->>'perfis_usd')::numeric <> 0.020
-     or (v_j->'custo_projetado'->>'total_pior_caso_usd')::numeric <> 0.020 + 0.020 + 0.00005
+     or (v_j->'custo_projetado'->>'site_usd')::numeric <> (public.ob_cx_site_plan(v_r1)->>'custo_pior_caso_usd')::numeric
+     or (v_j->'custo_projetado'->>'site_margem_reserva_usd')::numeric
+        <> (public.ob_cx_site_plan(v_r1)->'orcamento'->>'margem_reserva_usd')::numeric
+     or (v_j->'custo_projetado'->>'total_pior_caso_usd')::numeric
+        <> 0.020 + 0.020 + 0.00005 + (v_j->'custo_projetado'->>'site_usd')::numeric
+           + (v_j->'custo_projetado'->>'site_margem_reserva_usd')::numeric
      or (v_j->'orcamento'->>'saldo_usd')::numeric <> 15 or not (v_j->>'pode_iniciar')::boolean
      or exists (select 1 from public.ob_cx_enrich_runs where round_id = v_r1) then
     raise exception 'FALHOU %: eventos %->% %', v_caso, v_n, v_n2, v_j;
@@ -348,7 +357,9 @@ begin
   select count(*) into v_n from public.ob_cx_events where round_id = v_r1 and event_type = 'enriquecimento_concluido';
   -- r2: ana ja esta no cache (reuso); zeca e novo
   v_j := public.ob_cx_enrich_plan(v_r2);
-  if v_n <> 1 or (public.ob_cx_enrich_plan(v_r1)->>'completo')::boolean is not true
+  if v_n <> 1 or (public.ob_cx_enrich_plan(v_r1)->>'enriquecimento_completo')::boolean is not true
+     or (public.ob_cx_enrich_plan(v_r1)->>'completo')::boolean
+        is distinct from (public.ob_cx_enrich_plan(v_r1)->'site'->>'completo')::boolean
      or (v_j->>'reuso')::int <> 1 or (v_j->>'a_buscar')::int <> 1
      or (v_j->'custo_projetado'->>'perfis_usd')::numeric <> 0.004 then
     raise exception 'FALHOU %: concluido=% plan_r2=%', v_caso, v_n, v_j;
