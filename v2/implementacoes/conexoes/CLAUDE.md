@@ -19,9 +19,10 @@ para ele ler tudo e só então cria a campanha no motor `ob_*` e dispara pelo Li
 | `create_prd.md` · `create_techspec.md` · `create_tasks.md` · `execute_*.md` | Os prompts que produzem e executam a feature (genéricos, copiados de `engajamento/`) |
 | [`edge-functions/ob-cx-list/index.ts`](edge-functions/ob-cx-list/index.ts) | A edge da **listagem da rede** (2.0) — snapshot do que está publicado (v3) |
 | [`edge-functions/ob-cx-enrich/index.ts`](edge-functions/ob-cx-enrich/index.ts) | A edge do **enriquecimento sem sessão** (3.0) — `plan`/`start`/`poll`/`cancel` na Apify; snapshot do publicado (**v2**, republicada em 15/10 com o review; md5 `d9a0d35c…`, conferido pela CLI) |
-| [`edge-functions/ob-cx-ai/index.ts`](edge-functions/ob-cx-ai/index.ts) | A edge da IA — `score` (5.0), **`voice`** e **`copy`** (6.0); snapshot do publicado (**v7**, com o review da 6.0, md5 `46b16ee8…`, conferido pela CLI) |
-| [`edge-functions/ob-cx-sheet/index.ts`](edge-functions/ob-cx-sheet/index.ts) | A edge das **planilhas** — `export`/`create-upload`/`import`/`purge`, fases `revisao1` (5.0) e **`revisao2`** (6.0); snapshot do publicado (**v4**, com o review da 6.0, md5 `63ed4da9…`, conferido pela CLI) |
-| [`edge-functions/ob-cx-probe-apify/index.ts`](edge-functions/ob-cx-probe-apify/index.ts) | A **sonda temporária da 3.1** — **desativada** em 15/10 (a v2 publicada só responde 410); a v1 das provas (preço, ligação pessoa → empresa, teto mínimo) fica em [`sonda-v1.ts`](edge-functions/ob-cx-probe-apify/sonda-v1.ts). **A apagar pelo painel** |
+| [`edge-functions/ob-cx-ai/index.ts`](edge-functions/ob-cx-ai/index.ts) | A edge da IA — `score` (5.0), **`voice`** e **`copy`** (6.0); snapshot do publicado (**v9**, a 6.0 de `prd-site-empresa-e-ofertas` com o review: o ponteiro `ob_cx_prompts_vigentes` com o prefixo do uso, o site na barreira pelo `paraLastro` — só o trecho, sem a URL —, a copy pelo `paraCopy`, o juiz da copy estruturado, `fato_datado`, `codigo_na_frase` e os prompts no lote; md5 `508e0069…`, **106.873 bytes**, versão 13 da plataforma, conferido pelo `get_edge_function`; ~11 KB do teto do MCP) |
+| [`edge-functions/ob-cx-sheet/index.ts`](edge-functions/ob-cx-sheet/index.ts) | A edge das **planilhas** — `export`/`create-upload`/`import`/`purge`, fases `revisao1` (5.0) e **`revisao2`** (6.0); snapshot do publicado (**v7**, a 8.0 de `prd-site-empresa-e-ofertas`: na revisão 2, ao lado das mensagens, a coluna "Trechos do site (para conferir a mensagem)"; as seis colunas do site, o Porte e os trechos só de leitura — a volta não os manda ao banco e devolve `colunas_so_leitura`; md5 `f2814117…`, 34.795 bytes, versão 11 da plataforma, publicada pelo MCP em 26/10) |
+| [`edge-functions/ob-cx-site/index.ts`](edge-functions/ob-cx-site/index.ts) | A edge da **leitura do site** (`prd-site-empresa-e-ofertas`, 3.0 e 4.0) — `poll` (a home: endereço, `robots.txt` pelo RFC 9309, leitura no crawl4ai, decisão no jev-router com a conferência de evidência em todos os níveis; o **deep**: até 20 páginas em 4 níveis por `/scrape/batch`, o resumo por oferta no Sonnet 5.5 com `deny`, ganchos com URL, o Markdown no bucket `cx-sites` e a purga — inclusive **só a purga**, `purga: true`, quando o kick a chama sem trabalho) e `cancel`; snapshot do publicado (**v12**, o review da 5.0 — a rede de proteção do RF-14, o `sem_tempo` que para a faixa e o `sem_tempo_no_inicio` de quem nunca caberia num poll —, md5 `b6ff37de…`, **112.243 bytes** — ~7 KB do teto do `deploy_edge_function`; o caminho da CLI está nas Dívidas do README —, conferido pelo `get_edge_function`); desde a 5.0 o cron **`ob_cx_site_poll`** (`35 * * * *`) a chama pelo kick |
+| [`edge-functions/ob-cx-probe-apify/index.ts`](edge-functions/ob-cx-probe-apify/index.ts) | A **sonda temporária da 3.1** — desativada em 15/10 e **apagada pela dona em 21/10** (a v2 só respondia 410); a v1 das provas (preço, ligação pessoa → empresa, teto mínimo) fica em [`sonda-v1.ts`](edge-functions/ob-cx-probe-apify/sonda-v1.ts) — o arquivo fica como registro |
 | [`PILOTO-conexoes.md`](PILOTO-conexoes.md) · [`PILOTO-parte2-wagner.sql`](PILOTO-parte2-wagner.sql) | O registro do **piloto da 9.0** (terreno, metas, as duas partes da prova) e o SQL da campanha-teste do envio real |
 | [`LGPD-esquecer-pessoa.sql`](LGPD-esquecer-pessoa.sql) | O procedimento de **esquecer a pessoa** (simula por padrão, SQL Editor, não rodado) |
 | [`edge-functions/ob-probe-conexoes/index.ts`](edge-functions/ob-probe-conexoes/index.ts) | A **sonda** da prova de premissa — **já apagada** do projeto (2.7, conferido em 14/10); o arquivo fica como registro da prova |
@@ -43,7 +44,7 @@ Editor e **ainda não foi rodada** (a única pendência da 1.0). Os contratos no
 
 **Tarefa 3.0 entregue em 14–15/10 (review tratado em 15/10, delta em `012`):** o enriquecimento sem sessão. Edge [`ob-cx-enrich`](edge-functions/ob-cx-enrich/index.ts) (`plan` só lê; `start` com `dry_run` padrão `true` e `limite`; `poll`; `cancel`), o escritor único da colheita e a reserva do teto único (`009`), o cron `ob_cx_enrich_poll` em `17,27,47,57` que só chama a edge quando há trabalho (`010`), e a view `ob_cx_cost_daily`. As três provas da 3.1 estão nos contratos `CX-34`–`CX-36`; a integração com 5 conexões, no README. Suítes `009` 29/29, `010` 7/7 (o cron, inclusive `secret_lookup_failed`), `011` (Node) 37/37 com 35 de 35 mutantes pegos, `006` 12/12. Do review: no máximo 2 tentativas pagas por chave, casamento pela forma canônica, `inicio_incerto` prendendo teto **e** chaves até `ob_cx_enrich_resolve_incerto`, custo sempre para cima, contadores da colheita em `harvest_stats`, o dataset apagado na Apify depois de colhido. ⚠️ A `009` foi aplicada **em cinco partes**: o conector do MCP devolve `declined` para migration com `DROP … IF EXISTS` ou `TRUNCATE`, mesmo aprovada.
 
-**Tarefa 4.0 entregue em 15/10:** a triagem determinística [`013_ob_cx_screen.sql`](013_ob_cx_screen.sql) — `ob_cx_screen` (`dry_run` padrão `true`) corta `empresa_bloqueada > opt_out > ja_abordado_nesta_oferta > sem_empresa` e **marca** `ja_respondeu`/`em_campanha` sem cortar. Quem já tem lead passa pelo dono único `ob_eng_lead_suppression` **chamado como está**; a regra de empresa (`ob_cx_block_match`) usa **todas as empresas atuais** do perfil (nome, nome da página **e o domínio do site**); `ob_suppression` por `linkedin_url`/`domain` também corta; o item guarda qual empresa/fonte cortou (`motivo_detalhe`). ⚠️ **Por decisão da dona, a própria Luby entrou no `block_company`** — vale para **todo** o motor, inclusive a rotina v1 (11 leads passaram a ser bloqueados — entre eles o **destinatário interno de teste `@luby.com.br`** nos caminhos `ob_eng_*`; 1 colega segue matriculado numa campanha **pausada**, a parar só com o "sim" dela). Limite escrito: opt-out só por e-mail em lead sem LinkedIn não alcança a conexão (CX-48). Nenhuma função viva mudou. Review tratado no mesmo dia (`016`; a verdicts antiga ficou como `ob_cx_screen_verdicts_v1_obsoleta`, a apagar pelo SQL Editor). Suítes `013` 15/15, `014` paridade 6/6 (0 divergência em 2.374 leads sem e-mail, 3 mutantes), `015` 5/5, `006` 12/12. Contratos `CX-42`–`CX-48`. A rodada real `e57624d3` ainda não pode ser triada: 806 conexões sem enriquecimento (9.0).
+**Tarefa 4.0 entregue em 15/10:** a triagem determinística [`013_ob_cx_screen.sql`](013_ob_cx_screen.sql) — `ob_cx_screen` (`dry_run` padrão `true`) corta `empresa_bloqueada > opt_out > ja_abordado_nesta_oferta > sem_empresa` e **marca** `ja_respondeu`/`em_campanha` sem cortar. Quem já tem lead passa pelo dono único `ob_eng_lead_suppression` **chamado como está**; a regra de empresa (`ob_cx_block_match`) usa **todas as empresas atuais** do perfil (nome, nome da página **e o domínio do site**); `ob_suppression` por `linkedin_url`/`domain` também corta; o item guarda qual empresa/fonte cortou (`motivo_detalhe`). ⚠️ **Por decisão da dona, a própria Luby entrou no `block_company`** — vale para **todo** o motor, inclusive a rotina v1 (11 leads passaram a ser bloqueados — entre eles o **destinatário interno de teste `@luby.com.br`** nos caminhos `ob_eng_*`; 1 colega segue matriculado numa campanha **pausada**, a parar só com o "sim" dela). Limite escrito: opt-out só por e-mail em lead sem LinkedIn não alcança a conexão (CX-48). Nenhuma função viva mudou. Review tratado no mesmo dia (`016`; a verdicts antiga ficou como `ob_cx_screen_verdicts_v1_obsoleta` — **apagada pela dona em 21/10**). Suítes `013` 15/15, `014` paridade 6/6 (0 divergência em 2.374 leads sem e-mail, 3 mutantes), `015` 5/5, `006` 12/12. Contratos `CX-42`–`CX-48`. A rodada real `e57624d3` ainda não pode ser triada: 806 conexões sem enriquecimento (9.0).
 
 **Tarefa 5.0 entregue em 15/10 (review tratado no mesmo dia):** a **revisão 1**. Edge [`ob-cx-ai`](edge-functions/ob-cx-ai/index.ts) dá nota e justificativa por pessoa contra o `offer_snapshot` (modelo `anthropic/claude-haiku-5.5`, prompt `ob_cx_score_v1` no banco — `017`; **sem teto para a IA**, decisão da dona) com uma **barreira determinística** antes de qualquer nota chegar ao usuário; o **corte por nota** e a fila com 3 tentativas pagas vivem em [`018_ob_cx_score_review.sql`](018_ob_cx_score_review.sql) (estado atual; deltas `019`, `022` e `023a–d`); edge [`ob-cx-sheet`](edge-functions/ob-cx-sheet/index.ts) leva a planilha ao **Google Sheets** (CSV com BOM e vírgula) e a traz de volta por URL assinada, e `ob_cx_apply_review` (`dry_run` padrão `true`) aplica com o carimbo igual/editada/removida/reincluída. ⚠️ **Duas armadilhas do Haiku 5.5, medidas na integração:** não aceita `temperature` (404 "No endpoints found that can handle the requested parameters" — a v1 o diagnosticou errado como modelo fora do ar) e **raciocina por padrão** (com 400 tokens de saída, devolveu vazio nas 15 chamadas e queimou as 3 tentativas das 5 pessoas). A edge v4 consulta as capacidades do modelo antes de reservar, usa 2.000 tokens e raciocínio curto, e `saida_cortada`/lote inteiro sem saída param sem queimar tentativa. **Review (MUDANÇAS SOLICITADAS) tratado no mesmo dia:** a barreira ganhou o **juiz** (`ob_cx_score_juiz_v1`, `024a`) e o corpus só da pessoa; timeout e 200 sem `choices` pagos e contados, 403 de moderação é da pessoa, `liberado` recua a reserva e tem teto; meta dos 60% **por rodada** com carimbo que não regride; `ob_cx_score_recut` (o corte é sugestão de verdade); freios da volta (nenhuma remoção com `#id` desconhecido, remoção em massa pede confirmação, `planilha_errada` pelo conteúdo); cron **`ob_cx_sheet_purge`**. Migrations `ob_cx_score_review_v4a_fila`/`v4b_legiveis_recut`/`v4c_apply_review`/`v4d_purga` (`023a–d`) + `ob_cx_prompt_juiz_v1` (`024a`); a `024b` (ajuste do prompt da nota) foi **aplicada pela dona no SQL Editor** em 15/10 (fora de `schema_migrations`: o conector recusou o `UPDATE`). Edges **`ob-cx-ai` v5** e **`ob-cx-sheet` v2**. Suítes `018` 28/28, `020` 36/36 (45/45 mutantes), `021` 23/23 (28/28), `006` 12/12. Contratos `CX-49`–`CX-55`. As quatro rodadas de teste (`d8c9f666`, `3bf0b0ef`, `5f6db624`, `9de3f6ef`) foram **abortadas pela dona** em 15/10 — rodada abortada não conta no `ja_abordado_nesta_oferta`. O Talent Pool segue **pelo nome real** na coluna "Em outra campanha" (decisão dela).
 
@@ -80,8 +81,197 @@ md5 aprovado**, respondido 8 min depois, e a matrícula parada pelo parar-ao-res
 arquivo: as 14 SQL e as 7 Node verdes, depois de ajustar fixtures velhas na `004`/`005` (a CHECK de copy da 6.0) e de excluir da `030` as 3
 funções da frente `li_first_connections`. ⚠️ Achados que viraram dívida: a calibração da nota e a barreira (30% sem nota), o
 `ob_campaign_funnel` do motor que nunca conta resposta, o `gen-li-copy` sem segredo. O procedimento de esquecer a pessoa está em
-[`LGPD-esquecer-pessoa.sql`](LGPD-esquecer-pessoa.sql) (não rodado). Pendências da dona: apagar a sonda `ob-cx-probe-apify` pelo painel,
+[`LGPD-esquecer-pessoa.sql`](LGPD-esquecer-pessoa.sql) (não rodado). Pendências da dona: ~~apagar a sonda `ob-cx-probe-apify` pelo painel~~ (apagada em 21/10),
 rodar `004…apagamento` no SQL Editor, o merge do PR e o `/plugin marketplace update`.
+
+**Feature seguinte — [`prd-site-empresa-e-ofertas`](tasks/prd-site-empresa-e-ofertas/) (catálogo estruturado + leitura do site). Tarefa
+1.0 entregue em 20–21/10 (UTC), review (APROVADO COM OBSERVAÇÕES) tratado em 21/10** — seção "Tratamento" de
+[`01_task_review.md`](tasks/prd-site-empresa-e-ofertas/01_task_review.md). O catálogo `ob_offers_luby` no **formato 2**: setores da lista
+fechada `ob_cx_setores()` (na ordem da lista), porte mínimo **por mercado**, mercados da lista fechada **`ob_cx_mercados()`** (código ISO
+com os nomes de país das sedes — é por ela que a 6.0 traduz a sede em mercado), cargos que decidem/influenciam, sinais `{texto, onde,
+peso}`, contraindicações que **se veem** (a escrita como ausência é recusada pela RPC **e** por CHECK — RF-03, regra ampliada no review,
+sem o "no" solto do inglês); a trilha `ob_offers_luby_events` com **antes/depois** e escrita só pelas RPCs; o `offer_snapshot` congelado
+no formato 2 (`ob_cx_round_create` recusa oferta ainda no formato 1). Migrations `039a`/`039b`/`039c`/`039d` (md5 = arquivo); a v1 do
+upsert virou `ob_offers_luby_upsert_v1_obsoleta` (fechada; **apagada pela dona em 21/10**). **As 3 ofertas estão no catálogo** com o "sim" da
+dona — `modernizacao-de-legado` v3 (convertida), `agentes-de-ia` v1, `staff-augmentation` v1 —, conferidas 27/27 campos contra a
+proposta; a rodada de teste `597cea6c` provou o formato 2 e foi abortada. A receita da skill (§0/§1/§2) já está no formato 2. Suítes
+`039` 30/30, `004`/`005`/`006`/`007`/`009`/`010`/`013`/`018`/`025`/`030`/`035` verdes de novo, `036` 24/24 (27/27 mutantes). ⚠️ **Até a
+6.0, não pontuar rodada real**: o prompt da nota ainda cita `para_quem` (a trava que falha fechado está **proposta, não aplicada**, no
+README) e, na copy, a barreira de lastro aceita os números e siglas da régua da oferta (M2 — corrigir na 6.3). *(Os dois resolvidos na 6.0, abaixo.)* Contratos `CX-81`–`CX-86`.
+
+**Tarefa 2.0 da mesma feature entregue em 21/10 (UTC); review (MUDANÇAS SOLICITADAS) tratado no mesmo dia** — seção "Tratamento" de
+[`02_task_review.md`](tasks/prd-site-empresa-e-ofertas/02_task_review.md). A estrutura da leitura do site, **inerte** (nenhum cron, nenhuma
+edge, zero linha). [`040_ob_cx_site_schema.sql`](040_ob_cx_site_schema.sql) (`ob_cx_site_v1a_schema`): o cache por empresa **`ob_cx_sites`**
+(RF-11 em CHECK — decisão só com site `lido`), a fila **`ob_cx_site_jobs`** (lease = `claim_id` + `lease_ate` + `reservado_usd` juntos; no
+máximo 2 tentativas pagas e 5 devoluções), o custo **`ob_cx_site_calls`** (o `service_role` só lê) e o bucket **`cx-sites`** (privado, sem
+policy, 5 MiB, só `text/markdown`). [`041_ob_cx_site_funcoes.sql`](041_ob_cx_site_funcoes.sql) (`ob_cx_site_v1b_funcoes`) + o tratamento
+[`041b`](041b_ob_cx_site_review_schema.sql)/[`041c`](041c_ob_cx_site_review_situacao.sql)/[`041d`](041d_ob_cx_site_review_funcoes.sql)
+(estado atual das funções = `041` + `041d`): `ob_cx_site_plan` (só leitura, **sobre o total** — numa rede nova as empresas desconhecidas
+entram pela razão empresas/pessoa do cache; o custo é **estimativa**, o limite é o teto), `ob_cx_site_claim(p_worker_id, …, p_rounds, …)`
+(`FOR UPDATE SKIP LOCKED`; **um worker por vez** pela linha `ob_cx_site_worker`, lease padrão 420 s; empresa ocupada só com lease
+**válido**; a reserva de um claim vencido vira **presumido** e só sai quando o `apply` atrasado liquida o custo real; cria o `deep` que falta
+a quem reaproveitou a home), `ob_cx_site_apply` (escritor único, idempotente por (job, claim); o `deep` leva o `lido_em` da leitura —
+trocada no voo, `cancelado/leitura_trocada`), `ob_cx_site_has_work(p_rounds)` (a mesma regra da claim), `ob_cx_site_kick` (**sem cron**),
+`ob_cx_site_worker_release` e o ramo `crawl4ai_*`/`openrouter_site_*` de `ob_cx_cost_daily`. **Validade por situação** (decisão de 21/10):
+7 dias para `fora_do_ar`, `robots_inalcancavel`, `bloqueado` (situação nova, anti-robô) e `lido` sem decisão; 90 para o resto. md5 de
+`schema_migrations` = arquivo nas cinco; os 19 corpos = arquivo. **Nada vivo mudou** (os 35 corpos que a etapa 5, a triagem e o `ob_tick`
+leem, as outras funções e o cron com o mesmo md5 antes e depois — de novo no tratamento). Suítes `040` **36/36** (reescrita: escopada à
+fixture, roda com a fila viva em uso), `006` 12/12, `009` 29/29. Contratos `CX-87`–`CX-99`. O que a 3.0, a 4.0 e a 5.0 herdam (o
+`worker_id` e o lease ≥ orçamento da edge, o validador de `decisao`/`resumo`, a purga por prefixo de empresa, a reserva do site no
+enriquecimento, o cancelamento job → rodada) está registrado em cada `0N_task.md`. As v1 renomeadas
+(`ob_cx_site_claim_v1_obsoleta`/`ob_cx_site_has_work_v1_obsoleta`) foram **apagadas pela dona em 21/10**, pelo SQL Editor.
+
+**Tarefa 3.0 da mesma feature entregue em 21/10 (UTC); review (MUDANÇAS SOLICITADAS) tratado no mesmo dia** — ver o Tratamento em
+[`03_task_review.md`](tasks/prd-site-empresa-e-ofertas/03_task_review.md). A edge
+[`ob-cx-site`](edge-functions/ob-cx-site/index.ts) (**v6**, `24e24814…`, publicado = arquivo) lê a home de cada empresa e decide nos
+campos do RF-09: resolve o endereço do cadastro (Linktree/rede social → `sem_site`, plataforma de vagas de terceiros →
+`so_vagas_de_terceiros`, rastreio e encurtador seguidos até 5 saltos, página ou subdomínio de vagas da própria empresa → a raiz),
+confere o `robots.txt` pelo RFC 9309 (5xx/rede: 2ª tentativa pelo provedor, senão `robots_inalcancavel`), lê no crawl4ai no ritmo do
+plano gratuito (`CRAWL4AI_POR_MINUTO`/`CRAWL4AI_SIMULTANEAS`), decide pelo prompt **`ob_cx_site_home_v2`** (`042d`; a v1 da `042` fica como registro) no
+**`typesafe/jev-router`** (`json_schema strict` + `require_parameters`, **sem** `data_collection`, sem fallback) e **confere cada trecho na
+página em todos os níveis** — o campo sem evidência é descartado, nunca afirmado. RF-11 pelo código; concorrente nunca é
+potencial cliente; 402 para tudo; um worker por vez, release antes do kick; sem cron (é da 5.0); o `deep` fecha sem custo (é da
+4.0). No banco ([`042b`](042b_ob_cx_site_decisao.sql) + [`042c`](042c_ob_cx_site_presumido_cancelado.sql)): o validador
+**`ob_cx_site_decisao_erro`/`_ok`** no `apply` (v3, que também impõe o RF-14) e no CHECK novo, e a RPC **`ob_cx_site_cancel`**
+(`dry_run` padrão true; a reserva em voo vira presumido `cancelado`). A 3.3 provou a premissa (o jev aceita a combinação) e a 3.5 leu
+21 empresas da rede da dona — [`INTEGRACAO-site-3-0.md`](tasks/prd-site-empresa-e-ofertas/INTEGRACAO-site-3-0.md).
+**O review** ([`042d`](042d_ob_cx_site_prompt_v2.sql) + [`042e`](042e_ob_cx_site_review_3_0.sql); **estado atual = `042b` + `042e`**):
+403/502 do provedor só viram situação **com o código dele** (M1); erro de **configuração** da IA (404/400 de parâmetros, política,
+modelo; 503 de roteamento) aciona o **disjuntor** — para o `poll` sem pagar mais nada (M2, CX-110); **a home é a raiz** do destino
+(salvo raiz de idioma), sem query (M3); o prompt v2 corrige a regra do bom alvo (geral; "não" só por motivo visto; pouca
+informação = sim de confiança baixa — M4) e o **motivo vira código** de `ob_cx_site_motivos_bom_alvo()`, coerente com os campos,
+com a tradução em `ob_cx_site_motivo_legivel()` (M5, CX-111; a decisão é a **versão 2**); `apply` **v4** (tokens da IA,
+`redireciona_outro_dominio`), RPC **`ob_cx_site_reler`** (invalida e reabre — CX-114); robots **antes** de qualquer GET, host
+validado a cada salto, a empresa que é a plataforma, `try/finally` no poll, tempo recalibrado (45 s, IA com o timeout inteiro,
+`max_tokens` 5.000). Suítes `042` **19/19**, `040` **36/36**, `006` **12/12**, Node `043` **59/59** (**68/68** mutantes). A
+**releitura** das 17: Pipefy `sim`, 2/2 concorrentes `nao`, nenhum "não" por ausência, Fidelity lida na raiz; a Lockton não (o
+`robots.txt` da origem do cadastro não responde). ⚠️ A IA custa **US$ 0,0177 por empresa** (mediana; o raciocínio do modelo que o
+jev escolhe é 88% da saída e o `reasoning: low` não reduz — decisão de custo da dona); a sonda `ob-cx-probe-site` e a
+rodada `6457647e` foram resolvidas em 21/10 (sonda apagada e rodada encerrada, a pedido da dona). Contratos `CX-100`–`CX-115`.
+
+**Tarefa 4.0 da mesma feature (21/10, UTC) — o aprofundamento e o Markdown no Storage; review (MUDANÇAS SOLICITADAS) tratado no
+mesmo dia** — ver o Tratamento em [`04_task_review.md`](tasks/prd-site-empresa-e-ofertas/04_task_review.md). Migrations
+[`044`](044_ob_cx_site_prompt_deep.sql) (o prompt **`ob_cx_site_deep_v1`**, Sonnet 5.5), [`044b`](044b_ob_cx_site_resumo.sql) (o validador
+**`ob_cx_site_resumo_erro`/`_ok`** + CHECK, `ob_cx_site_prefixo`/`_chave`/`_url_de_equipe`, o CHECK que amarra o `storage_prefix` à
+leitura e a lista da purga **`ob_cx_site_purga_lista`**) e [`044c`](044c_ob_cx_site_apply_v5.sql) (o **`apply` v5**: resumo validado,
+prefixo da leitura, e a home relida **reabre** o `deep` terminado) — md5 = arquivo. Edge **v8** (`d1ba54a4…`): o `deep` relê a home com
+os links, escolhe até **20 páginas em até 4 níveis** (mesma origem, robots, nunca equipe/login/arquivo, prioridade do RF-15), lê por
+`/scrape/batch` (custo pela linha de resumo do lote; corte no prazo; `Crawl-delay` = uma página por pedido), resume no **Sonnet 5.5 com
+`data_collection: deny`** (sem `temperature`), confere cada trecho na página da URL citada (**gancho sem URL cai**; o número do fato tem
+de estar no trecho), sobe o Markdown em `cx-sites/<slug>/<lido_em>/<n>.md` (o `%` do slug vira `!` na chave) **só depois do resumo
+valer**, e purga no fim do `poll` o que não é da leitura atual. Suítes **`044` 11/11** (nova), `042` 19/19, `040` 36/36, `006` 12/12,
+Node `043` **75/75** com **107/107** mutantes. Integração em 5 empresas da rede (rodada `6457647e`):
+[`INTEGRACAO-site-4-0.md`](tasks/prd-site-empresa-e-ofertas/INTEGRACAO-site-4-0.md). Contratos `CX-116`–`CX-122`. **Sem cron** (é da
+5.0). **O review** ([`044d`](044d_ob_cx_site_review_4_0.sql) + [`044e`](044e_ob_cx_site_resumo_equipe_retirado.sql); **estado atual
+= `044b` + `044c` + `044d`**; edge **v9** `1f651c4c…`): o `Crawl-delay` decide **antes** de pagar a home do deep — acima de 20 s,
+`crawl_delay_alto` sem custo — e nenhum sono passa do fim da leitura (M1); o **kick chama a edge só para purgar** quando não há
+trabalho (`purga: true`; o `has_work` não muda; o cron da 5.0 vira o relógio da purga — M2); o fato do gancho confere o número
+**com a grandeza** e as **palavras com maiúscula**, e **o lastro da copy é o trecho, nunca o fato** (M3, registrado na `06_task.md`);
+a meta de US$ 0,05 **corrigida** (a Kev da v8 saiu do arquivo do provedor; em leitura nova a mediana fica ≈ 0,049 — a Pipefy medida
+em 0,0481; alavancas para a dona — M4); `descartados.aderencias`, página de equipe mais larga, cargo + nome de pessoa fora,
+blog/notícias fora, `www.` × raiz = o mesmo site. ⚠️ **Apertar um validador que um CHECK chama prende as linhas antigas**: o resumo
+da Sisprime (citava `/governanca`) travou o `reler` com `23514` e saiu pela `044e`. Suítes `044` **12/12**, `040` 36/36, `042` 19/19,
+`006` 12/12, Node `043` **79/79** com **123/123** mutantes. Contratos `CX-123`–`CX-126`. A rodada `6457647e` foi encerrada em 21/10, a pedido da dona.
+
+**Tarefa 5.0 da mesma feature (21–22/10, UTC) — a ligação da leitura do site à etapa 5 e à triagem; review (MUDANÇAS SOLICITADAS) tratado
+em 22/10** (contratos `CX-127`–`CX-136` e, do review, `CX-137`–`CX-142` no README; integração em [`INTEGRACAO-site-5-0.md`](tasks/prd-site-empresa-e-ofertas/INTEGRACAO-site-5-0.md)).
+Migrations [`045`](045_ob_cx_site_etapa5.sql) (a empresa entra na fila **pela claim** — `ob_cx_site_homes_faltando`; a regra única
+`ob_cx_site_pendencia`; o plano da etapa 5 com a **linha do site** e o **total somado** no mesmo teto, o saldo sem o preso do site; o
+**"sim" com tudo reaproveitado** autoriza os sites), [`045b`](045b_ob_cx_site_rf14_rede.sql) (a **rede de proteção do RF-14**, decisão 13
+da dona: o "não" de quem é potencial cliente vale e aprofunda — validador v3, `apply` v6, edge v10), [`046`](046_ob_cx_site_cron.sql)
+(o cron **`ob_cx_site_poll`, `35 * * * *`**, só o kick — o relógio da purga e o despertador da fila; CX-12 atualizado),
+[`047`](047_ob_cx_screen_concorrente.sql) (a triagem **espera os sites** e corta **`empresa_concorrente`** — bloqueada > concorrente >
+opt-out; "não é bom alvo" só é contado) e, do achado da integração, [`045c`](045c_ob_cx_site_sem_tempo.sql) (o `apply` v7: o
+`sem_tempo` sem custo não conta nem recua) com a edge **v11** (a faixa para; o poll sem progresso não encadeia). Onze funções vivas
+mudaram, todas com a prova reversa por md5; nada fora do prefixo `ob_cx_` foi tocado. Suítes do arquivo: `045` **13/13** (nova), `013`
+**19/19**, `015` 5/5, `014` 6/6, `040` 36/36, `042` 19/19, `044` 12/12, `009` 29/29, `010` 7/7, `006` 12/12; Node `043` **82/82** com
+**127/127** mutantes. Integração na rede da dona (rodada `aaadb23a`, 21 empresas, **encerrada**): o cron no 35 provado nas 16
+execuções (purga ociosa, o 402 do OpenRouter parando sem pagar, a cadeia, os últimos deeps; as 12 com a rodada parada não chamaram a edge), 7 concorrentes cortados, 7 aprofundadas,
+**US$ 0,69** (Apify zero). ⚠️ O OpenRouter ficou **sem crédito** em 21/10 ~21:27 UTC (o `gen-li-copy` do motor também falhou); a dona
+repôs em 22/10. **O review** ([`05_task_review.md`](tasks/prd-site-empresa-e-ofertas/05_task_review.md), seção "Tratamento"):
+[`045d`](045d_ob_cx_site_review_5_0.sql) + [`047b`](047b_ob_cx_screen_review_5_0.sql) e a edge **v12** — sem **nenhum** "sim", a triagem
+recusa (`leitura_do_site_nao_autorizada`) quando há empresa com site sem leitura válida (M1; a rede já lida passa); o teto que acaba no
+meio é parada com nome (`sem_saldo`, `site_teto_insuficiente`) e a recusa diz as duas saídas — cancelar o resto do site ou rodada nova
+com teto maior —, e o "cabe no teto" soma a margem da reserva (M2); o `sem_tempo` de quem nunca caberia num poll vira
+`sem_tempo_no_inicio`, conta e fecha `nao_cabe_no_poll` (M3, `apply` v8); o `so_site` só sem empresa a buscar; a IA estimada da home
+pela medida (0,018); a confiança no `motivo_detalhe` do concorrente (o **piso** é decisão da dona, ponto aberto). 8 funções vivas,
+todas com a prova reversa no banco. Suítes `045` **17/17**, `013` 19/19, `040` 36/36, `042` 19/19, `044` 12/12, `009` 29/29, `010`
+7/7, `014` 6/6, `015` 5/5, `006` 12/12; Node `043` **84/84** com **131/131** mutantes. ⚠️ A skill 0.7.0 ainda manda pular o "sim"
+numa rede já lida (a triagem agora recusa): **não rodar `/gerar-campanha-conexoes` em rede real até a 8.0**.
+
+**Tarefa 6.0 da mesma feature (22/10, UTC) — a nota e a mensagem usando o site** (contratos `CX-143`–`CX-153` no README; amostra em
+[`INTEGRACAO-site-6-0.md`](tasks/prd-site-empresa-e-ofertas/INTEGRACAO-site-6-0.md)). Migrations [`048`](048_ob_cx_prompt_score_v2.sql)
+(o prompt **`ob_cx_score_v2`** — a regra do RF-18 sobre o formato 2, absorvendo a `038`, que segue não aplicada — e **o ponteiro
+`ob_cx_prompts_vigentes()`**: prompt novo é **inserido** e o ponteiro trocado por migration, nunca `UPDATE` no texto medido; a guarda
+da `048` prova que o `ob_cx_score_v1` vivo é o texto que o piloto mediu), [`049`](049_ob_cx_pessoa_site.sql) (`ob_cx_pessoa` com a
+oferta da rodada: `empresa.site` vira o **objeto da leitura**, só com campo de evidência — setor, vende, público, o bom alvo final
+com `baixa` (decisão 14), a aderência à oferta **na versão do snapshot** e os ganchos —, e `empresa.mercado`, que escolhe o porte;
+a v1 virou `ob_cx_pessoa_v1_obsoleta`), [`049b`](049b_ob_cx_site_deep_da_oferta.sql) (decisão 16: resumo de outra versão da oferta
+gera o `deep` de novo, só quando ele cobriria) e [`050`](050_ob_cx_prompt_copy_site.sql) (**`ob_cx_copy_v2`** e
+**`ob_cx_copy_juiz_v2`**: fato da empresa só de gancho, o **trecho** é o lastro, o fato é sugestão) e, na amostra (6.6), as fatias `048b`/`048c`/`048d` (os três ajustes da nota: a **`ob_cx_score_v3`** com o juiz **`ob_cx_score_juiz_v2`**, que separa fato de avaliação contra a oferta; a v4 e a v5) e `048e` (o ponteiro de volta à v3 — **provisória**: o review mostrou que v3 × v5 é empate dentro do ruído). Edge
+[`ob-cx-ai`](edge-functions/ob-cx-ai/index.ts) **v8** (`e222557e…`, 101.712 bytes, versão 12 da plataforma, publicada pelo MCP): o
+ponteiro, `site` em `CAMPOS`, **`paraLastro`** (do site, só trecho e URL — nunca o fato, o motivo nem trecho com nome de pessoa — no
+corpus das duas barreiras, no campo `site` e no que a nota e os juízes veem) e o **M2 da 1.0** (da oferta, só `name` + `resolve`
+são lastro da copy). Quatro funções vivas mudaram (as duas claims, `ob_cx_site_destino`, `ob_cx_site_deeps_faltando`), todas com
+a prova reversa no banco. Suítes: `049` **12/12** (nova), `040` 36/36, `018` 28/28, `025` 35/35, `044` 12/12, `045` 17/17, `006`
+12/12; Node `020` **41/41** (54/54 mutantes) e `027` **36/36** (59/59). Amostra paga (rodadas de teste `70d52cec`, `1582a91a`, `c228c39f`, `500406c5` na conta `br` da dona, 40 pessoas do piloto, legado v3): a v2 levou 28 de 37 sem nota; com a v3 + juiz v2, **1 de 37** sem nota, M-a **3/3**, M-b **14/14**, nenhuma justificativa pela falta de sinal; copy de 4 pessoas com ganchos, 3 limpas e 1 com a paráfrase do fato aceita pelo juiz (ressalva); **US$ 1,87** (teto US$ 3). **Review (MUDANÇAS SOLICITADAS) tratado no mesmo dia** — seção "Tratamento" de [`06_task_review.md`](tasks/prd-site-empresa-e-ofertas/06_task_review.md), contratos `CX-154`–`CX-160`: [`051`](051_ob_cx_porte_alcanca.sql) (o **porte calculado no banco** — `ob_cx_porte_alcanca`, a regra isolada: com a contagem, o número decide; a faixa que só encosta no mínimo é "não dá para saber" —; as chaves do site **projetadas** e o `fato` do gancho fora), [`052b`](052b_ob_cx_apply_prompts_lote.sql) (o **prompt usado** no evento do lote, por patch âncora-aborta nos dois applies) e [`052`](052_ob_cx_prompts_review_6_0.sql) (a **nota v6**, a **copy v3** e o **juiz da copy v3**, estruturado; o ponteiro `stable`); edge **v9**. Nove funções `ob_cx_` mudaram, o `ob_tick` não. Remedida nas mesmas 37 (rodada `46d046ef`): **0 sem nota**, M-a 3/3, M-b 14/14, nenhum dos 10 abaixo do porte com ≥ 70 (os 6 aprovados indevidos da v3 foram a 40–48); copy 3 de 4 com lastro em UM trecho e a do fato de 2021 **sem texto** (`copy_sem_lastro`). Suítes `049` **15/15**, `040` 36/36, `018` 28/28, `025` 35/35, `044` 12/12, `045` 17/17, `006` 12/12; Node `020` **45/45** (58/58), `027` **43/43** (70/70). **US$ 2,06** no total (teto US$ 3). ⚠️ As **5** rodadas de teste **não foram encerradas** e 7 mensagens de teste guardam o primeiro nome — um bloco de SQL, ensaiado com rollback, no `INTEGRACAO-site-6-0.md` (gesto da dona). Perguntas abertas para a dona: a regra do porte (a da coordenação está aplicada), "Tech lead" genérico, sede fora dos mercados da oferta, e o sinal acima do corte nas faixas baixas (m1).
+
+**Tarefa 7.0 da mesma feature (22/10, UTC) — as seis colunas do site na planilha** (contratos `CX-161`–`CX-166` no README; a ida e volta e
+os tempos em [`INTEGRACAO-site-7-0.md`](tasks/prd-site-empresa-e-ofertas/INTEGRACAO-site-7-0.md)). Migrations
+[`053`](053_ob_cx_planilha_site.sql) (as chaves `setor_site`, `potencial_cliente`, `concorrente`, `bom_alvo`, `paises_site`, `ofertas_site` na
+`ob_cx_review_row_values`, os legíveis — setor, país pelo CLDR pt-BR, confiança — e as funções puras `ob_cx_site_celulas` e
+`ob_cx_porte_planilha`), [`053b`](053b_ob_cx_planilha_site_textos.sql) (três frases), [`053c`](053c_ob_cx_planilha_site_por_empresa.sql)
+(o porte e as células **uma vez por empresa** — por pessoa, 1.000 linhas levavam ~4,4 s e iriam aos 8 s do `authenticator` perto de 1.600)
+e [`053d`](053d_ob_cx_planilha_site_plpgsql.sql) (as duas funções em plpgsql, mesmo md5 de saída); md5 = arquivo nas quatro. **Uma função
+viva mudou** (`ob_cx_review_row_values`, `abd1bcdd…` → `f27b4a29…`, guarda + prova reversa). As células: vazias sem leitura válida (nunca
+"Não"); o bom alvo pela regra final com motivo e confiança em texto; o concorrente com a confiança (e no Motivo da lista de quem saiu); as
+ofertas só na versão certa; o setor diz qual site foi lido quando o cadastro levou a outro domínio; o **Porte** com o `porte_alcanca` do
+banco no mesmo mercado e mínimo que a nota recebe. Edge [`ob-cx-sheet`](edge-functions/ob-cx-sheet/index.ts) **v5**: as seis depois de
+Porte, nas duas revisões, e **só de leitura** — a volta as reconhece e não as manda ao banco (`colunas_so_leitura`). Medido: 285 pessoas
+em 170 empresas ~0,4 s na ida e ~0,5 s na volta; 1.000 em 600, 663 ms / 1.248 ms (revisão 1). Suítes `018` **34/34** (6 casos novos),
+`025` **35/35** (o volume com site: 1.000 em 600, ida 753 ms, volta 2.021 ms), `006` **12/12**; Node `021` **25/25** (35/35 mutantes) e `028` **12/12** (17/17). Ida e volta de verdade pelo
+Google Sheets (decisão 16): revisão 1 na `70d52cec` — export e volta byte a byte, nota e justificativa aplicadas (md5 da justificativa = o
+do texto editado), quatro células do site mexidas e ignoradas, gravado (a rodada foi para `revisao1`); revisão 2 na `46d046ef` só em
+`dry_run` (21 colunas, as 6 mensagens com o md5 do banco, 3 iguais). As três planilhas foram para a lixeira do Drive. ⚠️ O custo que sobra é
+~1,3 ms por empresa distinta (o mercado do `ob_cx_pessoa`): ~5 mil empresas numa rodada chegam aos 8 s (Dívidas).
+**Review (APROVADO COM OBSERVAÇÕES, 1 Major e 6 Minor) tratado no mesmo dia** — seção "Tratamento" de
+[`07_task_review.md`](tasks/prd-site-empresa-e-ofertas/07_task_review.md), contratos `CX-167`–`CX-170`: edge **v6** (`cc5b5a99…`) — o
+**Porte** também só de leitura na volta (M1: comparado, um texto de outra época marcava toda linha "editada" e zerava a meta; na `500406c5`
+em `dry_run`, 10 editadas/0% → 10 iguais/100%); [`053e`](053e_ob_cx_planilha_site_review.sql) — "Ofertas que encaixam" começa pela **oferta
+desta análise**, marcada, e "não encaixa" só para ela (m1/m2); na lista de quem saiu, a confiança do concorrente só no Motivo (m6); os
+casos de volume com limite **por linha** (< 2 ms) e **por empresa** (< 3 ms) (m3). Suítes `018` **35/35**, `025` **35/35**, `006` **12/12**;
+Node `021` **26/26** (36/36), `028` **13/13** (18/18). As cópias com dado de pessoa da ida e volta e quando cada uma some: `INTEGRACAO-site-7-0.md` §5.
+
+**Tarefa 8.0 da mesma feature (26/10, UTC) — a skill e o plugin 0.7.1; review (MUDANÇAS SOLICITADAS: 3 Major, 13 Minor — banco, edge e
+suítes aprovados) tratado no mesmo dia, só em texto e suítes** (contratos `CX-171`–`CX-184` no README; a sessão real em
+[`INTEGRACAO-site-8-0.md`](tasks/prd-site-empresa-e-ofertas/INTEGRACAO-site-8-0.md)). A skill `campanha-conexoes` passa a ler o site da
+empresa no mesmo "sim" dos perfis: o **"sim" é sempre pedido e o `start` sempre chamado** (numa rede já lida ele só autoriza os sites), a
+skill **acorda a leitura** com `ob_cx_site_kick()` logo depois, o quadro da etapa 5 tem a **linha do site** (estimativa, nunca "custo
+máximo"; o total com a folga da reserva), o teto que não cabe ou acaba no meio vira pergunta com as duas saídas, e a leitura parada por
+crédito ou conta só é religada com o "sim" do dono pela RPC nova **`ob_cx_site_retomar`** ([`054`](054_ob_cx_site_retomar.sql) — até aqui o
+`site_retomado` só se gravava à mão); a triagem traduz o concorrente e a falta do "sim"; a planilha 1 explica as seis colunas do site (só de
+leitura, vazia = "não dá para saber"); a revisão 2 ganhou, ao lado das mensagens, a coluna dos **trechos do site** que a mensagem pode
+citar ([`055`](055_ob_cx_revisao2_trechos.sql): `ob_cx_tem_pessoa`, `ob_cx_site_trechos_celula` e a chave `trechos_site` na
+`ob_cx_review_row_values` — viva, guarda e prova reversa — + edge `ob-cx-sheet` **v7**); o catálogo no formato 2 pela conversa. Plugin
+**0.7.1**. Suítes `054` **11/11**, `055` **7/7**, `018` **35/35**, `025` **35/35**, `035` **20/20**, `006` **12/12**; Node `036` **30/30**
+com **43/43** mutantes (o texto da skill — mutantes por arquivo temporário, nenhum arquivo do repo reescrito), `021` 26/26 (36/36), `028`
+**15/15** (**23/23**). **A sessão real** (CX-179): a skill 0.7.1 por `claude -p --plugin-dir`, na conta `br` da dona com `agentes-de-ia` e teto
+US$ 3, da abertura até a triagem gravada — o teto que não cabia na rede inteira (US$ 30,06) virou a pergunta das duas saídas; numa amostra
+de 38 pessoas, 1º site 19 s depois do "sim", 9 concorrentes cortados, **US$ 1,80**. "Triagem" escapou para a fala e foi corrigido; a skill
+esperar a leitura dentro do turno ficou nas Dívidas. A análise de teste **`5ff0afc0`** fica aberta em `triada` (encerrar é gesto da dona).
+**O review** ([`08_task_review.md`](tasks/prd-site-empresa-e-ofertas/08_task_review.md), seção "Tratamento"): o teto **limita a leitura
+dos perfis e dos sites — a nota e as mensagens não param nele** (CX-49; a fala dizia o contrário — CX-180); sem o site lido **ninguém é
+cortado como concorrente**, e o padrão sugerido do teto que não cabe é a **análise nova com teto maior** (CX-181); a fila do site **para
+entre as tentativas** e só o cron de hora em hora a acorda — a skill **devolve a vez** e a acorda **a cada volta** do usuário (na sessão
+real, os kicks dela foram o que fez a leitura acabar em 22 min, e não ~82 — CX-182); `SITE-PAROU` genérico, a conta do teto sugerido, o
+corte de concorrente que não volta pela planilha e "triagem" fora do nome da etapa, do bloco (`QUEM-NAO-ENTRA`) e do comando (CX-183); a
+`035` não toma o worker com leitura real andando e o cadastro de oferta foi exercitado numa conversa só em simulação (CX-184). Exceção
+registrada: a edge `ob-cx-sheet` foi republicada numa tarefa de plugin (o trecho do site não tinha onde aparecer). Suítes depois do
+review, do arquivo: `006` 12/12, `054` 11/11, `055` 7/7, `035` **20/20**, `018` 35/35, `025` 35/35; Node `036` **34/34** (**53/53**),
+`021` 26/26 (36/36), `028` 15/15 (23/23). Perguntas da dona para a 9.0 (a IA sob o teto, o despertador da fila no motor, o piso do
+concorrente, o `copy_sem_lastro`, o autor do "sim") na `09_task.md`. **Falta publicar** (commit com o `INDEX.md` por pedaço, PR, merge
+pela dona).
+⚠️ **Até a 0.7.1 chegar ao time (merge + `/plugin marketplace update`), ninguém roda `/gerar-campanha-conexoes` em rede real.**
 
 ## A prova de premissa (RF-33) — o registro
 

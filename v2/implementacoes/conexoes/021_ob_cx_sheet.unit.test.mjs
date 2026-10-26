@@ -8,6 +8,9 @@
 // com e sem BOM, windows-1252, aspas/virgula/quebra de linha no campo, coluna faltando, planilha errada ou
 // vazia), o ciclo do Storage (URL assinada de ida e de volta, leitura no servidor, purga so depois de apagar)
 // e LGPD. Sem rede.
+// 7.0 de prd-site-empresa-e-ofertas (edge v5): o cabecalho de 19 colunas (as seis do site depois de Porte, Motivo a ultima
+// da lista de quem saiu) e a volta que NAO manda as colunas do site ao banco (casos 20 e 21); review M1 da 7.0 (edge v6): nem o
+// Porte (caso 22).
 //
 // Rodar:  node 021_ob_cx_sheet.unit.test.mjs          (OB_CX_SHEET_SRC=<arquivo> roda contra um mutante)
 // =============================================================================
@@ -56,8 +59,16 @@ const UP = "dddddddd-0000-4000-8000-000000000001";
 const ID1 = "11111111-0000-4000-8000-000000000001";
 const ID2 = "11111111-0000-4000-8000-000000000002";
 const SENT = "Sentinela Da Silva";
+// 7.0 de prd-site-empresa-e-ofertas: as seis colunas do site (o texto vem pronto do banco - 053), com virgula, ponto e
+// virgula, parenteses e acento, como o banco as escreve
+const SITE = {
+  setor_site: "Seguros (site lido em acao.example, outro domínio)", potencial_cliente: "Sim", concorrente: "Não",
+  bom_alvo: "Sim - O setor da empresa é atendido por uma oferta da Luby. Confiança média.", paises_site: "Brasil, Estados Unidos",
+  ofertas_site: "Modernização de legado: aderência alta; Agentes de IA: não encaixa",
+};
 const LINHA = (o = {}) => ({
   id: ID1, nome: SENT, cargo: "Diretor de TI", empresa: "Ação, \"Ltda\"", industria: "Serviços", porte: "11-50 funcionários",
+  ...SITE,
   oferta: "Modernização de legado", nota: "88", justificativa: "Diretor de TI da Ação.\nSegunda linha", idioma: "pt-BR",
   em_campanha: null, ja_respondeu: "sim", perfil: "https://www.linkedin.com/in/x", ...o,
 });
@@ -119,7 +130,9 @@ const req = (body, headers = { "x-li-secret": "s3cr3t" }) =>
 const call = async (body, headers) => { const r = await edge.handler(req(body, headers)); return { status: r.status, body: await r.json() }; };
 const EXP = { action: "export", round_id: ROUND, fase: "revisao1" };
 const IMP = { action: "import", round_id: ROUND, fase: "revisao1", upload_id: UP };
-const CAB = "#id,Nome,Cargo,Empresa,Indústria,Porte,Oferta,Nota,Justificativa,Idioma,Em outra campanha,Já respondeu,Perfil";
+// 19 colunas (7.0 de prd-site-empresa-e-ofertas): as seis do site depois de Porte
+const CAB_SITE = "Setor (pelo site),Potencial cliente (pelo site),Concorrente (pelo site),Bom alvo (pelo site),Países (pelo site),Ofertas que encaixam (pelo site)";
+const CAB = "#id,Nome,Cargo,Empresa,Indústria,Porte," + CAB_SITE + ",Oferta,Nota,Justificativa,Idioma,Em outra campanha,Já respondeu,Perfil";
 
 console.log("ob-cx-sheet");
 
@@ -153,7 +166,10 @@ await t("03 export (revisao): UTF-8 COM BOM, virgula, CRLF, titulos legiveis, as
   const txt = new TextDecoder("utf-8", { ignoreBOM: true }).decode(up.bytes).slice(1);
   const lin = txt.split("\r\n");
   eq(lin[0], CAB);
+  eq(edge.parseCsv(lin[0], ",").linhas[0].cels.length, 19, "19 colunas");
   ok(txt.includes('"Ação, ""Ltda"""'), "virgula e aspas no campo");
+  // as celulas do site saem como o banco as escreveu (virgula e ponto e virgula entre aspas)
+  ok(txt.includes(',"Brasil, Estados Unidos",') && txt.includes(',Modernização de legado: aderência alta; Agentes de IA: não encaixa,'), "celulas do site");
   ok(txt.includes('"Diretor de TI da Ação.\nSegunda linha"'), "quebra de linha dentro de aspas");
   ok(txt.includes(",'=SOMA(A1),"), "celula que comeca com = sai com apostrofo");
   ok(txt.endsWith("\r\n") && !txt.includes("\r\n\r\n"), "CRLF, sem linha em branco");
@@ -362,6 +378,68 @@ await t("19 LGPD: nenhum conteudo de planilha (nome, justificativa) em log nem n
   const r3 = await call(EXP);
   const tudo = JSON.stringify([r1.body, r2.body, r3.body]) + logs.join("\n");
   ok(!tudo.includes("Sentinela") && !tudo.includes("Segunda linha"), "conteudo vazou");
+});
+
+// ============================ 7.0 de prd-site-empresa-e-ofertas: as colunas do site ============================
+await t("20 os titulos: 19 colunas legiveis (nenhum codigo, nenhum '_'), as seis do site logo depois de Porte, Motivo a ULTIMA da lista de quem saiu", async () => {
+  eq(edge.COLUNAS_REVISAO.length, 19);
+  const titulos = edge.COLUNAS_REVISAO.map(([, tt]) => tt);
+  ok(titulos.every((tt) => !tt.includes("_")), "titulo com codigo: " + titulos.filter((tt) => tt.includes("_")).join(" | "));
+  eq(titulos.slice(5, 12), ["Porte", ...CAB_SITE.split(",")]);
+  eq(edge.COLUNAS_SITE.map(([k]) => k), ["setor_site", "potencial_cliente", "concorrente", "bom_alvo", "paises_site", "ofertas_site"]);
+  eq(edge.COLUNAS_FORA.at(-1), ["motivo", "Motivo"]);
+  eq(edge.COLUNAS_FORA.length, 20);
+  // a revisao 2 reaproveita as colunas da revisao 1 (as seis tambem aparecem la)
+  eq(edge.colunasRevisao2(2).slice(0, 19), edge.COLUNAS_REVISAO);
+});
+
+await t("21 a VOLTA: as colunas do site sao so de leitura - mexidas, apagadas ou repetidas, nao vao ao banco, nao quebram o import e a resposta diz quais vieram", async () => {
+  // o dono mexe nas seis (troca, apaga, repete uma) e na Nota e na Justificativa
+  const csv = edge.toCsv(edge.COLUNAS_REVISAO, [LINHA({ concorrente: "Sim", bom_alvo: "", paises_site: "Japão", nota: "60", justificativa: "Reescrita." })]);
+  const [cab, linha] = csv.replace(/^\u{FEFF}/u, "").split("\r\n");
+  const repetida = enc(`${cab},Concorrente (pelo site)\r\n${linha},talvez\r\n`);
+  for (const bytes of [enc(csv), repetida]) {
+    const l = edge.lerPlanilha(bytes);
+    eq(l.ok, true, JSON.stringify(l.falha ?? null));
+    eq(Object.keys(l.linhas[0].campos).filter((k) => edge.CHAVES_SITE.has(k)), [], "coluna do site foi ao banco");
+    // review M1 da 7.0 (edge v6): o Porte tambem nao vai ao banco
+    eq([l.linhas[0].campos.nota, l.linhas[0].campos.justificativa, "porte" in l.linhas[0].campos], ["60", "Reescrita.", false]);
+    eq(l.colunas_so_leitura, ["porte", "setor_site", "potencial_cliente", "concorrente", "bom_alvo", "paises_site", "ofertas_site"]);
+    eq(l.colunas_ignoradas, [], "coluna do site nao e 'desconhecida'");
+    ok(!l.colunas.some((k) => edge.CHAVES_SITE.has(k)), "colunas lidas incluem o site");
+  }
+  // sem as colunas do site (planilha antiga, ou o dono apagou as seis): import normal, lista vazia
+  const semSite = edge.lerPlanilha(enc(`#id,Nota\r\n${ID1},77\r\n`));
+  eq([semSite.ok, semSite.colunas_so_leitura, semSite.linhas[0].campos], [true, [], { nota: "77" }]);
+  // pela edge: o p_rows da RPC sem as chaves do site, e a resposta com colunas_so_leitura
+  const db = makeDb({ arquivo: repetida });
+  const r = await call(IMP);
+  eq([r.status, r.body.ok, r.body.colunas_so_leitura.length], [200, true, 7]);
+  const campos = calls(db, "ob_cx_apply_review")[0].args.p_rows[0].campos;
+  eq(Object.keys(campos).filter((k) => edge.CHAVES_SITE.has(k)), []);
+  eq([campos.nota, campos.justificativa], ["60", "Reescrita."]);
+});
+
+await t("22 review M1 da 7.0: o PORTE e so de leitura na volta - o texto mudou (leitura do site refeita, migration de texto, planilha antiga) e nada vai ao banco; as outras colunas de leitura continuam indo", async () => {
+  // 8.0 (edge v7): mais os trechos do site da revisao 2 (a revisao 1 nao tem a coluna: a 028 caso 14 prova os dois lados)
+  eq([...edge.CHAVES_SO_LEITURA].sort(), [...edge.CHAVES_SITE, "porte", "trechos_site"].sort());
+  // a mesma linha com o Porte de antes da 053 (so a faixa) e com o de hoje: o p_rows e IGUAL
+  const hoje = LINHA({ porte: "11-50 funcionários (12 pessoas no LinkedIn) - abaixo do mínimo de 200 funcionários (Brasil)" });
+  const antes = LINHA({ porte: "11-50 funcionários" });
+  const rows = [];
+  for (const l of [hoje, antes]) {
+    const db = makeDb({ arquivo: enc(edge.toCsv(edge.COLUNAS_REVISAO, [l])) });
+    const r = await call(IMP);
+    eq([r.status, r.body.ok, r.body.colunas_so_leitura.includes("porte")], [200, true, true]);
+    rows.push(calls(db, "ob_cx_apply_review")[0].args.p_rows[0].campos);
+  }
+  eq(rows[0], rows[1], "o texto do Porte chegou ao banco");
+  ok(!("porte" in rows[0]), "porte nos campos");
+  // as colunas de leitura de antes (cargo, empresa, industria...) seguem indo: o banco as compara como sempre
+  eq([rows[0].cargo, rows[0].industria], ["Diretor de TI", "Serviços"]);
+  // planilha sem a coluna Porte: importa igual
+  const sem = edge.lerPlanilha(enc(`#id,Nota\r\n${ID1},77\r\n`));
+  eq([sem.ok, sem.colunas_so_leitura], [true, []]);
 });
 
 console.log(`\n${pass} ok, ${fails.length} falhas`);

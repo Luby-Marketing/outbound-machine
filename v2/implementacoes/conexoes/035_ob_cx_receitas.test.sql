@@ -18,6 +18,20 @@
 -- Como rodar: no envelope de md5 do README (execute_sql) ou colado no SQL Editor. Fixture SINTETICA (conta de teste
 -- em li_senders, rodadas pela RPC, prefixo zzt35) e TERMINA SEMPRE EM `raise exception`: o placar sai na mensagem e
 -- tudo volta atras. Nao remove linha nenhuma. Nenhuma chamada externa sai daqui. Rodar FORA de minuto par.
+--
+-- 21/10/2026 (tarefa 1.0 de prd-site-empresa-e-ofertas, 039c): o upsert do catalogo passou ao FORMATO 2. Mudaram a
+-- linha dele em c_rpcs, o bloco do upsert em c_rec (o que a receita §2 vai trazer na 8.0) e os placeholders novos
+-- (<setor da lista>, <MERCADO>, <funcionarios>, <perfil|empresa|site>, <forte|medio>), trocados por valores validos
+-- ANTES da troca generica - um setor 'suite-035' seria recusado (setor_fora_da_lista). No review da 1.0 a receita
+-- (§0/§1/§2) foi adiantada para o formato 2 e o bloco 3 (o catalogo) passou a listar as colunas novas: o elo byte a
+-- byte da 036 voltou a fechar.
+--
+-- 26/10/2026 (tarefa 8.0 de prd-site-empresa-e-ofertas, plugin 0.7.1): a receita ganhou a leitura do site - as listas fechadas do
+-- catalogo (setores e paises, §1), o kick que acorda a leitura dos sites depois do "sim", a RPC nova que religa a leitura parada
+-- (`ob_cx_site_retomar`, 054) e o cancelamento do resto dela (`ob_cx_site_cancel`, 042b), os tres na §4. c_rpcs vai a 20, c_rec a 21
+-- (os 4 blocos novos no FIM do array: os indices de antes nao mudam). O kick roda com o lease do worker TOMADO na fixture (volta
+-- atras): ele devolve sem trabalho ou worker_em_voo e nunca le o Vault nem chama a rede. E o md5 do ob_tick em c_vivos e o de
+-- hoje: mudou em 21/10 18:43 UTC pela frente do motor (`motor/ob_tick_trava_confere_selecao.sql`), nao por esta feature.
 -- =============================================================================
 do $suite$
 declare
@@ -25,7 +39,7 @@ declare
 
   -- >>> A TABELA §0 DA RECEITA (a 036 prova que e o mesmo conjunto, linha a linha)
   c_rpcs constant text[] := array[
-    'ob_offers_luby_upsert(p_id text, p_name text, p_resolve text, p_para_quem text, p_sinais text[], p_contraindicacoes text[], p_by text, p_dry_run boolean)',
+    'ob_offers_luby_upsert(p_id text, p_name text, p_resolve text, p_setores text[], p_porte_minimo jsonb, p_cargos_decidem text[], p_cargos_influenciam text[], p_sinais jsonb, p_contraindicacoes text[], p_mercados text[], p_by text, p_dry_run boolean)',
     'ob_offers_luby_disable(p_id text, p_by text, p_dry_run boolean)',
     'ob_cx_round_create(p_account text, p_offer_id text, p_language text, p_budget_usd numeric, p_created_by text, p_cut_score integer, p_dry_run boolean)',
     'ob_cx_enrich_plan(p_round_id uuid)',
@@ -39,7 +53,12 @@ declare
     'ob_cx_sync_supressao(p_round_id uuid, p_actor text, p_dry_run boolean)',
     'ob_copy_fixa_status(p_campaign_id uuid)',
     'ob_cx_activate(p_round_id uuid, p_actor text, p_dry_run boolean)',
-    'ob_cx_nao_contatar(p_round_id uuid, p_linkedin_url text, p_actor text, p_dry_run boolean)'];
+    'ob_cx_nao_contatar(p_round_id uuid, p_linkedin_url text, p_actor text, p_dry_run boolean)',
+    'ob_cx_setores()',
+    'ob_cx_mercados()',
+    'ob_cx_site_kick(p_secret_name text)',
+    'ob_cx_site_retomar(p_round_id uuid, p_actor text, p_dry_run boolean)',
+    'ob_cx_site_cancel(p_round_id uuid, p_actor text, p_dry_run boolean)'];
 
   -- >>> OS BLOCOS ```sql DA RECEITA (menos o do Vault), byte a byte - a 036 confere
   c_rec text[] := array[
@@ -55,7 +74,8 @@ $rec$select s.unipile_account_id, s.display_name, s.market, s.active, s.daily_me
   from li_senders s left join li_market_config m on m.market = s.market
  where s.active
  order by s.display_name;$rec$,
-$rec$select id, name, version, active, resolve, para_quem, sinais, contraindicacoes, updated_by, updated_at
+$rec$select id, name, version, active, resolve, setores, porte_minimo, cargos_decidem, cargos_influenciam,
+       sinais_v2 as sinais, contraindicacoes, mercados, updated_by, updated_at
   from ob_offers_luby
  order by active desc, name;$rec$,
 $rec$select s.round_id, s.conta, s.oferta, s.language, s.phase, s.idade_da_fase, s.created_by, s.created_at,
@@ -66,8 +86,11 @@ $rec$select s.round_id, s.conta, s.oferta, s.language, s.phase, s.idade_da_fase,
  order by s.created_at desc;$rec$,
 $rec$select ob_offers_luby_upsert(
   p_id => '<id-minusculo-com-hifen>', p_name => '<nome>', p_resolve => '<o que resolve>',
-  p_para_quem => '<para quem>', p_sinais => array['<sinal 1>', '<sinal 2>'],
-  p_contraindicacoes => array['<contraindicação 1>'], p_by => '<quem pediu>', p_dry_run => true);$rec$,
+  p_setores => array['<setor da lista>'], p_porte_minimo => '{"<MERCADO>": <funcionarios>}'::jsonb,
+  p_cargos_decidem => array['<cargo que decide>'], p_cargos_influenciam => array['<cargo que influencia>'],
+  p_sinais => '[{"texto": "<sinal>", "onde": "<perfil|empresa|site>", "peso": "<forte|medio>"}]'::jsonb,
+  p_contraindicacoes => array['<contraindicação 1>'], p_mercados => array['<MERCADO>'],
+  p_by => '<quem pediu>', p_dry_run => true);$rec$,
 $rec$select ob_offers_luby_disable(p_id => '<id>', p_by => '<quem pediu>', p_dry_run => true);$rec$,
 $rec$select ob_cx_round_create(
   p_account => '<unipile_account_id>', p_offer_id => '<id da oferta>', p_language => '<pt-BR|en-US>',
@@ -85,18 +108,32 @@ select ob_copy_fixa_status('<CAMPAIGN_ID>');$rec$,
 $rec$select ob_cx_sync_supressao(p_round_id => '<ROUND_ID>', p_actor => '<quem pediu>', p_dry_run => true);$rec$,
 $rec$select ob_cx_activate(p_round_id => '<ROUND_ID>', p_actor => '<quem disse sim>', p_dry_run => true);$rec$,
 $rec$UPDATE ob_campaigns SET status = 'paused' WHERE id = '<CAMPAIGN_ID>';$rec$,
-$rec$select ob_cx_nao_contatar(p_round_id => '<ROUND_ID>', p_linkedin_url => '<link do perfil>', p_actor => '<quem pediu>', p_dry_run => true);$rec$];
+$rec$select ob_cx_nao_contatar(p_round_id => '<ROUND_ID>', p_linkedin_url => '<link do perfil>', p_actor => '<quem pediu>', p_dry_run => true);$rec$,
+$rec$select s.ordem, s.codigo, public.ob_cx_setor_legivel(s.codigo) as setor
+  from unnest(public.ob_cx_setores()) with ordinality as s(codigo, ordem)
+ order by s.ordem;
+select m.key as codigo, public.ob_cx_pais_legivel(m.key) as pais
+  from jsonb_each(public.ob_cx_mercados()) m
+ order by 2;$rec$,
+$rec$select public.ob_cx_site_kick();$rec$,
+$rec$select ob_cx_site_retomar(p_round_id => '<ROUND_ID>', p_actor => '<quem disse sim>', p_dry_run => true);$rec$,
+$rec$select ob_cx_site_cancel(p_round_id => '<ROUND_ID>', p_actor => '<quem disse sim>', p_dry_run => true);$rec$];
 
   -- o que cada bloco tem de dar NA FIXTURE (OK = executou; 22023 = recusa nomeada da propria RPC, que prova que
   -- nome e parametros resolveram). Qualquer outro SQLSTATE (42883 funcao/parametro, 42703 coluna, 42P01 tabela,
   -- 42601 sintaxe) reprova.
   c_esperado constant text[] := array['OK','OK','OK','OK','OK','OK','OK','fase_invalida','fase_invalida','cartao_inexistente',
-                                      'fase_invalida','OK','OK','OK','OK','OK','OK'];
+                                      'fase_invalida','OK','OK','OK','OK','OK','OK',
+                                      -- 8.0: as listas; o kick (sem trabalho / worker_em_voo); religar a rodada construida (fora de
+                                      -- enriquecendo); cancelar o resto do site dela (sem job: zero cancelados)
+                                      'OK','OK','fase_invalida','OK'];
 
   -- os corpos VIVOS que as RPCs da 8.0 leem (md5 de prosrc em 16/10, antes da 033): nenhum pode ter mudado.
   -- (o md5 de TODAS as funcoes fora de ob_cx_* deixou de servir: as 13:11 UTC entrou uma funcao de outra frente.)
+  -- 8.0: o ob_tick e o de hoje (066a986c...; era c2445bab... ate 21/10 18:43 UTC, quando a frente do motor aplicou
+  -- ob_tick_trava_confere_selecao - nao foi esta feature)
   c_vivos constant text[] := array[
-    'ob_tick:c2445bab260ced0b2e0de57fb0df615c', 'ob_load_campaign:1e0133f61a3a67a3afb3472302142fd0',
+    'ob_tick:066a986c4aecb2dc61daae7a534b951c', 'ob_load_campaign:1e0133f61a3a67a3afb3472302142fd0',
     'ob_copy_fixa_status:6dd89c83f7c7e73a58886f6a344df667', 'ob_is_suppressed:d2df93c8cba67ad8403b2879f73dac96',
     'ob_cx_recheck:5e60691810bcc4c28e2fa900dc92f66a', 'ob_cx_sync_supressao:71ef2d5d1f92bb9da17c4615954ccf6a',
     'ob_cx_build_campaign_exec:6a1262f5a269ed176fd2af9dfc1f90b9', 'ob_cx_status:cb9e2bf9ba67f600d6533b99f7eb6064'];
@@ -228,6 +265,16 @@ begin
   update public.ob_cx_rounds set copy_toques = 2, copy_char_limit = 600, phase = 'copy' where id = v_r3;
   perform pg_temp._t35_item(v_r3, v_acc, 'zzt35-c', v_t1, v_t2);
   update public.ob_cx_rounds set phase = 'revisao2' where id = v_r3;
+  -- 8.0: o lease do worker tomado (volta atras no fim): o kick do bloco da receita devolve sem_trabalho ou worker_em_voo, nunca
+  -- le o Vault nem chama a rede
+  -- m12 do review da 8.0: com uma leitura do site de verdade andando (lease valido), a suite NAO toma a linha global do worker
+  -- (seguraria a claim e o release da edge viva por ~20 s): aborta antes, com o motivo
+  if exists (select 1 from public.ob_cx_site_worker w where w.id = 1 and w.lease_ate > now()) then
+    raise exception 'ABORTADA SEM RODAR: ha uma leitura do site em andamento (lease do worker valido ate %) - rode a 035 depois dela',
+      (select w.lease_ate from public.ob_cx_site_worker w where w.id = 1);
+  end if;
+  update public.ob_cx_site_worker set worker_id = gen_random_uuid(), lease_ate = now() + interval '10 minutes' where id = 1;
+  if not found then raise exception 'FIXTURE: sem a linha do worker da leitura do site'; end if;
   v_j := public.ob_cx_build_campaign(v_r, '{"toques":2,"intervalo_dias_uteis":4}'::jsonb, '[TESTE] zzt35 conexões', 'suite-035', false);
   v_cid := (v_j->>'campaign_id')::uuid;
   if v_cid is null or v_j->>'acao' <> 'construida' then
@@ -243,7 +290,7 @@ begin
        and p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' = v_got;
     if v_n <> 1 then raise exception 'FALHOU %: % (achei %)', v_caso, v_got, v_n; end if;
   end loop;
-  if cardinality(c_rpcs) <> 15 then raise exception 'FALHOU %: a lista tem % RPCs, esperava 15', v_caso, cardinality(c_rpcs); end if;
+  if cardinality(c_rpcs) <> 20 then raise exception 'FALHOU %: a lista tem % RPCs, esperava 20', v_caso, cardinality(c_rpcs); end if;
   v_ok := v_ok + 1;
 
   -- ============================ 02 dry_run padrao true ============================
@@ -258,7 +305,7 @@ begin
       raise exception 'FALHOU %: % nao simula por padrao', v_caso, v_got;
     end if;
   end loop;
-  if v_n <> 11 then raise exception 'FALHOU %: % RPCs com p_dry_run, esperava 11', v_caso, v_n; end if;
+  if v_n <> 13 then raise exception 'FALHOU %: % RPCs com p_dry_run, esperava 13', v_caso, v_n; end if;
   v_ok := v_ok + 1;
 
   -- ============================ 03 blindagem das duas novas ============================
@@ -278,7 +325,7 @@ begin
 
   -- ============================ 04 os blocos da receita executam como escritos ============================
   v_caso := '04 cada bloco sql da receita executa como escrito (so os placeholders trocados) e da o esperado';
-  if cardinality(c_rec) <> cardinality(c_esperado) or cardinality(c_rec) <> 17 then
+  if cardinality(c_rec) <> cardinality(c_esperado) or cardinality(c_rec) <> 21 then
     raise exception 'FALHOU %: % blocos e % esperados', v_caso, cardinality(c_rec), cardinality(c_esperado);
   end if;
   for v_i in 1 .. cardinality(c_rec) loop
@@ -296,8 +343,18 @@ begin
     v_sql := replace(v_sql, '<N>', '2');
     v_sql := replace(v_sql, '<D>', '4');
     v_sql := replace(v_sql, '<link do perfil>', 'https://www.linkedin.com/in/zzt35-a/');
+    -- formato 2 do catalogo (039c): valores validos, antes da troca generica
+    v_sql := replace(v_sql, '<setor da lista>', 'software_produto');
+    v_sql := replace(v_sql, '<MERCADO>', 'BR');
+    v_sql := replace(v_sql, '<funcionarios>', '200');
+    v_sql := replace(v_sql, '<perfil|empresa|site>', 'perfil');
+    v_sql := replace(v_sql, '<forte|medio>', 'forte');
     v_sql := regexp_replace(v_sql, '<[^<>]*>', 'suite-035', 'g');   -- os textos livres (<nome>, <quem pediu>, ...)
     v_got := pg_temp._t35_desfaz(v_sql);
+    -- 8.0: o kick nao pode ter chamado a edge (o worker esta tomado na fixture)
+    if v_sql like '%ob_cx_site_kick()%' and public.ob_cx_site_kick() ->> 'chamado' <> 'false' then
+      raise exception 'FALHOU %: o kick chamaria a edge com o worker tomado', v_caso;
+    end if;
     if c_esperado[v_i] = 'OK' and v_got not like 'OK%' then
       raise exception 'FALHOU %: bloco % deveria executar e deu %', v_caso, v_i, v_got;
     end if;
@@ -520,8 +577,9 @@ begin
   select count(*) into v_n
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname not like 'ob\_cx\_%'
-     and (p.prosrc like '%ob_cx_activate%' or p.prosrc like '%ob_cx_nao_contatar%');
-  v_n := v_n + (select count(*) from cron.job where command like '%ob_cx_activate%' or command like '%ob_cx_nao_contatar%');
+     and (p.prosrc like '%ob_cx_activate%' or p.prosrc like '%ob_cx_nao_contatar%' or p.prosrc like '%ob_cx_site_retomar%');
+  v_n := v_n + (select count(*) from cron.job where command like '%ob_cx_activate%' or command like '%ob_cx_nao_contatar%'
+                                                 or command like '%ob_cx_site_retomar%');
   if v_n <> 0 then raise exception 'FALHOU %: % chamador(es) fora da feature', v_caso, v_n; end if;
   v_ok := v_ok + 1;
 

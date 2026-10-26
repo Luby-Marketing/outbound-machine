@@ -9,6 +9,10 @@
 // a classificacao dos erros com a natureza, o custo (usage.cost ou estimado para cima), o teto de tempo e LGPD.
 // Sem rede.
 //
+// v8 (6.0 de prd-site-empresa-e-ofertas, 22/10): casos 25-29 - o PONTEIRO dos prompts (ob_cx_prompts_vigentes, lido antes
+// de reservar, sem id padrao) e o SITE na barreira da nota (o trecho e lastro e vale no campo 'site'; o fato do gancho, o
+// motivo e o trecho com nome de pessoa nao; a nota e o juiz veem so o lastro).
+//
 // Rodar:  node 020_ob_cx_ai.unit.test.mjs          (OB_CX_AI_SRC=<arquivo> roda contra um mutante)
 // =============================================================================
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
@@ -88,6 +92,25 @@ const PROMPT_JUIZ = "Liste o que nao tem lastro.\nPESSOA:\n{{pessoa}}\nJUSTIFICA
 const BOA = { nota: 82, justificativa: "Chief Technology Officer da Zzt Sistemas, com COBOL e Java nas competências.",
               evidencias: [{ campo: "cargo", valor: "Chief Technology Officer" }, { campo: "competencia", valor: "COBOL" }] };
 const v = (o) => edge.barreira(typeof o === "string" ? o : JSON.stringify(o), PESSOA, OFERTA, UNIVERSO);
+// v8 (6.0 de prd-site-empresa-e-ofertas): o ponteiro da 048 e a pessoa COM o site (o objeto da 049; v9: a 051 ja nao manda o
+// fato, mas a fixture o mantem para provar que a edge tambem o tira)
+const PONTEIRO = { score: "ob_cx_score_v2", score_juiz: "ob_cx_score_juiz_v1", voz: "ob_cx_voice_v1", copy: "ob_cx_copy_v2", copy_juiz: "ob_cx_copy_juiz_v2" };
+const FATO_SO = "FATO-PARAFRASEADO-Joinville";
+const PESSOA_SITE = {
+  ...PESSOA,
+  empresa: { ...PESSOA.empresa, mercado: "BR", site: {
+    setor: { valor: "servicos_financeiros", trecho: "Somos uma financeira com operação própria", url: "https://www.zzt.com.br/" },
+    vende: { valor: "servico", trecho: "crédito e cartões para empresas", url: "https://www.zzt.com.br/" },
+    bom_alvo: "sim",
+    oferta: { aderencia: "alta", evidencias: [{ trecho: "nosso core bancário roda em mainframe desde 1998", url: "https://www.zzt.com.br/ti" }] },
+    ganchos: [
+      { fato: `${FATO_SO} - a empresa e lider nacional`, trecho: "abrimos a filial de Maringá em 2025", url: "https://www.zzt.com.br/noticias" },
+      { fato: "Fala do diretor", trecho: "segundo o diretor Carlos Pereira da Silva, a meta é dobrar", url: "https://www.zzt.com.br/sobre" },
+    ],
+    motivo: "MOTIVO-QUE-NAO-E-FATO",
+  } },
+};
+const vs = (o) => edge.barreira(typeof o === "string" ? o : JSON.stringify(o), PESSOA_SITE, OFERTA, UNIVERSO);
 
 // ── 5. banco falso ------------------------------------------------------------
 function makeDb({ rpc = {}, prompt = PROMPT, promptJuiz = PROMPT_JUIZ, config = { llm_model: "anthropic/claude-haiku-5.5", temperature: 0, active: true }, itens = [I1, I2] } = {}) {
@@ -111,6 +134,8 @@ function makeDb({ rpc = {}, prompt = PROMPT, promptJuiz = PROMPT_JUIZ, config = 
     },
     ob_cx_score_finish: () => ({ data: { fase: "pontuada", corte: 70, passaram: 2, cortados_por_nota: 0 } }),
     ob_cx_score_universo: () => ({ data: UNIVERSO }),
+    // v8 (6.0 de prd-site-empresa-e-ofertas): o ponteiro dos prompts (048); o banco falso entrega o prompt por id
+    ob_cx_prompts_vigentes: () => ({ data: PONTEIRO }),
     ob_cx_ai_cost_record: (a) => ({ data: { cobrado_usd: a.p_cost_usd } }),
   };
   const sb = {
@@ -575,6 +600,110 @@ await t("24 norm/contem: acento, caixa e pontuacao fora; so palavra inteira casa
   ok(edge.contem("chief technology officer", "technology officer"));
   ok(!edge.contem("javascript", "java"), "pedaco de palavra nao casa");
   ok(!edge.contem("x", ""), "agulha vazia nao casa");
+});
+
+// ============================ v8: o ponteiro e o site (6.0 de prd-site-empresa-e-ofertas) ============================
+await t("25 ponteiro: os prompts da nota e do juiz vem de ob_cx_prompts_vigentes (lido uma vez, ANTES de reservar); a resposta diz quais", async () => {
+  const db = makeDb(); makeOr(() => chat(BOA));
+  const r = await call(SCORE);
+  eq([r.status, r.body.ok, r.body.prompts], [200, true, { nota: "ob_cx_score_v2", juiz: "ob_cx_score_juiz_v1" }]);
+  eq(calls(db, "ob_cx_prompts_vigentes").length, 1, "uma leitura do ponteiro por chamada");
+  eq(db.calls.findIndex((c) => c.name === "ob_cx_prompts_vigentes") < db.calls.findIndex((c) => c.name === "ob_cx_score_claim"), true, "antes de reservar");
+  eq(db.selects.filter((q) => q.table === "prompts").map((q) => q.filtros.find(([c]) => c === "id")[1]), ["ob_cx_score_v2", "ob_cx_score_juiz_v1"]);
+});
+
+await t("26 ponteiro sem o uso, com id fora do padrao ou ilegivel = prompt_ausente; ponteiro com erro de banco = nomeado - nada reservado, nenhum id padrao", async () => {
+  for (const [ponteiro, uso] of [[{ ...PONTEIRO, score: undefined }, "score"], [{ ...PONTEIRO, score_juiz: "x; drop" }, "score_juiz"], [null, "score"], [[1, 2], "score"]]) {
+    const db = makeDb({ rpc: { ob_cx_prompts_vigentes: () => ({ data: ponteiro }) } }); const seen = makeOr(() => chat(BOA));
+    const r = await call(SCORE);
+    eq([r.status, r.body.motivo, r.body.detalhe?.uso], [500, "prompt_ausente", uso], JSON.stringify(ponteiro));
+    eq([calls(db, "ob_cx_score_claim").length, seen.reqs.length, db.selects.length], [0, 0, ponteiro?.score ? 2 : 0]);
+  }
+  const db = makeDb({ rpc: { ob_cx_prompts_vigentes: () => ({ error: { code: "42883", message: "function ob_cx_prompts_vigentes() does not exist" } }) } });
+  const r = await call(SCORE);
+  eq([r.status, r.body.motivo, r.body.natureza, calls(db, "ob_cx_score_claim").length], [500, "db_erro", "configuracao", 0]);
+});
+
+await t("27 site na barreira da nota: o TRECHO e lastro (campo 'site', e na frase); o FATO do gancho, o motivo e o trecho com nome de pessoa NAO", async () => {
+  const BASE = { nota: 80, justificativa: "Chief Technology Officer da Zzt Sistemas.", evidencias: [{ campo: "cargo", valor: "Chief Technology Officer" }] };
+  ok((edge.CAMPOS).includes("site"), "site entra em CAMPOS (e no enum do esquema)");
+  ok(JSON.stringify(edge.esquema()).includes('"site"'));
+  eq(vs({ ...BASE, evidencias: [{ campo: "site", valor: "core bancário roda em mainframe desde 1998" }] }).resultado, "ok", "evidencia da aderencia");
+  eq(vs({ ...BASE, evidencias: [{ campo: "site", valor: "abrimos a filial de Maringá em 2025" }] }).resultado, "ok", "trecho de gancho");
+  eq(vs({ ...BASE, evidencias: [{ campo: "site", valor: "Somos uma financeira" }] }).resultado, "ok", "trecho do setor");
+  eq(vs({ ...BASE, evidencias: [{ campo: "site", valor: FATO_SO }] }).motivo, "evidencia_sem_lastro", "o fato do gancho nao prova nada");
+  eq(vs({ ...BASE, evidencias: [{ campo: "site", valor: "MOTIVO-QUE-NAO-E-FATO" }] }).motivo, "evidencia_sem_lastro", "chave fora da lista (motivo) nao e lastro");
+  eq(vs({ ...BASE, evidencias: [{ campo: "site", valor: "Carlos Pereira da Silva" }] }).motivo, "evidencia_sem_lastro", "trecho com cargo + nome de pessoa nao e lastro");
+  eq(vs({ ...BASE, evidencias: [{ campo: "industria", valor: "core bancário" }] }).motivo, "evidencia_sem_lastro", "trecho do site nao vale como industria");
+  eq(vs({ ...BASE, justificativa: "Chief Technology Officer da Zzt Sistemas, que abriu filial em Maringá em 2025." }).resultado, "ok", "Maringa e 2025 estao no trecho");
+  eq(vs({ ...BASE, justificativa: "Chief Technology Officer da Zzt Sistemas, com mainframe desde 1998 pelo site." }).resultado, "ok", "trecho da aderencia");
+  eq(vs({ ...BASE, justificativa: "Chief Technology Officer da Zzt Sistemas, empresa de Joinville." }).motivo, "termo_sem_lastro", "Joinville so no FATO");
+  eq(v({ ...BASE, justificativa: "Chief Technology Officer da Zzt Sistemas, que abriu filial em Maringá em 2025." }).motivo, "termo_sem_lastro", "sem o site, nada disso tem lastro");
+});
+
+await t("28 a NOTA e o JUIZ recebem o LASTRO da pessoa: o site com os trechos, sem o fato do gancho, sem o motivo e sem o trecho com nome de pessoa", async () => {
+  makeDb({ rpc: { ob_cx_score_claim: (a) => a.p_dry_run ? { data: {} } : { data: { fase: "triada", claim_id: CLAIM, a_pontuar: 1, em_voo: 0, oferta: OFERTA, itens: [{ item_id: I1, pessoa: PESSOA_SITE }] } } } });
+  const seen = makeOr(() => chat(BOA));
+  const r = await call({ ...SCORE, limite: 1 });
+  eq([r.status, seen.reqs.length, seen.juiz.length], [200, 1, 1]);
+  for (const q of [seen.reqs[0], seen.juiz[0]]) {
+    const txt = q.body.messages[0].content;
+    ok(txt.includes("abrimos a filial de Maringá em 2025") && txt.includes("mainframe desde 1998") && txt.includes("Somos uma financeira"), "o trecho vai");
+    ok(!txt.includes(FATO_SO) && !txt.includes("MOTIVO-QUE-NAO-E-FATO") && !txt.includes("Carlos Pereira"), "fato, motivo e nome de pessoa nao vao");
+    ok(!txt.includes("zzt.com.br"), "v9: nem a URL (o caminho dela virava lastro - X4 do review da 6.0)");
+  }
+});
+
+await t("29 paraLastro: lista fechada de chaves, idempotente, nao mexe na pessoa sem site nem no objeto original", async () => {
+  const l = edge.paraLastro(PESSOA_SITE);
+  eq(Object.keys(l.empresa.site), ["setor", "vende", "bom_alvo", "oferta", "ganchos"]);
+  eq(l.empresa.site.ganchos, [{ trecho: "abrimos a filial de Maringá em 2025" }], "v9: so o trecho (sem o fato e sem a URL)");
+  eq(edge.paraLastro(l), l, "idempotente");
+  eq(edge.paraLastro(PESSOA), PESSOA, "sem site, a mesma pessoa");
+  ok(PESSOA_SITE.empresa.site.ganchos[0].fato.includes(FATO_SO), "o original nao muda");
+  ok(edge.temPessoa("o CEO João Silva disse") && !edge.temPessoa("o CEO disse que a meta") && !edge.temPessoa("Banco Central do Brasil"));
+  const doCampo = edge.textosDoCampo(PESSOA_SITE, "site").join(" | ");
+  ok(doCampo.includes("Maringá") && !doCampo.includes(FATO_SO) && !doCampo.includes("MOTIVO") && !doCampo.includes("Carlos"), "o campo site, mesmo com a pessoa inteira, so tem o lastro");
+});
+
+// ============================ v9: o review da 6.0 (M2-X4, m6, m2) ============================
+const PESSOA_URL = { ...PESSOA, empresa: { ...PESSOA.empresa, site: { ganchos: [
+  { fato: "Lancou a Linha Quiosque Digital", trecho: "a nova linha traz melhorias nos modelos atuais", url: "https://www.zzt.com.br/2021-Linha-Quiosque-Digital" }] } } };
+await t("30 X4 do review da 6.0: o caminho da URL do gancho NAO e lastro - nem como evidencia 'site', nem na frase; o trecho segue valendo", async () => {
+  const vu = (o) => edge.barreira(JSON.stringify(o), PESSOA_URL, OFERTA, UNIVERSO);
+  const BASE = { nota: 80, justificativa: "Chief Technology Officer da Zzt Sistemas.", evidencias: [{ campo: "cargo", valor: "Chief Technology Officer" }] };
+  eq(vu({ ...BASE, evidencias: [{ campo: "site", valor: "2021 Linha Quiosque Digital" }] }).motivo, "evidencia_sem_lastro", "evidencia pela URL");
+  eq(vu({ ...BASE, justificativa: "Chief Technology Officer da Zzt Sistemas, com a Linha Quiosque Digital de 2021." }).motivo, "termo_sem_lastro", "frase pela URL");
+  eq(vu({ ...BASE, evidencias: [{ campo: "site", valor: "a nova linha traz melhorias" }] }).resultado, "ok", "o trecho");
+  eq(JSON.stringify(edge.paraLastro(PESSOA_URL)).includes("zzt.com.br"), false, "nenhuma URL no lastro");
+});
+
+await t("31 m6 do review da 6.0: codigo interno na justificativa reprova (snake_case, campo do objeto, o 'nivel' da aderencia, bom alvo, gancho, aderencia)", async () => {
+  for (const j of ["Chief Technology Officer da Zzt Sistemas, o site mostra o setor software_produto.",
+                   "Chief Technology Officer da Zzt Sistemas, o site mostra oferta de nível médio.",
+                   "Chief Technology Officer da Zzt Sistemas, pelo empresa.site encaixa.",
+                   "Chief Technology Officer da Zzt Sistemas, bom alvo pelo site.",
+                   "Chief Technology Officer da Zzt Sistemas, com um gancho do site.",
+                   "Chief Technology Officer da Zzt Sistemas, com aderência alta à oferta."]) {
+    eq(v({ ...BOA, justificativa: j }).motivo, "codigo_na_frase", j);
+  }
+  eq(v(BOA).resultado, "ok", "a frase comum passa");
+});
+
+await t("32 m2 do review da 6.0: o id do ponteiro tem o PREFIXO do uso - nota apontando para prompt de copy, de juiz ou com sufixo = prompt_ausente, nada reservado", async () => {
+  for (const [ponteiro, uso] of [[{ ...PONTEIRO, score: "ob_cx_copy_v2" }, "score"], [{ ...PONTEIRO, score: "ob_cx_score_juiz_v1" }, "score"],
+                                 [{ ...PONTEIRO, score_juiz: "ob_cx_score_v3" }, "score_juiz"], [{ ...PONTEIRO, score: "ob_cx_score_v3_rascunho" }, "score"]]) {
+    const db = makeDb({ rpc: { ob_cx_prompts_vigentes: () => ({ data: ponteiro }) } }); const seen = makeOr(() => chat(BOA));
+    const r = await call(SCORE);
+    eq([r.status, r.body.motivo, r.body.detalhe?.uso, calls(db, "ob_cx_score_claim").length, seen.reqs.length], [500, "prompt_ausente", uso, 0, 0], JSON.stringify(ponteiro));
+  }
+});
+
+await t("33 m2 do review da 6.0: cada resultado do lote leva os prompts usados (o apply da 052b os grava no evento pontuacao_lote)", async () => {
+  const db = makeDb(); makeOr(() => chat(BOA));
+  await call(SCORE);
+  const rs = calls(db, "ob_cx_score_apply").flatMap((c) => c.args.p_results);
+  eq([rs.length, [...new Set(rs.map((x) => JSON.stringify(x.prompts)))]], [2, [JSON.stringify({ score: "ob_cx_score_v2", score_juiz: "ob_cx_score_juiz_v1" })]]);
 });
 
 console.log(`\n${pass} ok, ${fails.length} falhas`);

@@ -14,7 +14,7 @@ um perfil numa campanha de mensagens revisada por ele.
 | `/campanha-status` | `status-campanha-outbound` | Report de andamento (só leitura): funil real por canal, enrollments, erros, taxas. |
 | `/bloqueio` | `bloqueio-empresas` | Mantém a lista de empresas que **não** devem ser prospectadas: bloquear · liberar · consultar. Ao bloquear, varre quem daquela empresa já está em campanha e oferece parar. |
 | `/engajamento` | `engajamento` | Rotina de engajamento no LinkedIn: curtir/reagir nas publicações do próprio lead para aquecê-lo. Criar (parada → carga → **resumo de segurança** → no ar), status, editar e parar. |
-| `/gerar-campanha-conexoes` | `campanha-conexoes` | Campanha a partir das **conexões de 1º grau** de um perfil, cruzadas com **uma oferta** do catálogo: lê a rede, lê os perfis sem usar a conta (custo e tempo antes), tira quem não pode entrar, dá nota, **planilha 1** (quem serve) → cartão de voz → mensagens → **planilha 2** (o que vai ser dito) → campanha pausada → resumo → "sim" → no ar. Também mantém o **catálogo de ofertas**. |
+| `/gerar-campanha-conexoes` | `campanha-conexoes` | Campanha a partir das **conexões de 1º grau** de um perfil, cruzadas com **uma oferta** do catálogo: lê a rede, lê os perfis sem usar a conta e **o site da empresa** de cada um (custo e tempo antes), tira quem não pode entrar, dá nota, **planilha 1** (quem serve) → cartão de voz → mensagens → **planilha 2** (o que vai ser dito) → campanha pausada → resumo → "sim" → no ar. Também mantém o **catálogo de ofertas**. |
 | `/cold-call [br\|us]` | `lista-cold-call` | Lista de ligação do comercial: quem deu sinal **real** de interesse nas campanhas nos últimos 30 dias, do mais quente ao mais frio, com telefone e motivo. Resumo → planilha ou painel (arquivos na sua máquina) → com o seu "sim", registra a lista como entregue. |
 
 As skills também disparam por linguagem natural (ex.: "criar uma campanha de LinkedIn", "subir mais leads na
@@ -63,7 +63,8 @@ sem as duas:
 
 - **Ler a rede não visita ninguém**, e a leitura dos perfis é feita **sem a sessão da conta**: ninguém é
   notificado e os limites do LinkedIn do perfil ficam intactos. Antes de ler, a skill diz **quanto custa e
-  quanto tempo leva**; há um teto de gasto por análise.
+  quanto tempo leva**; há um teto de gasto por análise, que limita **a leitura dos perfis e dos sites** — a nota e as
+  mensagens não param nele (o custo de cada uma é mostrado antes de rodar).
 - **A planilha vai e volta como arquivo** (Google Sheets, CSV com vírgula), lida pelo servidor — nunca colada na
   conversa. O arquivo é apagado do servidor depois de aplicado; a cópia no Drive e no computador é do usuário.
 - **Quem pediu para não ser contatado, empresa bloqueada e quem já entrou na mesma oferta** ficam de fora antes
@@ -73,12 +74,41 @@ sem as duas:
   acaba — e **a conferência das mensagens** (três números). A ativação confere tudo de novo no banco.
 - A análise **pode ser retomada** em outro dia, de onde parou.
 
+**Desde a v0.7.1 — o site da empresa** (`prd-site-empresa-e-ofertas`):
+
+- **No mesmo "sim" da leitura dos perfis**, a skill lê também o **site da empresa** de cada conexão: o que ela faz, se é
+  **concorrente** da Luby, se é **bom alvo** e quais ofertas encaixam — sempre com o trecho do site de onde veio. O custo
+  aparece numa **linha própria**, como **estimativa** (o limite é o teto), e é **somado ao mesmo teto** da análise; o teto não
+  sobe depois de criado. O site é lido uma vez por empresa e reaproveitado por até três meses. **O "sim" é sempre pedido**,
+  mesmo numa rede já lida: é ele que autoriza a leitura dos sites.
+- Se o crédito de um serviço acabar no meio, a leitura **para inteira e a skill pergunta** antes de religar; se o teto não
+  couber ou acabar, ela oferece **começar uma análise nova com teto maior** (o que ela sugere: **sem o site lido, a empresa não
+  é conferida como concorrente**) ou **seguir sem os sites que faltam**.
+- A leitura dos sites **para entre uma tentativa e outra** e só o relógio de hora em hora a acorda: a skill a acorda de novo
+  **cada vez que o usuário volta** à conversa — e nunca o prende esperando.
+- **Concorrente** (pelo site) é o **único corte automático** novo; "não é bom alvo" **só marca** — quem decide é o dono, na
+  planilha. Empresa sem site ou com o site fora do ar não conta contra ninguém.
+- As planilhas ganham **seis colunas do site** (setor, potencial cliente, concorrente, bom alvo, países, ofertas que encaixam),
+  **só de leitura** — célula vazia é "não dá para saber" —, e a planilha das mensagens ganha, **ao lado de cada mensagem**, os
+  **trechos do site** que ela pode citar, com o endereço da página e a data, para o dono conferir o que a mensagem afirma.
+- O **catálogo de ofertas** pela conversa pede setores (da lista), países, porte mínimo por país, cargos que decidem e que
+  influenciam, sinais (com onde aparecem e peso) e quando a oferta não serve — escrito como algo que se vê.
+
+> ⚠️ **Até o plugin 0.7.1 chegar ao time, não rodem `/gerar-campanha-conexoes` em rede real.** A 0.7.0 manda pular o "sim"
+> numa rede já lida — e desde a leitura do site a triagem recusa sem ele, sem a conversa saber dizer por quê —, não pergunta o
+> que fazer quando a leitura do site para, e ainda pede a oferta no formato antigo. "Chegar ao time" = o merge do PR da 0.7.1
+> **e** o `/plugin marketplace update` em cada máquina; confira com `/plugin` (a versão tem de ser **0.7.1**).
+
 > ⚠️ **Limites, ditos sem rodeio:**
 > - **Mensagem enviada no LinkedIn não volta.** Pausar segura só o que ainda não saiu.
 > - O ritmo é o **limite diário do perfil**, dividido com as campanhas que já estão no ar nele — a skill não o
 >   sobe. Uma rede de algumas centenas de pessoas com 2 mensagens leva semanas.
 > - Não lê posts nem comentários das conexões, não manda convite nem e-mail, e não usa duas ofertas na mesma
->   análise (rode outra: a leitura dos perfis é reaproveitada sem pagar de novo).
+>   análise (rode outra: a leitura dos perfis e dos sites é reaproveitada sem pagar de novo).
+> - Do site da empresa, **não usa nome de pessoa** nem blog e notícias. A leitura fica guardada num local privado só enquanto
+>   vale; o serviço que lê os sites é de terceiros e guarda as páginas públicas num cache dele.
+> - Quem a IA não conseguiu escrever sem afirmar o que o perfil e o site não dizem **fica fora da campanha** (o dono pode
+>   falar com a pessoa direto pelo LinkedIn).
 
 ### Sobre a lista de bloqueio
 A conferência acontece **sozinha** quando entram leads (nas duas skills de entrada): se alguém da lista aparecer
@@ -197,7 +227,8 @@ No Claude Code 2.1.275 ou mais novo, dá num passo só:
 `/plugin install outbound-campaigns --marketplace Luby-Marketing/outbound-machine`.
 É o caminho que o time deve usar: não exige clonar o repo nem ter um caminho específico na máquina, e as
 versões novas chegam com `/plugin marketplace update` (é preciso acesso ao repositório). Depois de atualizar,
-abra uma sessão nova: `/plugin` deve mostrar a versão **0.7.0**, e `/gerar-campanha-conexoes` passa a existir.
+abra uma sessão nova: `/plugin` deve mostrar a versão **0.7.1** (com `/gerar-campanha-conexoes` e a leitura do site da
+empresa). Com **0.7.0**, não use `/gerar-campanha-conexoes` em rede real (aviso acima).
 
 **A partir de um clone local** (se você já tem o repo na máquina): aponte para a **raiz** dele —
 `/plugin marketplace add C:/dev/Tasks/outbound_machine` —, não para `plugins/`. O manifesto do marketplace
@@ -214,7 +245,7 @@ mora em `.claude-plugin/marketplace.json` na raiz.
   **Python**, com o qual a skill confere a planilha e o painel contra o banco antes de entregar.
 - Para o `/gerar-campanha-conexoes`: o `curl` (já vem no Windows) para baixar e devolver as planilhas, e o
   **Google Sheets** (ou o Excel salvando como "CSV UTF-8") para revisá-las. O perfil precisa estar conectado ao
-  motor e ativo.
+  motor e ativo. A conexão com o banco precisa poder **gravar** (a skill autoriza e religa a leitura do site pelo banco).
 
 ## Fronteira (o que este plugin NÃO faz)
 - Não mexe na campanha **Talent Pool** que já está no ar (essa tem RUNBOOK próprio).

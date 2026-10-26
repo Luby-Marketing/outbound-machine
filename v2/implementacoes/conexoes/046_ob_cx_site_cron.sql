@@ -1,0 +1,36 @@
+-- =============================================================================
+-- 046_ob_cx_site_cron.sql
+-- Catalogo de ofertas e leitura do site das empresas  |  Tarefa 5.0, subtarefa 5.3
+-- (tasks/prd-site-empresa-e-ofertas/05_task.md)
+--
+-- O cron da leitura do site: `ob_cx_site_poll`, `35 * * * *`, chamando `ob_cx_site_kick()` SEM condicao
+-- propria. Ligado com o "sim" da dona (decisao 16 do tasks.md, 21/10/2026).
+--
+--   * O kick e quem decide (041d + 044d, v3): com trabalho (`ob_cx_site_has_work()`) e o lease do worker
+--     livre, `net.http_post` -> ob-cx-site {"action":"poll"}; sem trabalho e com Markdown a purgar
+--     (`ob_cx_site_purga_lista(1)` nao vazia), {"action":"poll","purga":true}; sem nenhum dos dois,
+--     `{chamado:false, motivo:'sem_trabalho'}` sem ler o Vault; com o worker em voo, `worker_em_voo`.
+--     Por isso o comando do cron e so o kick: nada de `where has_work`, nada de "so com rodada ativa" -
+--     o cron e o RELOGIO DA PURGA (M2 do review da 4.0, CX-119/CX-125): o Markdown vencido, invalidado
+--     pelo `ob_cx_site_reler` ou de empresa sem cache sai em no maximo um periodo (1 h) mesmo sem
+--     nenhuma rodada lendo site.
+--   * O encadeamento NAO e deste cron: o fim de um poll com trabalho solta o worker e chama o kick
+--     (`reinvocar`), e o lote seguinte sai pelo pg_net sem esperar a hora. O cron so acorda a fila (a
+--     primeira leitura depois do "sim", ou a retomada depois de um poll que parou no tempo).
+--   * Um worker por vez (CX-98): se o cron cair no meio de uma cadeia, o kick devolve `worker_em_voo`.
+--
+-- MINUTO 35 (CX-12, atualizado nesta tarefa): desde 21/10/2026 17:33 UTC o `ob_tick_linkedin` roda em
+-- `1-59/2` (todo minuto impar, dias uteis) e o `ob_tick_email` em `*/2` - nao sobra minuto livre dos
+-- ticks. O 35 continua aceitavel: o cron do site nao divide API nem tabela de envio com os ticks (fala
+-- com o crawl4ai e o OpenRouter, escreve em ob_cx_site_*), faz UMA chamada por hora pelo pg_net (que
+-- drena ~2 min depois - o que importa e quando o pg_net drena, nao o minuto do cron), e fora dele so
+-- ha os jobs de minuto em minuto do site (visitor/client_referral). Fica fora de ...9 (ob_eng_tick),
+-- ...3 (ob_drain_email), 37 (ob_li_comment_watch) e 17/27/47/57 (ob_cx_enrich_poll).
+--
+-- SEGREDO: o kick le o LI_PUSH_SECRET do Vault dentro do SQL; secret_lookup_failed (transitorio) x
+-- secret_ausente (configuracao) aparecem em cron.job_run_details.return_message com o codigo no inicio.
+--
+-- APLICADO em 2026-10-21 como ob_cx_site_v5b_cron.
+-- =============================================================================
+
+select cron.schedule('ob_cx_site_poll', '35 * * * *', 'select public.ob_cx_site_kick()');

@@ -15,10 +15,18 @@
 -- Depois do review (04_task_review.md): 2a empresa atual (M2), supressao por URL e por
 -- dominio (M3), motivo_detalhe (M4, asercao 14), site com porta/query (m4), as fontes de
 -- supressao pelo catalogo (15) e determinismo na rodada de 32 itens (06).
+-- 5.0 de prd-site-empresa-e-ofertas (047, 21/10/2026): a triagem ESPERA os sites (casos 16-18: a pendencia de
+-- ob_cx_site_pendencia - homes e deeps a criar, jobs abertos, a parada por configuracao, o "sim" cancelado) e corta
+-- empresa_concorrente na prioridade bloqueada > concorrente > opt-out (19); "nao e bom alvo" so e contado. O resultado
+-- ganhou a chave `site` (os casos 10 e 11 a conferem a parte). As rodadas novas (R6-R10) nao tocam a R1 de 32 itens.
+-- O review da 5.0 (047b, 22/10/2026): M1 - sem NENHUM "sim" a triagem RECUSA (`leitura_do_site_nao_autorizada`) quando ha
+-- empresa com site sem leitura valida: o caso 16 passou a exigir a recusa; as empresas com site da R1 entram com a leitura
+-- valida no cache (a rede "ja lida", que passa sem o "sim") e a R9 do caso 19 com o "sim" cancelado (a leitura vencida
+-- da concv nao segura). m5 - o motivo_detalhe do concorrente guarda a confianca (19). O teto que acaba no meio esta na 045 (15).
 -- =============================================================================
 do $suite$
 declare
-  c_total  constant int := 15;
+  c_total  constant int := 19;
   v_ok     int := 0;
   v_caso   text;
   v_got    text;
@@ -36,6 +44,13 @@ declare
   v_md5a text; v_md5b text;
   v_n int; v_n2 int;
   v_row record;
+  -- 5.0: uma decisao da home VALIDA (a D0 da 042) e as variantes que a triagem le
+  v_dv  jsonb := '{"versao":2,"setor":{"valor":"seguros","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"vende":{"valor":"servico","trecho":"seguro auto e residencial","url":"https://www.x.com.br/"},"publico":null,"potencial_cliente":{"valor":"sim","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"concorrente":{"valor":"nao","trecho":"seguro auto e residencial","url":"https://www.x.com.br/"},"setor_regulado":{"valor":"sim","trecho":"autorizada pela SUSEP","url":"https://www.x.com.br/"},"ti_propria":null,"sinais_legado":[{"valor":"desde 1985","trecho":"desde 1985 no mercado","url":"https://www.x.com.br/"}],"paises":[{"valor":"BR","trecho":"em todo o Brasil","url":"https://www.x.com.br/"}],"idioma_site":"pt","bom_alvo":{"valor":"sim","motivo":"setor_da_oferta","confianca":"media","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"descartados":[],"ajustes":[]}';
+  v_dconc jsonb;
+  v_dnao  jsonb;
+  v_drede jsonb;
+  v_r6 uuid; v_r7 uuid; v_r8 uuid; v_r9 uuid; v_r10 uuid;
+  v_lido timestamptz;
 begin
   create function pg_temp._t13_try(p_sql text) returns text
   language plpgsql as $f$
@@ -86,9 +101,11 @@ begin
   -- ============================ fixture ============================
   insert into public.li_senders (unipile_account_id, display_name, market, active)
   values (v_acc, '[TESTE] cx 013', 'br', true);
+  -- 21/10/2026 (039c): o upsert do FORMATO 2
   perform public.ob_offers_luby_upsert('zzt13-outra', 'Oferta de teste 013', 'Resolve um problema de teste',
-                                       'Para quem testa a suite 013', array['sinal de teste'], array['contra de teste'],
-                                       'suite-013', false);
+                                       array['software_produto'], '{"BR": 200}'::jsonb, array['CTO'], null,
+                                       '[{"texto": "sinal de teste", "onde": "perfil", "peso": "forte"}]'::jsonb,
+                                       array['contra de teste'], array['BR'], 'suite-013', false);
 
   v_r0 := (public.ob_cx_round_create(v_acc, 'modernizacao-de-legado', 'pt-BR', null, 'suite-013', null, false)->>'round_id')::uuid;
   v_r1 := (public.ob_cx_round_create(v_acc, 'modernizacao-de-legado', 'pt-BR', null, 'suite-013', null, false)->>'round_id')::uuid;
@@ -114,6 +131,11 @@ begin
     ('zzt13-co-site',   'https://www.linkedin.com/company/zzt13-co-site',   'Xpto Zzt13', 'https://www.zzt13bloq.com/sobre'),
     ('zzt13-co-supdom', 'https://www.linkedin.com/company/zzt13-co-supdom', 'Supdom Zzt13', 'http://zzt13supdom.com:8080?x=1'),
     ('zzt13-co-bounce', 'https://www.linkedin.com/company/zzt13-co-bounce', 'Bounce Zzt13', 'zzt13bounce.com');
+  -- review M1 da 5.0: a R1 nunca recebe o "sim" - as empresas dela com site entram com a leitura VALIDA no cache (a D0: nao
+  -- concorrente, bom alvo), a rede ja lida; sem isso a triagem recusaria com leitura_do_site_nao_autorizada (caso 16)
+  insert into public.ob_cx_sites (company_slug, url_cadastro, url_lida, situacao, decisao, modelo_home, lido_em, aprofundar)
+  select s, 'https://x/', 'https://' || s || '.example.com/', 'lido', v_dv, 'm', now(), false
+    from unnest(array['zzt13-co-site', 'zzt13-co-supdom', 'zzt13-co-bounce']) s;
   insert into public.ob_suppression (type, value, reason) values
     ('linkedin_url', 'https://www.linkedin.com/in/ZZT13-SUP-URL/', 'manual'),
     ('domain',       'zzt13supdom.com',                            'unsubscribe'),
@@ -379,7 +401,8 @@ begin
                            "perfil_nao_encontrado":1,"sem_empresa":1},
              "marcados":{"ja_respondeu":1,"em_campanha":1,"total":2}}';
   v_exp_cont := v_exp;
-  if (v_j - array['dry_run','round_id','fase','fase_anterior','agora','limites']) <> v_exp
+  if (v_j - array['dry_run','round_id','fase','fase_anterior','agora','limites','site']) <> v_exp
+     or v_j->'site' <> '{"nao_e_bom_alvo":0,"concorrentes":0}'::jsonb
      or v_j->>'fase' <> 'triada' or v_j->>'fase_anterior' <> 'enriquecendo' or (v_j->>'dry_run')::boolean
      or v_j->'agora' <> '{"triados":32,"cortados":23,"com_lead":13,
                          "por_motivo":{"empresa_bloqueada":12,"ja_abordado_nesta_oferta":2,"opt_out":8,"sem_empresa":1}}'::jsonb
@@ -429,7 +452,7 @@ begin
   select md5(string_agg(row(it.*)::text, ',' order by it.id)) into v_md5a from public.ob_cx_round_items it where it.round_id = v_r1;
   v_j2 := public.ob_cx_screen(v_r1, 'suite-013', false);
   select md5(string_agg(row(it.*)::text, ',' order by it.id)) into v_md5b from public.ob_cx_round_items it where it.round_id = v_r1;
-  if (v_j2 - array['dry_run','round_id','fase','fase_anterior','agora','limites']) <> v_exp_cont
+  if (v_j2 - array['dry_run','round_id','fase','fase_anterior','agora','limites','site']) <> v_exp_cont
      or v_j2->'agora' <> '{"triados":9,"cortados":0,"com_lead":2,"por_motivo":{}}'::jsonb
      or v_j2->>'fase_anterior' <> 'triada' or v_md5a <> v_md5b then
     raise exception 'FALHOU %: % md5 % -> %', v_caso, v_j2, v_md5a, v_md5b;
@@ -506,6 +529,139 @@ begin
      or v_md5b !~ 's\.type = ''linkedin_url''' or v_md5b !~ 's\.type = ''domain''' then
     raise exception 'FALHOU %: tipos=[%] (se apareceu tipo novo em ob_suppression, a triagem tem de le-lo)', v_caso, v_got;
   end if;
+  v_ok := v_ok + 1;
+
+  -- ============================ 5.0: a triagem espera os sites ============================
+  v_dconc := v_dv || '{"concorrente":{"valor":"sim","trecho":"seguro auto e residencial","url":"https://www.x.com.br/"},"potencial_cliente":{"valor":"nao","trecho":"seguro auto e residencial","url":"https://www.x.com.br/"},"bom_alvo":{"valor":"nao","motivo":"concorrente","confianca":"alta","trecho":"seguro auto e residencial","url":"https://www.x.com.br/"},"ajustes":["concorrente_nao_e_cliente"]}';
+  v_dnao  := v_dv || '{"potencial_cliente":{"valor":"nao","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"bom_alvo":{"valor":"nao","motivo":"nao_e_potencial_cliente","confianca":"alta","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"}}';
+  v_drede := v_dv || '{"bom_alvo":{"valor":"nao","motivo":"contraindicacao_em_todas","confianca":"alta","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"}}';
+  insert into public.ob_cx_companies (company_slug, linkedin_url, name, website)
+  select s, 'https://www.linkedin.com/company/' || s, 'Pagina ' || s, 'https://' || s || '.example.com/'
+    from unnest(array['zzt13-co-s1','zzt13-co-s2','zzt13-co-s3','zzt13-co-conc','zzt13-co-concv','zzt13-co-naobom',
+                      'zzt13-co-rede']) s;
+  v_r6  := (public.ob_cx_round_create(v_acc, 'modernizacao-de-legado', 'pt-BR', null, 'suite-013', null, false)->>'round_id')::uuid;
+  v_r7  := (public.ob_cx_round_create(v_acc, 'modernizacao-de-legado', 'pt-BR', null, 'suite-013', null, false)->>'round_id')::uuid;
+  v_r8  := (public.ob_cx_round_create(v_acc, 'modernizacao-de-legado', 'pt-BR', null, 'suite-013', null, false)->>'round_id')::uuid;
+  v_r9  := (public.ob_cx_round_create(v_acc, 'zzt13-outra', 'pt-BR', null, 'suite-013', null, false)->>'round_id')::uuid;
+  v_r10 := (public.ob_cx_round_create(v_acc, 'zzt13-outra', 'pt-BR', null, 'suite-013', null, false)->>'round_id')::uuid;
+  update public.ob_cx_rounds set phase = 'enriquecendo' where id in (v_r6, v_r7, v_r8, v_r9, v_r10);
+
+  v_caso := '16 5.0: a triagem ESPERA os sites (o mesmo "sim"): sem NENHUM "sim" e com empresa de site sem leitura valida, '
+         || 'RECUSA com leitura_do_site_nao_autorizada (review M1; a rede ja lida da R1 passa); com o "sim", a home a '
+         || 'criar, o job pendente e o deep a criar seguram (4o numero da mensagem); tudo feito, passa';
+  perform pg_temp._t13_item(v_r6, 'zzt13-s1', 'Neutra Zzt13 S1', 'zzt13-co-s1');
+  v_got := pg_temp._t13_try(format('select public.ob_cx_screen(%L, %L, true)', v_r6, 'suite'));
+  perform pg_temp._t13_expect(v_caso, v_got, 'leitura_do_site_nao_autorizada');
+  if v_got <> '22023|leitura_do_site_nao_autorizada: 1 empresa(s) com site sem leitura valida e a leitura do site nunca foi '
+              || 'autorizada - dar o "sim" da etapa 5 (o start; com os perfis ja lidos ele so autoriza os sites e nao paga a '
+              || 'Apify) antes da triagem'
+     or (public.ob_cx_site_pendencia(v_r1) ->> 'nao_autorizada')::int <> 0 then
+    raise exception 'FALHOU % (sem o sim): % / r1 %', v_caso, v_got, public.ob_cx_site_pendencia(v_r1);
+  end if;
+  insert into public.ob_cx_events (round_id, phase, event_type, actor, data)
+  values (v_r6, 'enriquecendo', 'enriquecimento_autorizado', 'suite-013', '{}');
+  v_got := pg_temp._t13_try(format('select public.ob_cx_screen(%L, %L, true)', v_r6, 'suite'));
+  perform pg_temp._t13_expect(v_caso, v_got, 'enriquecimento_incompleto');
+  if v_got not like '%0 run(s) aberto(s), 0 pessoa(s) sem perfil, 0 empresa(s) a buscar, 1 leitura(s) de site pendente(s) - termine%' then
+    raise exception 'FALHOU % (home a criar): %', v_caso, v_got;
+  end if;
+  insert into public.ob_cx_site_jobs (round_id, company_slug, etapa) values (v_r6, 'zzt13-co-s1', 'home');
+  v_got := pg_temp._t13_try(format('select public.ob_cx_screen(%L, %L, true)', v_r6, 'suite'));
+  if v_got not like '22023|enriquecimento_incompleto:%, 1 leitura(s) de site pendente(s) - termine%' then
+    raise exception 'FALHOU % (job pendente): %', v_caso, v_got;
+  end if;
+  update public.ob_cx_site_jobs set status = 'feito', motivo = 'reaproveitado' where round_id = v_r6;
+  insert into public.ob_cx_sites (company_slug, url_cadastro, url_lida, situacao, decisao, modelo_home, lido_em, aprofundar)
+  values ('zzt13-co-s1', 'https://x/', 'https://zzt13-co-s1.example.com/', 'lido', v_dv, 'm', now(), true);
+  v_got := pg_temp._t13_try(format('select public.ob_cx_screen(%L, %L, true)', v_r6, 'suite'));
+  if v_got not like '22023|enriquecimento_incompleto:%, 1 leitura(s) de site pendente(s) - termine%'
+     or (public.ob_cx_site_pendencia(v_r6) ->> 'deeps_a_criar')::int <> 1 then
+    raise exception 'FALHOU % (deep a criar): %', v_caso, v_got;
+  end if;
+  insert into public.ob_cx_site_jobs (round_id, company_slug, etapa, status, motivo) values (v_r6, 'zzt13-co-s1', 'deep', 'falhou', 'crawl_delay_alto');
+  v_got := pg_temp._t13_try(format('select public.ob_cx_screen(%L, %L, true)', v_r6, 'suite'));
+  if v_got <> 'OK' then raise exception 'FALHOU % (tudo feito): %', v_caso, v_got; end if;
+  v_ok := v_ok + 1;
+
+  v_caso := '17 5.0: a leitura do site PARADA por configuracao segura a triagem e diz o motivo; cancelar o site (ob_cx_site_cancel) libera';
+  perform pg_temp._t13_item(v_r7, 'zzt13-s2', 'Neutra Zzt13 S2', 'zzt13-co-s2');
+  insert into public.ob_cx_events (round_id, phase, event_type, actor, data)
+  values (v_r7, 'enriquecendo', 'enriquecimento_autorizado', 'suite-013', '{}');
+  insert into public.ob_cx_site_jobs (round_id, company_slug, etapa) values (v_r7, 'zzt13-co-s2', 'home');
+  insert into public.ob_cx_events (round_id, phase, event_type, actor, data)
+  values (v_r7, 'enriquecendo', 'site_credito_esgotado', 'suite-013', '{}');
+  v_got := pg_temp._t13_try(format('select public.ob_cx_screen(%L, %L, true)', v_r7, 'suite'));
+  if v_got not like '22023|enriquecimento_incompleto:%, 1 leitura(s) de site pendente(s) (a leitura do site parou: site_credito_esgotado - retomar ou cancelar a leitura do site) - termine%' then
+    raise exception 'FALHOU % (parada): %', v_caso, v_got;
+  end if;
+  perform public.ob_cx_site_cancel(v_r7, 'suite-013', false);
+  v_got := pg_temp._t13_try(format('select public.ob_cx_screen(%L, %L, true)', v_r7, 'suite'));
+  if v_got <> 'OK' then raise exception 'FALHOU % (cancelado o site): %', v_caso, v_got; end if;
+  v_ok := v_ok + 1;
+
+  v_caso := '18 5.0: o "sim" CANCELADO (enriquecimento_cancelado): o job pendente nao segura; o em voo com lease valido segura';
+  perform pg_temp._t13_item(v_r8, 'zzt13-s3', 'Neutra Zzt13 S3', 'zzt13-co-s3');
+  insert into public.ob_cx_events (round_id, phase, event_type, actor, data)
+  values (v_r8, 'enriquecendo', 'enriquecimento_autorizado', 'suite-013', '{}'),
+         (v_r8, 'enriquecendo', 'enriquecimento_cancelado', 'suite-013', '{}');
+  insert into public.ob_cx_site_jobs (round_id, company_slug, etapa) values (v_r8, 'zzt13-co-s3', 'home');
+  v_got := pg_temp._t13_try(format('select public.ob_cx_screen(%L, %L, true)', v_r8, 'suite'));
+  if v_got <> 'OK' then raise exception 'FALHOU % (pendente): %', v_caso, v_got; end if;
+  update public.ob_cx_site_jobs set status = 'em_voo', claim_id = gen_random_uuid(), lease_ate = now() + interval '5 minutes',
+                                    reservado_usd = 0.032
+   where round_id = v_r8;
+  v_got := pg_temp._t13_try(format('select public.ob_cx_screen(%L, %L, true)', v_r8, 'suite'));
+  if v_got not like '22023|enriquecimento_incompleto:%, 1 leitura(s) de site pendente(s) - termine%' then
+    raise exception 'FALHOU % (em voo): %', v_caso, v_got;
+  end if;
+  v_ok := v_ok + 1;
+
+  v_caso := '19 5.0: empresa_concorrente pela leitura VALIDA do site (bloqueada > concorrente > opt-out), motivo_detalhe '
+         || '{fonte: site, lido_em, confianca} sem nome (m5 do review), o texto legivel; leitura vencida nao corta (com o '
+         || '"sim" cancelado: sem nenhum, ela seguraria - M1); "nao e bom alvo" (e a rede do '
+         || 'RF-14) passa e e contado; gravando: suprimido/empresa_concorrente';
+  v_lido := now() - interval '3 days';
+  insert into public.ob_cx_sites (company_slug, url_cadastro, url_lida, situacao, decisao, modelo_home, lido_em, aprofundar)
+  values ('zzt13-co-conc',   'https://x/', 'https://zzt13-co-conc.example.com/',   'lido', v_dconc, 'm', v_lido, false),
+         ('zzt13-co-concv',  'https://x/', 'https://zzt13-co-concv.example.com/',  'lido', v_dconc, 'm', now() - interval '91 days', false),
+         ('zzt13-co-naobom', 'https://x/', 'https://zzt13-co-naobom.example.com/', 'lido', v_dnao,  'm', now(), false),
+         ('zzt13-co-rede',   'https://x/', 'https://zzt13-co-rede.example.com/',   'lido', v_drede, 'm', now(), true);
+  perform pg_temp._t13_item(v_r9, 'zzt13-conc',       'Neutra Zzt13 V1', 'zzt13-co-conc');
+  perform pg_temp._t13_item(v_r9, 'zzt13-conc-bloq',  'Zzt13 Bloq Ltda', 'zzt13-co-conc');
+  perform pg_temp._t13_item(v_r9, 'zzt13-conc-opt',   'Neutra Zzt13 V2', 'zzt13-co-conc');
+  perform pg_temp._t13_lead('https://www.linkedin.com/in/zzt13-conc-opt', null, null, true);
+  perform pg_temp._t13_item(v_r9, 'zzt13-conc-velho', 'Neutra Zzt13 V3', 'zzt13-co-concv');
+  perform pg_temp._t13_item(v_r9, 'zzt13-naobom',     'Neutra Zzt13 V4', 'zzt13-co-naobom');
+  perform pg_temp._t13_item(v_r9, 'zzt13-rede',       'Neutra Zzt13 V5', 'zzt13-co-rede');
+  insert into public.ob_cx_events (round_id, phase, event_type, actor, data)
+  values (v_r9, 'enriquecendo', 'enriquecimento_autorizado', 'suite-013', '{}'),
+         (v_r9, 'enriquecendo', 'enriquecimento_cancelado', 'suite-013', '{}');
+  select jsonb_object_agg(public_identifier, coalesce(motivo, 'passa')) into v_j from public.ob_cx_screen_verdicts(v_r9);
+  v_exp := '{"zzt13-conc":"empresa_concorrente","zzt13-conc-bloq":"empresa_bloqueada","zzt13-conc-opt":"empresa_concorrente",
+             "zzt13-conc-velho":"passa","zzt13-naobom":"passa","zzt13-rede":"passa"}';
+  if v_j is distinct from v_exp then raise exception 'FALHOU % (vereditos): %', v_caso, v_j; end if;
+  select motivo_detalhe into v_j2 from public.ob_cx_screen_verdicts(v_r9) where public_identifier = 'zzt13-conc';
+  if v_j2 <> jsonb_build_object('fonte', 'site', 'lido_em', v_lido, 'confianca', 'alta')
+     or public.ob_cx_motivo_legivel('empresa_concorrente', v_j2) <> 'Empresa concorrente da Luby (pelo site dela)' then
+    raise exception 'FALHOU % (detalhe/legivel): %', v_caso, v_j2;
+  end if;
+  v_j := public.ob_cx_screen(v_r9, 'suite');
+  if v_j->'site' <> '{"nao_e_bom_alvo":2,"concorrentes":2}'::jsonb
+     or v_j->'por_motivo' <> '{"empresa_bloqueada":1,"empresa_concorrente":2}'::jsonb
+     or (v_j->>'aprovados')::int <> 3 or (v_j->'agora'->>'cortados')::int <> 3 then
+    raise exception 'FALHOU % (dry_run): %', v_caso, v_j;
+  end if;
+  v_j := public.ob_cx_screen(v_r9, 'suite-013', false);
+  select string_agg(public_identifier || '=' || status || '/' || coalesce(motivo, '-'), ',' order by public_identifier) into v_got
+    from public.ob_cx_round_items where round_id = v_r9;
+  if v_got <> 'zzt13-conc=suprimido/empresa_concorrente,zzt13-conc-bloq=suprimido/empresa_bloqueada,'
+            || 'zzt13-conc-opt=suprimido/empresa_concorrente,zzt13-conc-velho=listado/-,zzt13-naobom=listado/-,zzt13-rede=listado/-'
+     or exists (select 1 from public.ob_cx_round_items where round_id = v_r9 and motivo_detalhe::text ~* '(zzt13|neutra|luby)')
+     or (select (data->'site'->>'concorrentes')::int from public.ob_cx_events where round_id = v_r9 and event_type = 'triagem_concluida') <> 2 then
+    raise exception 'FALHOU % (gravado): %', v_caso, v_got;
+  end if;
+  -- a rodada da oferta diferente nao muda nada: a R10 sem item nao tem veredito e passa
+  if (public.ob_cx_screen(v_r10, 'suite')->>'total')::int <> 0 then raise exception 'FALHOU % (r10)', v_caso; end if;
   v_ok := v_ok + 1;
 
   if v_ok <> c_total then

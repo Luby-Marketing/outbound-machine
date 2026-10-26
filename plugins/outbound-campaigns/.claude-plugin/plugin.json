@@ -1,7 +1,7 @@
 {
   "name": "outbound-campaigns",
-  "version": "0.7.0",
-  "description": "Gerência de campanhas da Outbound Machine da Luby (motor ob_*, Supabase nearsmart) — criar campanha do zero, adicionar leads a uma campanha existente, e ver o andamento/report de status. Também mantém a lista de empresas que não devem ser prospectadas (bloquear, liberar e consultar), conferida automaticamente quando entram leads. E, desde a v0.4, opera a ROTINA DE ENGAJAMENTO no LinkedIn (curtir/reagir nas publicações do próprio lead) para aquecer o prospect antes ou durante o outbound. Desde a v0.5, VISITAR O PERFIL, CURTIR E COMENTAR também são toques da cadência de uma campanha NOVA, com resumo obrigatório antes de ativar: o comentário é público e permanente. Desde a v0.6, gera a LISTA DE LIGAÇÃO do comercial (/cold-call): quem deu sinal real de interesse nas campanhas nos últimos 30 dias, do mais quente ao mais frio, com telefone e motivo, em planilha ou painel — arquivos na máquina de quem opera, nunca publicados. Desde a v0.7, GERA CAMPANHA A PARTIR DAS CONEXÕES DE 1º GRAU de um perfil (/gerar-campanha-conexoes): cruza a rede com uma oferta do catálogo, lê os perfis sem usar a conta, dá nota de aderência, e passa por duas revisões em planilha — quem serve e o que vai ser dito, com a mensagem na voz do dono — antes de montar a campanha pausada e ativar com o \"sim\"; mensagem enviada não volta. E-mail, LinkedIn ou multicanal. Feito para o time de marketing/growth usar sem tocar em SQL. Created by Karime Kumagai (Luby Growth).",
+  "version": "0.7.1",
+  "description": "Gerência de campanhas da Outbound Machine da Luby (motor ob_*, Supabase nearsmart) — criar campanha do zero, adicionar leads a uma campanha existente, e ver o andamento/report de status. Também mantém a lista de empresas que não devem ser prospectadas (bloquear, liberar e consultar), conferida automaticamente quando entram leads. E, desde a v0.4, opera a ROTINA DE ENGAJAMENTO no LinkedIn (curtir/reagir nas publicações do próprio lead) para aquecer o prospect antes ou durante o outbound. Desde a v0.5, VISITAR O PERFIL, CURTIR E COMENTAR também são toques da cadência de uma campanha NOVA, com resumo obrigatório antes de ativar: o comentário é público e permanente. Desde a v0.6, gera a LISTA DE LIGAÇÃO do comercial (/cold-call): quem deu sinal real de interesse nas campanhas nos últimos 30 dias, do mais quente ao mais frio, com telefone e motivo, em planilha ou painel — arquivos na máquina de quem opera, nunca publicados. Desde a v0.7, GERA CAMPANHA A PARTIR DAS CONEXÕES DE 1º GRAU de um perfil (/gerar-campanha-conexoes): cruza a rede com uma oferta do catálogo, lê os perfis sem usar a conta, dá nota de aderência, e passa por duas revisões em planilha — quem serve e o que vai ser dito, com a mensagem na voz do dono — antes de montar a campanha pausada e ativar com o \"sim\"; mensagem enviada não volta. Desde a v0.7.1, lê também o SITE DA EMPRESA de cada conexão no mesmo \"sim\" da leitura dos perfis (o que ela faz, se é concorrente da Luby — o único corte automático —, se é bom alvo e quais ofertas encaixam), com o custo numa linha própria somada ao teto, e usa isso na nota, na planilha (seis colunas, só de leitura) e na mensagem, sempre com o trecho do site para o dono conferir; o catálogo de ofertas ganhou setores, países, porte mínimo, cargos e sinais com onde aparecem e peso. E-mail, LinkedIn ou multicanal. Feito para o time de marketing/growth usar sem tocar em SQL. Created by Karime Kumagai (Luby Growth).",
   "author": {
     "name": "Karime Arrigo Kumagai",
     "url": "https://luby.com.br"
@@ -36,6 +36,8 @@
     "ofertas",
     "catalogo-de-ofertas",
     "ob_cx_*",
-    "ob_offers_luby"
+    "ob_offers_luby",
+    "site-da-empresa",
+    "ob_cx_site_*"
   ]
 }

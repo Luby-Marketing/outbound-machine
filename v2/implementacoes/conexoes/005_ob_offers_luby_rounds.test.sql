@@ -10,10 +10,17 @@
 -- Recusa de RPC vem de `raise ... using errcode = '22023'` - constraint_name vem vazio
 -- (licao da 3.0). Por isso a recusa e conferida pelo CODIGO no inicio da mensagem
 -- (idioma_obrigatorio, conta_inativa, ...), nunca so pelo SQLSTATE.
+--
+-- 21/10/2026 (tarefa 1.0 de prd-site-empresa-e-ofertas, 039c): o upsert passou ao FORMATO 2
+-- (setores, porte por mercado, cargos, sinais {texto, onde, peso}, mercados; p_by obrigatorio).
+-- Os casos 01-06, 14, 19 e 21 chamam a assinatura nova; o resto (rodada, desativar, view)
+-- e o mesmo. A regra fina do formato 2 (RF-03, porte, eventos) mora na suite 039.
 -- =============================================================================
 do $suite$
 declare
   c_total  constant int := 22;
+  c_sin1   constant jsonb := '[{"texto": "sinal 1", "onde": "perfil", "peso": "forte"}]';
+  c_sin2   constant jsonb := '[{"texto": "sinal 1", "onde": "perfil", "peso": "forte"}, {"texto": "sinal 2", "onde": "site", "peso": "medio"}]';
   v_ok     int := 0;
   v_caso   text;
   v_got    text;
@@ -58,18 +65,18 @@ begin
   -- ============================ catalogo ============================
   v_caso := '01 oferta sem os campos obrigatorios nao entra, e a RPC diz TODOS os que faltam';
   v_got := pg_temp._t05_try(format(
-    'select public.ob_offers_luby_upsert(%L, %L, %L, %L, %L::text[], %L::text[], %L, false)',
-    v_off, 'Nome', '  ', null, '{}', null, 'suite'));
+    'select public.ob_offers_luby_upsert(%L, %L, %L, %L::text[], %L::jsonb, %L::text[], %L::text[], %L::jsonb, %L::text[], %L::text[], %L, false)',
+    v_off, 'Nome', '  ', null, null, null, null, null, null, null, 'suite'));
   perform pg_temp._t05_expect(v_caso, v_got, 'oferta_incompleta');
-  if v_got not like '%resolve, para_quem, sinais, contraindicacoes%' then
-    raise exception 'FALHOU %: a mensagem tem de listar os quatro: %', v_caso, v_got;
+  if v_got not like '%faltam resolve, setores, cargos_decidem, sinais, contraindicacoes, mercados' then
+    raise exception 'FALHOU %: a mensagem tem de listar os seis: %', v_caso, v_got;
   end if;
   v_ok := v_ok + 1;
 
   v_caso := '02 falta UM so (contraindicacoes), e e ele que a RPC nomeia';
   v_got := pg_temp._t05_try(format(
-    'select public.ob_offers_luby_upsert(%L, %L, %L, %L, %L::text[], %L::text[], %L, false)',
-    v_off, 'Nome', 'resolve', 'para quem', '{sinal}', '{}', 'suite'));
+    'select public.ob_offers_luby_upsert(%L, %L, %L, %L::text[], %L::jsonb, %L::text[], %L::text[], %L::jsonb, %L::text[], %L::text[], %L, false)',
+    v_off, 'Nome', 'resolve', '{seguros}', '{}', '{CTO}', null, c_sin1, '{}', '{BR}', 'suite'));
   perform pg_temp._t05_expect(v_caso, v_got, 'oferta_incompleta');
   if v_got not like '%faltam contraindicacoes' then
     raise exception 'FALHOU %: %', v_caso, v_got;
@@ -78,18 +85,18 @@ begin
 
   v_caso := '03 item em branco e id fora do padrao sao recusados (sem conserto silencioso)';
   v_got := pg_temp._t05_try(format(
-    'select public.ob_offers_luby_upsert(%L, %L, %L, %L, %L::text[], %L::text[], %L, false)',
-    v_off, 'Nome', 'resolve', 'para quem', '{sinal,"  "}', '{contra}', 'suite'));
+    'select public.ob_offers_luby_upsert(%L, %L, %L, %L::text[], %L::jsonb, %L::text[], %L::text[], %L::jsonb, %L::text[], %L::text[], %L, false)',
+    v_off, 'Nome', 'resolve', '{seguros,"  "}', '{}', '{CTO}', null, c_sin1, '{contra}', '{BR}', 'suite'));
   perform pg_temp._t05_expect(v_caso, v_got, 'oferta_invalida');
   v_got := pg_temp._t05_try(format(
-    'select public.ob_offers_luby_upsert(%L, %L, %L, %L, %L::text[], %L::text[], %L, false)',
-    'Modernização Legado', 'Nome', 'resolve', 'para quem', '{sinal}', '{contra}', 'suite'));
+    'select public.ob_offers_luby_upsert(%L, %L, %L, %L::text[], %L::jsonb, %L::text[], %L::text[], %L::jsonb, %L::text[], %L::text[], %L, false)',
+    'Modernização Legado', 'Nome', 'resolve', '{seguros}', '{}', '{CTO}', null, c_sin1, '{contra}', '{BR}', 'suite'));
   perform pg_temp._t05_expect(v_caso, v_got, 'oferta_invalida');
   v_ok := v_ok + 1;
 
   v_caso := '04 dry_run e o DEFAULT e nao escreve nada';
-  v_j := public.ob_offers_luby_upsert(v_off, 'Oferta 005', 'resolve v1', 'para quem v1',
-                                      array['sinal 1'], array['contra 1'], 'suite');
+  v_j := public.ob_offers_luby_upsert(v_off, 'Oferta 005', 'resolve v1', array['seguros'], '{"BR": 200}'::jsonb,
+                                      array['CTO'], null, c_sin1, array['contra 1'], array['BR'], 'suite');
   select count(*) into v_n from public.ob_offers_luby where id = v_off;
   if v_n <> 0 or (v_j->>'dry_run')::boolean is not true or v_j->>'acao' <> 'criada' then
     raise exception 'FALHOU %: linhas=% retorno=%', v_caso, v_n, v_j;
@@ -97,18 +104,18 @@ begin
   v_ok := v_ok + 1;
 
   v_caso := '05 cadastrar de verdade: version 1, ativa, campos aparados';
-  v_j := public.ob_offers_luby_upsert(v_off, ' Oferta 005 ', 'resolve v1', 'para quem v1',
-                                      array[' sinal 1 '], array['contra 1'], 'suite', false);
+  v_j := public.ob_offers_luby_upsert(v_off, ' Oferta 005 ', 'resolve v1', array[' seguros '], '{"BR": 200}'::jsonb,
+                                      array['CTO'], null, c_sin1, array['contra 1'], array['BR'], 'suite', false);
   select * into v_row from public.ob_offers_luby where id = v_off;
   if v_j->>'acao' <> 'criada' or v_row.version <> 1 or not v_row.active
-     or v_row.name <> 'Oferta 005' or v_row.sinais <> array['sinal 1'] then
+     or v_row.name <> 'Oferta 005' or v_row.setores <> array['seguros'] then
     raise exception 'FALHOU %: % / %', v_caso, v_j, row_to_json(v_row);
   end if;
   v_ok := v_ok + 1;
 
   v_caso := '06 regravar o mesmo conteudo: sem_mudanca, version continua 1';
-  v_j := public.ob_offers_luby_upsert(v_off, 'Oferta 005', 'resolve v1', 'para quem v1',
-                                      array['sinal 1'], array['contra 1'], 'suite', false);
+  v_j := public.ob_offers_luby_upsert(v_off, 'Oferta 005', 'resolve v1', array['seguros'], '{"BR": 200}'::jsonb,
+                                      array['CTO'], null, c_sin1, array['contra 1'], array['BR'], 'suite', false);
   select version into v_n from public.ob_offers_luby where id = v_off;
   if v_j->>'acao' <> 'sem_mudanca' or v_n <> 1 or jsonb_array_length(v_j->'campos_mudados') <> 0 then
     raise exception 'FALHOU %: % version=%', v_caso, v_j, v_n;
@@ -191,8 +198,8 @@ begin
   v_ok := v_ok + 1;
 
   v_caso := '14 editar a oferta: editada, version 2, so os campos mudados';
-  v_j := public.ob_offers_luby_upsert(v_off, 'Oferta 005', 'resolve v2', 'para quem v1',
-                                      array['sinal 1', 'sinal 2'], array['contra 1'], 'suite', false);
+  v_j := public.ob_offers_luby_upsert(v_off, 'Oferta 005', 'resolve v2', array['seguros'], '{"BR": 200}'::jsonb,
+                                      array['CTO'], null, c_sin2, array['contra 1'], array['BR'], 'suite', false);
   if v_j->>'acao' <> 'editada' or (v_j->>'version')::int <> 2 or (v_j->>'version_anterior')::int <> 1
      or v_j->'campos_mudados' <> '["resolve","sinais"]'::jsonb then
     raise exception 'FALHOU %: %', v_caso, v_j;
@@ -257,8 +264,8 @@ begin
   v_ok := v_ok + 1;
 
   v_caso := '19 editar oferta desativada a reativa (reativada), sem subir version se o conteudo e o mesmo';
-  v_j := public.ob_offers_luby_upsert(v_off, 'Oferta 005', 'resolve v2', 'para quem v1',
-                                      array['sinal 1', 'sinal 2'], array['contra 1'], 'suite', false);
+  v_j := public.ob_offers_luby_upsert(v_off, 'Oferta 005', 'resolve v2', array['seguros'], '{"BR": 200}'::jsonb,
+                                      array['CTO'], null, c_sin2, array['contra 1'], array['BR'], 'suite', false);
   select * into v_row from public.ob_offers_luby where id = v_off;
   if v_j->>'acao' <> 'reativada' or not v_row.active or v_row.disabled_at is not null or v_row.version <> 2 then
     raise exception 'FALHOU %: % / %', v_caso, v_j, row_to_json(v_row);
@@ -276,8 +283,8 @@ begin
 
   v_caso := '21 dry_run NULO e recusado nas tres (nao e simular, e nao responde como se tivesse gravado)';
   v_got := pg_temp._t05_try(format(
-    'select public.ob_offers_luby_upsert(%L, %L, %L, %L, %L::text[], %L::text[], %L, null)',
-    v_off, 'Oferta 005', 'r', 'p', '{s}', '{c}', 'suite'));
+    'select public.ob_offers_luby_upsert(%L, %L, %L, %L::text[], %L::jsonb, %L::text[], %L::text[], %L::jsonb, %L::text[], %L::text[], %L, null)',
+    v_off, 'Oferta 005', 'r', '{seguros}', '{}', '{CTO}', null, c_sin1, '{c}', '{BR}', 'suite'));
   perform pg_temp._t05_expect(v_caso, v_got, 'dry_run_nulo');
   v_got := pg_temp._t05_try(format('select public.ob_offers_luby_disable(%L, %L, null)', v_off, 'suite'));
   perform pg_temp._t05_expect(v_caso, v_got, 'dry_run_nulo');

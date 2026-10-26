@@ -97,6 +97,32 @@ const MUTANTS = [
   ["a lista nominal de rejeitadas vai para o registro do arquivo",
     "delete resumo.rejeitadas;",
     ""],
+  // 7.0 de prd-site-empresa-e-ofertas (edge v5): as seis colunas do site
+  ["7.0: a ida sai sem as seis colunas do site",
+    '["porte", "Porte"], ...COLUNAS_SITE, ["oferta", "Oferta"]',
+    '["porte", "Porte"], ["oferta", "Oferta"]'],
+  ["7.0: as colunas do site vao para o FIM (depois de Perfil), longe de Industria e Porte",
+    '["porte", "Porte"], ...COLUNAS_SITE, ["oferta", "Oferta"], ["nota", "Nota"], ["justificativa", "Justificativa"], ["idioma", "Idioma"],\n  ["em_campanha", "Em outra campanha"], ["ja_respondeu", "Já respondeu"], ["perfil", "Perfil"],',
+    '["porte", "Porte"], ["oferta", "Oferta"], ["nota", "Nota"], ["justificativa", "Justificativa"], ["idioma", "Idioma"],\n  ["em_campanha", "Em outra campanha"], ["ja_respondeu", "Já respondeu"], ["perfil", "Perfil"], ...COLUNAS_SITE,'],
+  ["7.0: um titulo do site sai como codigo",
+    '["paises_site", "Países (pelo site)"]',
+    '["paises_site", "paises_site"]'],
+  ["7.0: as colunas do site VAO ao banco na volta (mexer nelas viraria 'editada'; repetir quebraria o import)",
+    "const chaves: (string | null)[] = reconhecidas.map((k) => (k !== null && CHAVES_SO_LEITURA.has(k) ? null : k));",
+    "const chaves: (string | null)[] = reconhecidas;"],
+  ["7.0: as colunas do site viram 'desconhecidas' (colunas_ignoradas) em vez de so de leitura",
+    "const ignoradas = cab.filter((_, i) => reconhecidas[i] === null && cab[i] !== \"\");",
+    "const ignoradas = cab.filter((_, i) => chaves[i] === null && cab[i] !== \"\");"],
+  ["7.0: a resposta do import nao diz quais colunas do site vieram",
+    "colunas_so_leitura: lida.colunas_so_leitura, purga,",
+    "purga,"],
+  ["7.0: coluna do site repetida aparece duas vezes na lista",
+    "const soLeitura = [...new Set(reconhecidas.filter((k): k is string => k !== null && CHAVES_SO_LEITURA.has(k)))];",
+    "const soLeitura = reconhecidas.filter((k): k is string => k !== null && CHAVES_SO_LEITURA.has(k));"],
+  // review M1 da 7.0 (edge v6)
+  ["review M1 da 7.0: o Porte volta a ir ao banco (texto de outra epoca vira 'editada' para sempre)",
+    'export const CHAVES_SO_LEITURA: ReadonlySet<string> = new Set([...CHAVES_SITE, "porte", COLUNA_TRECHOS[0]]);',
+    "export const CHAVES_SO_LEITURA: ReadonlySet<string> = new Set([...CHAVES_SITE, COLUNA_TRECHOS[0]]);"],
 ];
 
 let mortos = 0;

@@ -23,7 +23,8 @@ declare
   c_total constant int := 12;
   v_fn     oid[];
   v_rel    oid[];
-  v_upsert oid := to_regprocedure('public.ob_offers_luby_upsert(text, text, text, text, text[], text[], text, boolean)');
+  -- 21/10/2026 (039c): o upsert do FORMATO 2; a v1 virou ob_offers_luby_upsert_v1_obsoleta (no escopo pelo prefixo)
+  v_upsert oid := to_regprocedure('public.ob_offers_luby_upsert(text, text, text, text[], jsonb, text[], text[], jsonb, text[], text[], text, boolean)');
   v_disab  oid := to_regprocedure('public.ob_offers_luby_disable(text, text, boolean)');
   v_create oid := to_regprocedure('public.ob_cx_round_create(text, text, text, numeric, text, integer, boolean)');
   v_guard  oid := to_regprocedure('public.ob_cx_rounds_guard()');

@@ -9,7 +9,7 @@
 //   create-upload {round_id, fase}  -> {ok, action, upload_id, upload_url, metodo:"PUT", expira_em}
 //                 o bucket lead-imports e PRIVADO: a volta precisa de URL de upload assinada (revisao do plano, M9).
 //   import        {round_id, fase, upload_id, dry_run?, confirmo_remocao_em_massa?}
-//                 -> {ok, action, dry_run, separador, codificacao, colunas_ignoradas, ...contadores da RPC}
+//                 -> {ok, action, dry_run, separador, codificacao, colunas_ignoradas, colunas_so_leitura, ...contadores da RPC}
 //                 dry_run TRUE por padrao (CX-23). O arquivo e lido NO SERVIDOR (RF-19): nada passa pela conversa.
 //                 Gravando: aplica (ob_cx_apply_review; na revisao2, ob_cx_apply_copy_review) e PURGA o arquivo cru e
 //                 as planilhas daquela fase.
@@ -27,6 +27,19 @@
 // apostrofo numa mensagem: o texto que comeca com = + - @ ja e recusado pela regra (comeca_com_simbolo).
 // v4 (review da 6.0, com a 025d): a revisao 2 so volta em UTF-8 (windows-1252 = codificacao_nao_suportada, do banco),
 // e 57014 numa RPC de planilha e planilha_grande_demais_para_o_banco (configuracao), nao "chamar de novo".
+// v5 (tarefa 7.0 de prd-site-empresa-e-ofertas, com a 053): seis colunas do SITE da empresa depois de Porte (RF-19), nas duas
+// revisoes e na lista de quem saiu (o Motivo continua a ultima). Sao SO DE LEITURA: na volta, a edge as reconhece pelo titulo
+// e NAO as manda ao banco - mudar, apagar ou repetir uma delas nao aplica nada, nao vira "editada" nem pendencia, e nao quebra
+// o import (o valor vem de um cache com validade propria, que pode mudar entre a ida e a volta sem ninguem tocar na planilha).
+// A resposta do import diz quais vieram (colunas_so_leitura), para a skill avisar que nao valem.
+// v6 (review da 7.0, M1): o PORTE tambem e so de leitura na volta. Desde a 053 ele diz o que a nota viu ("... - alcanca o minimo de 200
+// funcionarios (Brasil)"): o mercado vem do cache do site e a frase do SQL - comparado, qualquer mudanca dele (leitura vencida ou
+// refeita, ajuste de texto numa migration, planilha exportada antes) marcava a linha "editada" para sempre e derrubava a meta de
+// "aprovadas sem ajuste" sem ninguem tocar na planilha.
+// v7 (tarefa 8.0 de prd-site-empresa-e-ofertas, com a 055): na revisao 2, AO LADO das mensagens (antes de "Mensagem 1"), a coluna
+// "Trechos do site (para conferir a mensagem)" - os trechos do site da empresa que a mensagem pode citar, com o endereco da pagina
+// e a data da leitura (o portao humano do lastro da copy, herdado do review da 6.0). So de leitura, como as do site: a volta a
+// reconhece e nao a manda ao banco (aparece em colunas_so_leitura). A revisao 1 nao a tem.
 //
 // LGPD: nenhum conteudo de planilha em log nem na resposta - so contadores, motivos e numero de linha.
 // A planilha nao e o lugar onde o dado mora: o upload importado e as exportacoes da fase sao apagados do
@@ -43,18 +56,32 @@ export const MAX_BYTES = 5 * 1024 * 1024;
 export const DB_TIMEOUT_MS = 15_000;
 export const FASES = ["revisao1", "revisao2"];
 
-// A ordem e o titulo de cada coluna (a edge e dona dos titulos; o banco usa as chaves).
+// As seis colunas do site da empresa (RF-19, tarefa 7.0 de prd-site-empresa-e-ofertas): o texto vem pronto do banco
+// (ob_cx_review_row_values, 053) - motivo e confianca escritos, celula vazia quando nao da para saber. SO DE LEITURA.
+export const COLUNAS_SITE: [string, string][] = [
+  ["setor_site", "Setor (pelo site)"], ["potencial_cliente", "Potencial cliente (pelo site)"],
+  ["concorrente", "Concorrente (pelo site)"], ["bom_alvo", "Bom alvo (pelo site)"], ["paises_site", "Países (pelo site)"],
+  ["ofertas_site", "Ofertas que encaixam (pelo site)"],
+];
+export const CHAVES_SITE: ReadonlySet<string> = new Set(COLUNAS_SITE.map(([k]) => k));
+// v7 (8.0): os trechos do site que a mensagem pode citar - so na revisao 2, ao lado das mensagens.
+export const COLUNA_TRECHOS: [string, string] = ["trechos_site", "Trechos do site (para conferir a mensagem)"];
+// O que a volta reconhece e NAO manda ao banco: as seis do site e o Porte (v6, review M1 da 7.0) e os trechos (v7) - valores que mudam
+// sem o dono.
+export const CHAVES_SO_LEITURA: ReadonlySet<string> = new Set([...CHAVES_SITE, "porte", COLUNA_TRECHOS[0]]);
+// A ordem e o titulo de cada coluna (a edge e dona dos titulos; o banco usa as chaves). As do site vem depois de Porte:
+// sao sobre a empresa, como Industria e Porte.
 export const COLUNAS_REVISAO: [string, string][] = [
   ["id", "#id"], ["nome", "Nome"], ["cargo", "Cargo"], ["empresa", "Empresa"], ["industria", "Indústria"],
-  ["porte", "Porte"], ["oferta", "Oferta"], ["nota", "Nota"], ["justificativa", "Justificativa"], ["idioma", "Idioma"],
+  ["porte", "Porte"], ...COLUNAS_SITE, ["oferta", "Oferta"], ["nota", "Nota"], ["justificativa", "Justificativa"], ["idioma", "Idioma"],
   ["em_campanha", "Em outra campanha"], ["ja_respondeu", "Já respondeu"], ["perfil", "Perfil"],
 ];
 // Motivo no FIM (depois de Perfil): as colunas de antes sao as MESMAS da revisao, entao copiar uma linha de quem saiu
 // para a planilha da revisao funciona (review M4 - no meio, deslocava Nota e Cargo e a linha era recusada).
 export const COLUNAS_FORA: [string, string][] = [...COLUNAS_REVISAO, ["motivo", "Motivo"]];
-// Revisao 2: as colunas da revisao 1 e, no fim, uma por mensagem (os toques da rodada: 1 a 3).
+// Revisao 2: as colunas da revisao 1, os trechos do site (v7) e, no fim, uma por mensagem (os toques da rodada: 1 a 3).
 export const COLUNAS_MENSAGEM: [string, string][] = [["mensagem_1", "Mensagem 1"], ["mensagem_2", "Mensagem 2"], ["mensagem_3", "Mensagem 3"]];
-export const colunasRevisao2 = (toques: number): [string, string][] => [...COLUNAS_REVISAO, ...COLUNAS_MENSAGEM.slice(0, toques)];
+export const colunasRevisao2 = (toques: number): [string, string][] => [...COLUNAS_REVISAO, COLUNA_TRECHOS, ...COLUNAS_MENSAGEM.slice(0, toques)];
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -166,11 +193,11 @@ export function decodificar(bytes: Uint8Array): { texto: string; codificacao: st
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u{0300}-\u{036f}]/gu, "");
 export const tituloNorm = (t: string) => semAcento(t.replace(/^\u{FEFF}/u, "")).trim().toLowerCase().replace(/\s+/g, " ");
 const TITULO_PARA_CHAVE = new Map<string, string>(
-  [...[...COLUNAS_FORA, ...COLUNAS_MENSAGEM].map(([k, t]) => [tituloNorm(t), k] as [string, string]), ["id", "id"]],
+  [...[...COLUNAS_FORA, COLUNA_TRECHOS, ...COLUNAS_MENSAGEM].map(([k, t]) => [tituloNorm(t), k] as [string, string]), ["id", "id"]],
 );
 
 export type Lida = {
-  ok: true; separador: string; codificacao: string; colunas: string[]; colunas_ignoradas: string[];
+  ok: true; separador: string; codificacao: string; colunas: string[]; colunas_ignoradas: string[]; colunas_so_leitura: string[];
   linhas: { linha: number; id: string; campos: Record<string, string> }[];
 } | { ok: false; falha: Falha };
 
@@ -190,12 +217,16 @@ export function lerPlanilha(bytes: Uint8Array): Lida {
   if (!escolhido.r.ok) return { ok: false, falha: { motivo: "csv_invalido" } };
 
   const cab = escolhido.r.linhas[0].cels.map(tituloNorm);
-  const chaves: (string | null)[] = cab.map((t) => TITULO_PARA_CHAVE.get(t) ?? null);
+  // As colunas do site, o Porte e os trechos (v7) sao reconhecidos e deixados de fora: nunca chegam ao banco (nem repetidos, nem
+  // mexidos).
+  const reconhecidas = cab.map((t) => TITULO_PARA_CHAVE.get(t) ?? null);
+  const soLeitura = [...new Set(reconhecidas.filter((k): k is string => k !== null && CHAVES_SO_LEITURA.has(k)))];
+  const chaves: (string | null)[] = reconhecidas.map((k) => (k !== null && CHAVES_SO_LEITURA.has(k) ? null : k));
   const vistas = chaves.filter((k): k is string => k !== null);
   const repetida = vistas.find((k, i) => vistas.indexOf(k) !== i);
   if (repetida) return { ok: false, falha: { motivo: "coluna_repetida", detalhe: { coluna: repetida } } };
   if (vistas.includes("motivo")) return { ok: false, falha: { motivo: "planilha_errada" } };
-  const ignoradas = cab.filter((_, i) => chaves[i] === null && cab[i] !== "");
+  const ignoradas = cab.filter((_, i) => reconhecidas[i] === null && cab[i] !== "");
 
   const linhas = [];
   for (const reg of escolhido.r.linhas.slice(1)) {
@@ -210,7 +241,7 @@ export function lerPlanilha(bytes: Uint8Array): Lida {
     linhas.push({ linha: reg.n, id, campos });
   }
   if (linhas.length === 0) return { ok: false, falha: { motivo: "planilha_vazia" } };
-  return { ok: true, separador: escolhido.sep, codificacao, colunas: vistas, colunas_ignoradas: ignoradas, linhas };
+  return { ok: true, separador: escolhido.sep, codificacao, colunas: vistas, colunas_ignoradas: ignoradas, colunas_so_leitura: soLeitura, linhas };
 }
 
 // ---------------------------------------------------------------- banco e Storage
@@ -385,7 +416,7 @@ async function acaoImport(c: Ctx, roundId: string, fase: string, uploadId: strin
   return j({
     ok: true, action: "import", round_id: roundId, ...res, dry_run: dryRun,
     separador: lida.separador, codificacao: lida.codificacao, colunas: lida.colunas, colunas_ignoradas: lida.colunas_ignoradas,
-    purga, avisos, ms: c.now() - c.t0,
+    colunas_so_leitura: lida.colunas_so_leitura, purga, avisos, ms: c.now() - c.t0,
   });
 }
 
