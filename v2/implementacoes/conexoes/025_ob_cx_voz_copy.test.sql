@@ -671,7 +671,7 @@ begin
   v_j := public.ob_cx_copy_review_rows(v_r4);
   v_msb0 := extract(epoch from clock_timestamp() - v_t0) * 1000;
   select jsonb_agg(jsonb_build_object('linha', (x.n + 1)::text, 'id', x.l->>'id',
-                     'campos', x.l - 'id' - 'setor_site' - 'potencial_cliente' - 'concorrente' - 'bom_alvo' - 'paises_site' - 'ofertas_site' - 'porte')
+                     'campos', x.l - 'id' - 'setor_site' - 'potencial_cliente' - 'concorrente' - 'bom_alvo' - 'paises_site' - 'ofertas_site' - 'porte' - 'trechos_site')
                    order by x.n) into v_rows
     from jsonb_array_elements(v_j->'linhas') with ordinality x(l, n);
   v_t0 := clock_timestamp();
@@ -707,9 +707,10 @@ begin
        where l->>'bom_alvo' not like 'Sim - %' or l->>'ofertas_site' is null or l->>'porte' not like '%alcança o mínimo%') > 0 then
     raise exception 'FALHOU % (as colunas do site na ida): %', v_caso, v_j->'linhas'->0;
   end if;
-  -- a volta como a edge v6 manda: sem as seis colunas do site e sem o Porte
+  -- a volta como a edge v7 manda: sem as seis colunas do site, sem o Porte e sem os trechos (8.0, 055 - a ida os calcula: a rodada
+  -- esta em copy, e o custo por empresa abaixo inclui os trechos)
   select jsonb_agg(jsonb_build_object('linha', (x.n + 1)::text, 'id', x.l->>'id',
-                     'campos', x.l - 'id' - 'setor_site' - 'potencial_cliente' - 'concorrente' - 'bom_alvo' - 'paises_site' - 'ofertas_site' - 'porte')
+                     'campos', x.l - 'id' - 'setor_site' - 'potencial_cliente' - 'concorrente' - 'bom_alvo' - 'paises_site' - 'ofertas_site' - 'porte' - 'trechos_site')
                    order by x.n) into v_rows
     from jsonb_array_elements(v_j->'linhas') with ordinality x(l, n);
   v_t0 := clock_timestamp();

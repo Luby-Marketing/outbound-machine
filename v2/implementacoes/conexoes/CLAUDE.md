@@ -20,7 +20,7 @@ para ele ler tudo e só então cria a campanha no motor `ob_*` e dispara pelo Li
 | [`edge-functions/ob-cx-list/index.ts`](edge-functions/ob-cx-list/index.ts) | A edge da **listagem da rede** (2.0) — snapshot do que está publicado (v3) |
 | [`edge-functions/ob-cx-enrich/index.ts`](edge-functions/ob-cx-enrich/index.ts) | A edge do **enriquecimento sem sessão** (3.0) — `plan`/`start`/`poll`/`cancel` na Apify; snapshot do publicado (**v2**, republicada em 15/10 com o review; md5 `d9a0d35c…`, conferido pela CLI) |
 | [`edge-functions/ob-cx-ai/index.ts`](edge-functions/ob-cx-ai/index.ts) | A edge da IA — `score` (5.0), **`voice`** e **`copy`** (6.0); snapshot do publicado (**v9**, a 6.0 de `prd-site-empresa-e-ofertas` com o review: o ponteiro `ob_cx_prompts_vigentes` com o prefixo do uso, o site na barreira pelo `paraLastro` — só o trecho, sem a URL —, a copy pelo `paraCopy`, o juiz da copy estruturado, `fato_datado`, `codigo_na_frase` e os prompts no lote; md5 `508e0069…`, **106.873 bytes**, versão 13 da plataforma, conferido pelo `get_edge_function`; ~11 KB do teto do MCP) |
-| [`edge-functions/ob-cx-sheet/index.ts`](edge-functions/ob-cx-sheet/index.ts) | A edge das **planilhas** — `export`/`create-upload`/`import`/`purge`, fases `revisao1` (5.0) e **`revisao2`** (6.0); snapshot do publicado (**v6**, a 7.0 de `prd-site-empresa-e-ofertas` com o review: as seis colunas do site **e o Porte** só de leitura — a volta não os manda ao banco e devolve `colunas_so_leitura`; md5 `cc5b5a99…`, 33.981 bytes, versão 10 da plataforma, conferido pela CLI) |
+| [`edge-functions/ob-cx-sheet/index.ts`](edge-functions/ob-cx-sheet/index.ts) | A edge das **planilhas** — `export`/`create-upload`/`import`/`purge`, fases `revisao1` (5.0) e **`revisao2`** (6.0); snapshot do publicado (**v7**, a 8.0 de `prd-site-empresa-e-ofertas`: na revisão 2, ao lado das mensagens, a coluna "Trechos do site (para conferir a mensagem)"; as seis colunas do site, o Porte e os trechos só de leitura — a volta não os manda ao banco e devolve `colunas_so_leitura`; md5 `f2814117…`, 34.795 bytes, versão 11 da plataforma, publicada pelo MCP em 26/10) |
 | [`edge-functions/ob-cx-site/index.ts`](edge-functions/ob-cx-site/index.ts) | A edge da **leitura do site** (`prd-site-empresa-e-ofertas`, 3.0 e 4.0) — `poll` (a home: endereço, `robots.txt` pelo RFC 9309, leitura no crawl4ai, decisão no jev-router com a conferência de evidência em todos os níveis; o **deep**: até 20 páginas em 4 níveis por `/scrape/batch`, o resumo por oferta no Sonnet 5.5 com `deny`, ganchos com URL, o Markdown no bucket `cx-sites` e a purga — inclusive **só a purga**, `purga: true`, quando o kick a chama sem trabalho) e `cancel`; snapshot do publicado (**v12**, o review da 5.0 — a rede de proteção do RF-14, o `sem_tempo` que para a faixa e o `sem_tempo_no_inicio` de quem nunca caberia num poll —, md5 `b6ff37de…`, **112.243 bytes** — ~7 KB do teto do `deploy_edge_function`; o caminho da CLI está nas Dívidas do README —, conferido pelo `get_edge_function`); desde a 5.0 o cron **`ob_cx_site_poll`** (`35 * * * *`) a chama pelo kick |
 | [`edge-functions/ob-cx-probe-apify/index.ts`](edge-functions/ob-cx-probe-apify/index.ts) | A **sonda temporária da 3.1** — desativada em 15/10 e **apagada pela dona em 21/10** (a v2 só respondia 410); a v1 das provas (preço, ligação pessoa → empresa, teto mínimo) fica em [`sonda-v1.ts`](edge-functions/ob-cx-probe-apify/sonda-v1.ts) — o arquivo fica como registro |
 | [`PILOTO-conexoes.md`](PILOTO-conexoes.md) · [`PILOTO-parte2-wagner.sql`](PILOTO-parte2-wagner.sql) | O registro do **piloto da 9.0** (terreno, metas, as duas partes da prova) e o SQL da campanha-teste do envio real |
@@ -241,6 +241,37 @@ em `dry_run`, 10 editadas/0% → 10 iguais/100%); [`053e`](053e_ob_cx_planilha_s
 desta análise**, marcada, e "não encaixa" só para ela (m1/m2); na lista de quem saiu, a confiança do concorrente só no Motivo (m6); os
 casos de volume com limite **por linha** (< 2 ms) e **por empresa** (< 3 ms) (m3). Suítes `018` **35/35**, `025` **35/35**, `006` **12/12**;
 Node `021` **26/26** (36/36), `028` **13/13** (18/18). As cópias com dado de pessoa da ida e volta e quando cada uma some: `INTEGRACAO-site-7-0.md` §5.
+
+**Tarefa 8.0 da mesma feature (26/10, UTC) — a skill e o plugin 0.7.1; review (MUDANÇAS SOLICITADAS: 3 Major, 13 Minor — banco, edge e
+suítes aprovados) tratado no mesmo dia, só em texto e suítes** (contratos `CX-171`–`CX-184` no README; a sessão real em
+[`INTEGRACAO-site-8-0.md`](tasks/prd-site-empresa-e-ofertas/INTEGRACAO-site-8-0.md)). A skill `campanha-conexoes` passa a ler o site da
+empresa no mesmo "sim" dos perfis: o **"sim" é sempre pedido e o `start` sempre chamado** (numa rede já lida ele só autoriza os sites), a
+skill **acorda a leitura** com `ob_cx_site_kick()` logo depois, o quadro da etapa 5 tem a **linha do site** (estimativa, nunca "custo
+máximo"; o total com a folga da reserva), o teto que não cabe ou acaba no meio vira pergunta com as duas saídas, e a leitura parada por
+crédito ou conta só é religada com o "sim" do dono pela RPC nova **`ob_cx_site_retomar`** ([`054`](054_ob_cx_site_retomar.sql) — até aqui o
+`site_retomado` só se gravava à mão); a triagem traduz o concorrente e a falta do "sim"; a planilha 1 explica as seis colunas do site (só de
+leitura, vazia = "não dá para saber"); a revisão 2 ganhou, ao lado das mensagens, a coluna dos **trechos do site** que a mensagem pode
+citar ([`055`](055_ob_cx_revisao2_trechos.sql): `ob_cx_tem_pessoa`, `ob_cx_site_trechos_celula` e a chave `trechos_site` na
+`ob_cx_review_row_values` — viva, guarda e prova reversa — + edge `ob-cx-sheet` **v7**); o catálogo no formato 2 pela conversa. Plugin
+**0.7.1**. Suítes `054` **11/11**, `055` **7/7**, `018` **35/35**, `025` **35/35**, `035` **20/20**, `006` **12/12**; Node `036` **30/30**
+com **43/43** mutantes (o texto da skill — mutantes por arquivo temporário, nenhum arquivo do repo reescrito), `021` 26/26 (36/36), `028`
+**15/15** (**23/23**). **A sessão real** (CX-179): a skill 0.7.1 por `claude -p --plugin-dir`, na conta `br` da dona com `agentes-de-ia` e teto
+US$ 3, da abertura até a triagem gravada — o teto que não cabia na rede inteira (US$ 30,06) virou a pergunta das duas saídas; numa amostra
+de 38 pessoas, 1º site 19 s depois do "sim", 9 concorrentes cortados, **US$ 1,80**. "Triagem" escapou para a fala e foi corrigido; a skill
+esperar a leitura dentro do turno ficou nas Dívidas. A análise de teste **`5ff0afc0`** fica aberta em `triada` (encerrar é gesto da dona).
+**O review** ([`08_task_review.md`](tasks/prd-site-empresa-e-ofertas/08_task_review.md), seção "Tratamento"): o teto **limita a leitura
+dos perfis e dos sites — a nota e as mensagens não param nele** (CX-49; a fala dizia o contrário — CX-180); sem o site lido **ninguém é
+cortado como concorrente**, e o padrão sugerido do teto que não cabe é a **análise nova com teto maior** (CX-181); a fila do site **para
+entre as tentativas** e só o cron de hora em hora a acorda — a skill **devolve a vez** e a acorda **a cada volta** do usuário (na sessão
+real, os kicks dela foram o que fez a leitura acabar em 22 min, e não ~82 — CX-182); `SITE-PAROU` genérico, a conta do teto sugerido, o
+corte de concorrente que não volta pela planilha e "triagem" fora do nome da etapa, do bloco (`QUEM-NAO-ENTRA`) e do comando (CX-183); a
+`035` não toma o worker com leitura real andando e o cadastro de oferta foi exercitado numa conversa só em simulação (CX-184). Exceção
+registrada: a edge `ob-cx-sheet` foi republicada numa tarefa de plugin (o trecho do site não tinha onde aparecer). Suítes depois do
+review, do arquivo: `006` 12/12, `054` 11/11, `055` 7/7, `035` **20/20**, `018` 35/35, `025` 35/35; Node `036` **34/34** (**53/53**),
+`021` 26/26 (36/36), `028` 15/15 (23/23). Perguntas da dona para a 9.0 (a IA sob o teto, o despertador da fila no motor, o piso do
+concorrente, o `copy_sem_lastro`, o autor do "sim") na `09_task.md`. **Falta publicar** (commit com o `INDEX.md` por pedaço, PR, merge
+pela dona).
+⚠️ **Até a 0.7.1 chegar ao time (merge + `/plugin marketplace update`), ninguém roda `/gerar-campanha-conexoes` em rede real.**
 
 ## A prova de premissa (RF-33) — o registro
 

@@ -121,8 +121,8 @@ const MUTANTS = [
     "const soLeitura = reconhecidas.filter((k): k is string => k !== null && CHAVES_SO_LEITURA.has(k));"],
   // review M1 da 7.0 (edge v6)
   ["review M1 da 7.0: o Porte volta a ir ao banco (texto de outra epoca vira 'editada' para sempre)",
-    'export const CHAVES_SO_LEITURA: ReadonlySet<string> = new Set([...CHAVES_SITE, "porte"]);',
-    "export const CHAVES_SO_LEITURA: ReadonlySet<string> = new Set([...CHAVES_SITE]);"],
+    'export const CHAVES_SO_LEITURA: ReadonlySet<string> = new Set([...CHAVES_SITE, "porte", COLUNA_TRECHOS[0]]);',
+    "export const CHAVES_SO_LEITURA: ReadonlySet<string> = new Set([...CHAVES_SITE, COLUNA_TRECHOS[0]]);"],
 ];
 
 let mortos = 0;

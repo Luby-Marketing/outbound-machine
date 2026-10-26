@@ -836,8 +836,10 @@ begin
   if exists (select 1 from public.ob_cx_review_row_values(v_r9) v
               where (select array_agg(k order by k) from jsonb_object_keys(v.valores) k)
                     <> array['bom_alvo','cargo','concorrente','em_campanha','empresa','id','idioma','industria','ja_respondeu','justificativa',
-                             'motivo','nome','nota','oferta','ofertas_site','paises_site','perfil','porte','potencial_cliente','setor_site']) then
-    raise exception 'FALHOU % (chaves): as chaves dos valores nao sao as 20 colunas da edge v5', v_caso;
+                             'motivo','nome','nota','oferta','ofertas_site','paises_site','perfil','porte','potencial_cliente','setor_site',
+                             'trechos_site']) then
+    -- 8.0 (055): + trechos_site - NULA aqui (rodada fora de copy/revisao2: a revisao 1 nao calcula os trechos; a 055 prova)
+    raise exception 'FALHOU % (chaves): as chaves dos valores nao sao as 20 colunas da edge v5 + trechos_site', v_caso;
   end if;
   v_ok := v_ok + 1;
 
@@ -919,7 +921,8 @@ begin
    where p.pronamespace = 'public'::regnamespace
      and p.proname in ('ob_cx_review_row_values','ob_cx_site_celulas','ob_cx_porte_planilha','ob_cx_setor_legivel',
                        'ob_cx_pais_legivel','ob_cx_confianca_legivel')
-     and md5(p.prosrc) not in ('561054224e8055d55fb6cc8748a2159e', '4bbf1e31d131e11ab8562e34371c33d5', 'a2dd8a6a2e1e3d4eb0817274d368e6fb',
+     -- 8.0: a ob_cx_review_row_values e a da 055 (db181daa..., com trechos_site); a da 053e era 561054224e8055d55fb6cc8748a2159e
+     and md5(p.prosrc) not in ('db181daa753f13c2deca25d09f7bdda3', '4bbf1e31d131e11ab8562e34371c33d5', 'a2dd8a6a2e1e3d4eb0817274d368e6fb',
                                'f99cfbb3567406288acd51a30451e7bb', '3262a95b96ba658bdcf1e1d306361df6', '8776378c298a687f89b877b9ac06a2b2');
   if v_got is not null
      or exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace
@@ -940,7 +943,7 @@ begin
     into v_rows
     from (select v.*, row_number() over (order by v.item_id) n from public.ob_cx_review_row_values(v_r9) v where v.status = 'pontuado') v
     cross join lateral (select v.valores - 'id' - 'motivo' - 'setor_site' - 'potencial_cliente' - 'concorrente' - 'bom_alvo'
-                                - 'paises_site' - 'ofertas_site' - 'porte' as campos) c;
+                                - 'paises_site' - 'ofertas_site' - 'porte' - 'trechos_site' as campos) c;
   v_md5a := pg_temp._t18_md5(v_r9);
   v_j := public.ob_cx_apply_review(v_r9, 'revisao1', v_rows, '{}'::jsonb, 'suite-018', true);
   -- as mesmas linhas COM as seis colunas do site, iguais ao que saiu: nada muda
@@ -978,7 +981,7 @@ begin
   v_j := public.ob_cx_review_rows(v_r10, 'revisao1', 'revisao');
   v_ms0 := extract(epoch from clock_timestamp() - v_t0) * 1000;
   select jsonb_agg(jsonb_build_object('linha', (x.n + 1)::text, 'id', x.l->>'id',
-                     'campos', x.l - 'id' - 'setor_site' - 'potencial_cliente' - 'concorrente' - 'bom_alvo' - 'paises_site' - 'ofertas_site' - 'porte')
+                     'campos', x.l - 'id' - 'setor_site' - 'potencial_cliente' - 'concorrente' - 'bom_alvo' - 'paises_site' - 'ofertas_site' - 'porte' - 'trechos_site')
                    order by x.n) into v_rows
     from jsonb_array_elements(v_j->'linhas') with ordinality x(l, n);
   v_t0 := clock_timestamp();
@@ -1004,7 +1007,7 @@ begin
   v_j := public.ob_cx_review_rows(v_r10, 'revisao1', 'revisao');
   v_ms := extract(epoch from clock_timestamp() - v_t0) * 1000;
   select jsonb_agg(jsonb_build_object('linha', (x.n + 1)::text, 'id', x.l->>'id',
-                     'campos', x.l - 'id' - 'setor_site' - 'potencial_cliente' - 'concorrente' - 'bom_alvo' - 'paises_site' - 'ofertas_site' - 'porte')
+                     'campos', x.l - 'id' - 'setor_site' - 'potencial_cliente' - 'concorrente' - 'bom_alvo' - 'paises_site' - 'ofertas_site' - 'porte' - 'trechos_site')
                    order by x.n) into v_rows
     from jsonb_array_elements(v_j->'linhas') with ordinality x(l, n);
   v_t0 := clock_timestamp();
@@ -1030,7 +1033,7 @@ begin
     into v_rows
     from (select v.*, row_number() over (order by v.item_id) n from public.ob_cx_review_row_values(v_r9) v where v.status = 'pontuado') v
     cross join lateral (select v.valores - 'id' - 'motivo' - 'setor_site' - 'potencial_cliente' - 'concorrente' - 'bom_alvo'
-                                - 'paises_site' - 'ofertas_site' - 'porte' as campos) c;
+                                - 'paises_site' - 'ofertas_site' - 'porte' - 'trechos_site' as campos) c;
   v_j := public.ob_cx_apply_review(v_r9, 'revisao1', v_rows, '{}'::jsonb, 'suite-018', true);
   -- as mesmas, com o Porte de antes da 053 (so a faixa, ob_cx_porte) - como a v5 mandaria uma planilha exportada antes
   v_j2 := public.ob_cx_apply_review(v_r9, 'revisao1',

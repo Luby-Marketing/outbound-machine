@@ -27,13 +27,20 @@ frases de `mensagens-conexoes.md`. O contrato do motor (campanha, sequência, co
 | `ob_copy_fixa_status` | `(p_campaign_id uuid)` |
 | `ob_cx_activate` | `(p_round_id uuid, p_actor text, p_dry_run boolean)` |
 | `ob_cx_nao_contatar` | `(p_round_id uuid, p_linkedin_url text, p_actor text, p_dry_run boolean)` |
+| `ob_cx_setores` | `()` |
+| `ob_cx_mercados` | `()` |
+| `ob_cx_site_kick` | `(p_secret_name text)` |
+| `ob_cx_site_retomar` | `(p_round_id uuid, p_actor text, p_dry_run boolean)` |
+| `ob_cx_site_cancel` | `(p_round_id uuid, p_actor text, p_dry_run boolean)` |
 
 **Toda RPC que escreve tem `p_dry_run` com padrão `true`.** Chamar sem ele **simula**. Gravar é sempre
-`p_dry_run => false`, e **sempre** depois de simular, relatar e ouvir o "sim".
+`p_dry_run => false`, e **sempre** depois de simular, relatar e ouvir o "sim". (O `ob_cx_site_kick` não grava
+nada da análise: ele só acorda a leitura dos sites — chame **sem argumento**, como na §4.)
 
 **`p_actor` / `p_by` / `p_created_by` é o nome de quem disse "sim"**, perguntado na conversa — nunca o seu, nem
 o da skill, nem o e-mail da conta. Use o formato `'<Nome> (sim no chat, DD/MM/AAAA)'`. O banco recusa gravar
-com o autor padrão (`autor_obrigatorio`).
+com o autor padrão (`autor_obrigatorio`) — **menos o `ob_cx_site_cancel`**, cujo padrão é o nome da edge e que
+aceita até 60 caracteres: nele, mande sempre o nome (abrevie o sobrenome se passar de 60).
 
 ### As quatro edges
 
@@ -59,6 +66,11 @@ SECRET='<valor do Vault>'; curl -s --max-time 160 -w '\nHTTP %{http_code}\n' -X 
 | `ob-cx-ai` | `score` · `voice` · `copy` | **`dry_run` true**: só projeta |
 | `ob-cx-sheet` | `export` · `create-upload` · `import` | `import` com **`dry_run` true** |
 
+**A leitura dos sites não tem edge para a skill chamar.** Ela anda sozinha (o relógio do banco, de hora em hora) e
+sai do mesmo "sim" da leitura dos perfis (§4): a skill **acorda** a fila com `ob_cx_site_kick()` logo depois do
+`start`, **religa** uma leitura parada com `ob_cx_site_retomar` e **desiste** do resto dela com `ob_cx_site_cancel`
+— os três por SQL, na §4.
+
 ### O estado da rodada (é por aqui que se retoma — RF-03)
 
 ```sql
@@ -74,8 +86,8 @@ A fase diz o próximo passo:
 | `phase` | Próximo passo |
 |---|---|
 | `criada` | §3 ler a rede |
-| `listada` | §4 enriquecer (ou §5 direto, se o `plan` disser `a_buscar = 0`) |
-| `enriquecendo` | §4 acompanhar; com `completo = true` no `plan`, §5 |
+| `listada` | §4 o plano e o "sim" — **sempre**, mesmo com os perfis já lidos: o `start` é o que autoriza a leitura dos sites |
+| `enriquecendo` | §4 acompanhar perfis e sites; com `completo = true` **e** `autorizado = true` no `plan`, §5 |
 | `triada` | §6 nota |
 | `pontuada` | §6 corte → §7 revisão 1 |
 | `revisao1` | §8 voz |
@@ -127,6 +139,22 @@ select id, name, version, active, resolve, setores, porte_minimo, cargos_decidem
  order by active desc, name;
 ```
 
+`setores` e `mercados` vêm em **código**: para mostrar ao usuário (e para ele escolher, na §2), traduza pelas duas
+listas fechadas do catálogo — a ordem dos setores é a da lista, os países pelo nome:
+
+```sql
+select s.ordem, s.codigo, public.ob_cx_setor_legivel(s.codigo) as setor
+  from unnest(public.ob_cx_setores()) with ordinality as s(codigo, ordem)
+ order by s.ordem;
+select m.key as codigo, public.ob_cx_pais_legivel(m.key) as pais
+  from jsonb_each(public.ob_cx_mercados()) m
+ order by 2;
+```
+
+`porte_minimo` é por mercado (`{"BR": 200, "US": 10}` = 200 funcionários no Brasil, 10 nos EUA); `sinais` é uma lista de
+`{texto, onde, peso}` (`onde`: `perfil` = no perfil da pessoa, `empresa` = no cadastro da empresa, `site` = no site da
+empresa; `peso`: `forte` ou `medio`).
+
 **Rodadas abertas** (para oferecer continuar em vez de começar outra) — inclui a que já foi ao ar e está com a
 campanha **pausada** (para retomar, §13):
 
@@ -160,8 +188,25 @@ contraindicações, mercados e quem pediu — `oferta_incompleta` lista todos os
 perguntar só eles; `p_porte_minimo` e `p_cargos_influenciam` podem ir nulos. Setores só da lista `ob_cx_setores`,
 mercados só da lista `ob_cx_mercados` (código do país), sinais com `onde` e `peso`, e contraindicação escrita como
 algo que se vê — senão `setor_fora_da_lista`, `mercado_invalido`, `sinal_invalido` ou `contraindicacao_como_ausencia`.
-*(Formato 2 do catálogo, adiantado da 8.0 no review da 1.0 de `prd-site-empresa-e-ofertas`; a conversa — `OFERTA-CAMPOS`
-e `OFERTA-CONFIRMA` — continua a da 0.7.0 até a 8.0.)*
+
+**Da conversa para o comando** (blocos `OFERTA-CAMPOS` e `OFERTA-CONFIRMA`):
+
+| O usuário diz | Vai em | Como |
+|---|---|---|
+| nome curto | `p_name` | — |
+| o que ela resolve | `p_resolve` | uma ou duas frases; é o que a mensagem pode dizer da oferta |
+| setores (escolhidos da lista) | `p_setores` | os **códigos** da lista de setores (§1) — mostre os nomes, grave os códigos |
+| países que ela atende | `p_mercados` | os códigos dos países (§1), ex. `array['BR','US']` |
+| tamanho mínimo da empresa, por país | `p_porte_minimo` | `{"BR": 200, "US": 10}`; só países de `p_mercados`; pode ir nulo (sem mínimo) |
+| cargos que decidem a compra | `p_cargos_decidem` | um por item, como o usuário escreveu |
+| cargos que influenciam | `p_cargos_influenciam` | idem; pode ir nulo |
+| sinais de que a pessoa ou a empresa tem a ver | `p_sinais` | cada um com **onde aparece** (perfil, cadastro da empresa, site da empresa) e **peso** (forte, médio) — pergunte os dois |
+| quando não serve | `p_contraindicacoes` | escrito como **algo que se vê** ("a empresa vende desenvolvimento sob demanda"); a frase de ausência ("sem sinal de legado", "não tem TI") é recusada — reescreva com o usuário |
+| apelido | `p_id` | minúsculo, sem acento, com hífen; você sugere a partir do nome |
+
+`contraindicacao_como_ausencia` → "essa frase descreve o que a empresa **não** tem; o catálogo só aceita o que dá para ver —
+como ficaria dito pelo que ela **faz**?". `setor_fora_da_lista` → mostre a lista de novo. Editar uma oferta que já existe é o
+mesmo comando com o mesmo `p_id`: mostre o antes e o depois de cada campo que mudou.
 
 **Desativar** (não apaga e não toca rodada nem campanha que já usa a oferta):
 
@@ -184,6 +229,14 @@ banco e voltam na resposta (`teto_usd`, `corte`). Se o usuário escolheu outro v
 também `rodadas_abertas_da_conta` (diga se for maior que zero). Gravar com `p_dry_run => false` e guardar o
 `round_id`.
 
+**O teto limita a leitura dos perfis e a dos sites das empresas** (inclusive a IA que lê os sites). **A nota, o juiz, o
+cartão de voz e as mensagens não param no teto** (decisão da dona, CX-49: nenhuma RPC da nota ou da copy confere o saldo) — o
+custo de cada uma aparece antes (`CUSTO-NOTA`, `COPY-PARAMETROS`) e entra no gasto da análise (`spent_usd`). Nunca diga que o
+teto garante o gasto total, nem faça conta de "quanto sobra para a IA". O teto é fixado aqui e
+**não sobe depois** — não existe como mudar o teto de uma análise criada. Antes de ler a rede não dá para saber quanto os sites
+vão custar: diga isso, e que a §4 mostra o número antes de gastar (e, se não couber, a saída é uma análise nova com teto
+maior). Numa rede que já foi analisada antes, os perfis e os sites lidos há menos de três meses são reaproveitados sem custo.
+
 ## §3 — Ler a rede (`ob-cx-list`)
 
 1. **Simular** (lista de verdade, não grava): corpo `{"action":"list","round_id":"<ROUND_ID>"}`.
@@ -197,26 +250,116 @@ também `rodadas_abertas_da_conta` (diga se for maior que zero). Gravar com `p_d
 - `fase_invalida` → a rodada já passou da listagem: releia a fase e siga dela.
 - `tempo_esgotado` (`transitorio`) → chamar de novo; a retomada relista do zero e não duplica.
 
-## §4 — Enriquecer: tempo e custo ANTES (`ob-cx-enrich`)
+## §4 — Ler os perfis e os sites: tempo e custo ANTES (`ob-cx-enrich` + a leitura do site)
+
+O mesmo "sim" lê os perfis (Apify, sem a sessão da conta) **e** o site de cada empresa (RF-07). O custo dos sites é somado ao
+mesmo teto. A leitura deles anda depois do "sim", mas **para entre uma tentativa e outra** e só o relógio de hora em hora a
+acorda: é a skill que a acorda a cada volta do usuário (passo 6).
 
 1. **Plano** (só lê): `{"action":"plan","round_id":"<ROUND_ID>"}`. O que vem em `plano`:
-   - `a_buscar` e `reuso` (quem já tem dado guardado de outra rodada — custo zero);
-   - `custo_projetado.total_pior_caso_usd` (perfis + uma empresa nova por perfil — o pior caso);
-   - `orcamento.teto_usd`, `orcamento.gasto_usd`, `orcamento.saldo_usd`, `orcamento.cabe_no_teto`;
-   - `tempo_medido.segundos_estimados` + `tempo_medido.mais_espera_do_cron_ate_min` — **é a estimativa de
-     tempo**. Se `tempo_medido` vier nulo, não há medição ainda: diga que não sabe e que avisa no primeiro lote;
-   - `completo` (tudo enriquecido) e `pode_iniciar`.
-2. **Simular a largada:** `{"action":"start","round_id":"<ROUND_ID>"}` → `pior_caso_usd` e `cabe_no_teto`.
-3. Com o "sim" ao custo **e** ao tempo: `{"action":"start","round_id":"<ROUND_ID>","dry_run":false}`. Um
-   piloto pequeno usa `"limite": N` (quantas pessoas este início pede).
-4. **Acompanhar:** a colheita é do cron, não sua. Releia o `plan` (`perfis.em_andamento`, `perfis.a_buscar`,
-   `empresas.a_buscar`, `completo`) e `ob_cx_round_status` (`spent_usd`). Pode levar a estimativa inteira: diga
-   que o usuário pode sair e voltar (RF-03).
-5. **Parar** (só se o usuário pedir): `{"action":"cancel","round_id":"<ROUND_ID>"}` simula; com
-   `"dry_run":false`, cancela. O que a Apify já cobrou fica cobrado.
+   - perfis: `a_buscar`, `perfis.retentar` e `reuso` (quem já tem dado guardado de outra análise — custo zero);
+   - **custo máximo dos perfis** (o pior caso da Apify) = `custo_projetado.perfis_usd` + `custo_projetado.empresas_pior_caso_usd`
+     (uma empresa nova por perfil — na prática costuma ser menos);
+   - **a linha do site**, em `plano.site`: `site.a_ler` (empresas com site a ler), `site.reuso` (com leitura válida — sem custo),
+     `site.empresas.sem_site_no_cadastro`, `site.aprofundar_estimado` (as que devem ter o site lido mais a fundo),
+     `site.tempo_estimado_s` e `site.mais_espera_do_cron_ate_min`. O custo dos sites é **estimativa**, não limite
+     (`custo_projetado.site_usd`): o limite é o teto — cada empresa só entra na leitura com a reserva dela dentro do saldo;
+   - `custo_projetado.site_margem_reserva_usd` — a folga que a leitura em andamento prende (até duas empresas ao mesmo tempo,
+     cada uma com a reserva inteira);
+   - `custo_projetado.total_pior_caso_usd` = perfis no máximo + sites estimados + a folga — **é o número que tem de caber no
+     saldo** (`orcamento.cabe_no_teto`); `orcamento.teto_usd`, `orcamento.gasto_usd`, `orcamento.saldo_usd`;
+   - `tempo_medido.segundos_estimados` + `tempo_medido.mais_espera_do_cron_ate_min` — o tempo **dos perfis**. Se `tempo_medido`
+     vier nulo, não há medição ainda: diga que não sabe e que avisa no primeiro lote;
+   - `completo`, `autorizado` e `site.pendencia` — **leia os três juntos**. Antes do "sim", `completo` já é falso quando há site a
+     ler (`site.pendencia.nao_autorizada`); depois do "sim", `completo` só fica verdadeiro quando perfis, empresas **e** sites
+     acabaram. `completo` sozinho não diz se a leitura começou: é o `autorizado`.
+2. **Não cabe no teto** (`orcamento.cabe_no_teto = false`): bloco `TETO-NAO-CABE`, com as duas saídas e uma pergunta:
+   - **começar de novo com teto maior** — uma análise nova (§2) com `p_budget_usd` de pelo menos `orcamento.gasto_usd` +
+     `custo_projetado.total_pior_caso_usd`, arredondado para cima. Esta análise fica como está (sem gasto); não existe como
+     apagá-la nem subir o teto dela;
+   - **começar com este teto e parar quando ele acabar** — o `start` com `"limite"` (passo 4): com `limite`, o pior caso do
+     `start` conta só os perfis (`limite × (perfil + empresa) + run`) e **não soma o site** — então ele passa, e a leitura dos
+     sites anda até o teto e para com a pergunta do passo 7. Diga o custo dos sites à parte, como estimativa.
 
-- `teto_insuficiente` (`dado`) → o pior caso não cabe no saldo: **subir o teto é decisão do usuário** e exige
-  uma rodada nova (o teto é fixado na criação); ou enriquecer menos com `limite`.
+   **O padrão sugerido é a análise nova com teto maior** (`{teto_sugerido}` = `orcamento.gasto_usd` +
+   `custo_projetado.total_pior_caso_usd`, arredondado para cima ao dólar): **sem o site lido, a empresa não é conferida como
+   concorrente** — o corte de concorrente da §5 só existe com o site lido (na sessão real da 8.0 foi o maior corte: 9 de 38
+   pessoas, todas com confiança alta); quem trabalha num concorrente só sai se o dono tirar na planilha. Seguir com este teto
+   faz sentido numa rede pequena, que o dono revisa linha a linha. Diga isso no bloco — nunca só "fica com o LinkedIn". E
+   nenhuma conta de "quanto sobra para a IA" (§2: a nota e as mensagens não param no teto).
+3. **Simular a largada — SEMPRE, mesmo com os perfis já lidos:** `{"action":"start","round_id":"<ROUND_ID>"}` → `pior_caso_usd`,
+   `cabe_no_teto` e `runs`. Com tudo lido, os `runs` voltam `nada_a_fazer` e `autoriza_site: true`: o "sim" só autoriza os sites e
+   **não paga a Apify**.
+4. Com o "sim" ao custo **e** ao tempo: `{"action":"start","round_id":"<ROUND_ID>","dry_run":false}`. Com `"limite": N`
+   (de 1 a 1000), este início lê no máximo N perfis. Na saída "parar quando acabar" do passo 2, use N = `a_buscar` +
+   `perfis.retentar` (no mínimo 1): **todos** os perfis entram — perfil faltando segura a triagem — e só a leitura dos sites para
+   no teto. ⛔ **Nunca pule o `start`**: sem ele a triagem recusa (`leitura_do_site_nao_autorizada`).
+5. **Logo depois do `start` com sucesso, acorde a leitura dos sites** — sem isso, a primeira leitura espera o relógio de hora em
+   hora (`site.mais_espera_do_cron_ate_min`):
+
+```sql
+select public.ob_cx_site_kick();
+```
+
+   Volta `chamado: true` (começou) ou `chamado: false` com `motivo`: `sem_trabalho` (nada a ler — tudo reaproveitado) ou
+   `worker_em_voo` (já há uma leitura andando, desta ou de outra análise — esta entra na fila e anda quando aquela terminar:
+   diga que a leitura começa depois da outra, não "logo depois do sim"). Nenhum dos dois é erro. `secret_lookup_failed` = transitório (o relógio tenta de novo); `secret_ausente` = configuração.
+6. **Acompanhar — relate e devolva a vez.** A colheita dos perfis e a leitura dos sites são do banco, não suas: **nunca
+   espere dentro da conversa** (nada de pausar a conversa esperando, nem de conferir de minuto em minuto até acabar). Diga o andamento e que o
+   usuário pode sair e voltar (RF-03). **A cada volta**, releia o `plan`: perfis (`perfis.em_andamento`, `perfis.a_buscar`,
+   `empresas.a_buscar`), sites (`site.pendencia.pendentes`, `site.pendencia.parada`, `site.fila`) e `completo`; o gasto em
+   `ob_cx_round_status` (`spent_usd`).
+   **A fila dos sites para entre as tentativas:** uma empresa que precisa ser tentada de novo ganha a próxima tentativa
+   minutos depois, e se nesse instante não houver outra para ler, a fila para — quem a acorda é o kick do fim de cada leitura
+   ou o relógio de hora em hora (`site.mais_espera_do_cron_ate_min`). Então, **ao voltar, com `site.pendencia.pendentes > 0`,
+   `site.pendencia.parada = false` e nada `em_voo` em `site.fila` (`home` e `deep`), acorde a leitura** — o mesmo
+   `select public.ob_cx_site_kick();` do passo 5 (idempotente, não gasta). `chamado: true` = andou; `sem_trabalho` com
+   pendentes = um site vai ser tentado de novo em alguns minutos (diga isso, e que você adianta quando ele voltar);
+   `worker_em_voo` = outra análise está lendo. Na sessão real da 8.0, esses kicks fizeram a leitura acabar em 22 minutos —
+   sem eles, o último site esperaria o relógio e ela acabaria em ~82. Explique o andamento só com o que o `plan` traz: não
+   consulte tabelas fora destas receitas.
+7. **A leitura dos sites parou** (`site.pendencia.parada = true`) — pelo `site.pendencia.parou_por`:
+   - `site_credito_esgotado` / `site_configuracao` → **religar depois que quem cuida resolver**. Simule:
+
+```sql
+select ob_cx_site_retomar(p_round_id => '<ROUND_ID>', p_actor => '<quem disse sim>', p_dry_run => true);
+```
+
+     Volta `servico` (`leitura_do_site` = o serviço que lê os sites; `ia` = o serviço de IA), `causa` (`credito` = o crédito
+     acabou; `conta` = a chave ou a conta foi recusada; `configuracao_da_ia` = o serviço de IA não atende o pedido), o `motivo`
+     (o código para quem mantém a ferramenta), `parada_em` e `pendentes`. Mostre `SITE-PAROU` e pergunte se quem cuida já
+     resolveu. Com o "sim": o mesmo com `p_dry_run => false` e, em seguida, `select public.ob_cx_site_kick();`. O banco não vê a
+     conta do provedor: se a causa continuar, a primeira empresa para de novo (paga só a leitura dela) — mostre `SITE-PAROU` de
+     novo; não religue sozinho.
+   - `site_teto_insuficiente` (`site.pendencia.sem_saldo` > 0) → **o teto acabou no meio**: bloco `SITE-TETO`, com as duas
+     saídas — (a) **seguir sem os sites que faltam** (as pessoas dessas empresas seguem só com o LinkedIn): simule e grave o
+     cancelamento do resto da leitura
+
+```sql
+select ob_cx_site_cancel(p_round_id => '<ROUND_ID>', p_actor => '<quem disse sim>', p_dry_run => true);
+```
+
+     (volta `cancelados`, `pendentes`, `em_voo`, `presumido_usd`; gravar com `p_dry_run => false`); ou (b) **começar uma análise
+     nova com teto maior** (§2) — **o padrão sugerido**, pelo mesmo motivo do passo 2 (sem o site, ninguém é conferido como
+     concorrente). Na (b), o mesmo "sim" encerra a leitura que falta desta análise pelo mesmo `ob_cx_site_cancel` (simule e
+     grave) antes de criar a nova — sem isso, esta fica com sites na fila e volta a aparecer como "análise aberta" para
+     continuar; diga que ela fica na lista das abertas, sem gasto. `{teto_sugerido}` do `SITE-TETO` = releia o `plan` agora e
+     use `custo_projetado.total_pior_caso_usd` (o que esta análise já leu entra sem custo na nova: sobra a estimativa dos sites
+     que faltam + a folga), arredondado para cima ao dólar — a análise nova começa com gasto zero, então o gasto desta não
+     entra na conta. Religar não resolve a parada pelo teto (`ob_cx_site_retomar` recusa: `parada_pelo_teto`).
+
+| Recusa de `ob_cx_site_retomar` | Faça |
+|---|---|
+| `fase_invalida` | a análise não está lendo perfis e sites: releia a fase |
+| `leitura_nao_autorizada` | não houve o "sim" (ou ele foi cancelado): é o `start` do passo 4, não o religar |
+| `parada_pelo_teto` | o teto acabou: bloco `SITE-TETO` |
+| `nada_a_retomar` | não é recusa: a leitura está andando |
+| `autor_obrigatorio` | erro **seu**: falta o nome de quem disse "sim" |
+
+8. **Parar** (só se o usuário pedir): `{"action":"cancel","round_id":"<ROUND_ID>"}` simula; com `"dry_run":false`, cancela a
+   leitura dos perfis **e** a dos sites (a análise deixa de estar autorizada). O que já foi cobrado fica cobrado.
+
+- `teto_insuficiente` (`dado`) → o pior caso não cabe no saldo: o passo 2 (o teto é fixado na criação).
 - `relistar_antes` → a última listagem teve queda suspeita: §3 de novo.
 - `inicio_incerto` (`transitorio`) → **pare e chame quem mantém o motor**: o teto e as pessoas ficam presos até
   alguém conferir no console da Apify. Não tente de novo.
@@ -229,19 +372,35 @@ select ob_cx_screen(p_round_id => '<ROUND_ID>', p_actor => '<quem pediu>', p_dry
 ```
 
 Volta `total`, `aprovados`, `suprimidos`, `sem_dado`, `por_motivo`, `marcados.ja_respondeu`,
-`marcados.em_campanha` e `limites.leads_opt_out_sem_linkedin`. Os motivos e o que dizer:
+`marcados.em_campanha`, `site.concorrentes`, `site.nao_e_bom_alvo` e `limites.leads_opt_out_sem_linkedin`. Os motivos e o
+que dizer (a ordem de corte é: empresa bloqueada, depois concorrente, depois o resto):
 
 | `por_motivo` | Diga |
 |---|---|
 | `empresa_bloqueada` | "a empresa está na lista de quem a Luby não prospecta" (inclui a própria Luby) |
+| `empresa_concorrente` | "o site da empresa mostra que ela vende o mesmo que a Luby (é concorrente)" — o único corte que sai do site |
 | `opt_out` | "pediu para não ser contatada, ou está na lista de não contatar" |
-| `ja_abordado_nesta_oferta` | "já entrou nesta mesma oferta por outra rodada" |
+| `ja_abordado_nesta_oferta` | "já entrou nesta mesma oferta por outra análise" |
 | `sem_empresa` | "não achei a empresa atual no perfil" |
 | `fora_da_rede` | "não é mais conexão" |
 | `perfil_nao_encontrado` · `enriquecimento_falhou` · `tentativas_esgotadas` | "não consegui ler o perfil" |
+| `enriquecimento_cancelado` | "a leitura do perfil foi cancelada" |
 
-Gravar com `p_dry_run => false` (a rodada vai a `triada`). `enriquecimento_incompleto` → ainda há perfil ou
-empresa por ler: volte ao §4.
+`site.nao_e_bom_alvo` **não tira ninguém**: são pessoas cuja empresa o site diz não ser bom alvo — ficam na planilha com o
+motivo, e o dono decide linha a linha (RF-21). `site.concorrentes` é o mesmo número de `por_motivo.empresa_concorrente`.
+**O corte de concorrente não volta pela planilha** (suprimido não volta — §7): diga isso no bloco `QUEM-NAO-ENTRA`. Se o dono
+discordar de algum, anote a empresa e diga que reabrir é com quem mantém o motor (o piso de confiança do corte é decisão em
+aberto da dona).
+Empresa sem site, com o site fora do ar ou que não deu para ler **não é "não"**: a pessoa segue só com o LinkedIn.
+
+Gravar com `p_dry_run => false` (a rodada vai a `triada`).
+
+| Recusa | Diga / faça |
+|---|---|
+| `enriquecimento_incompleto` | a leitura ainda não acabou — a mensagem traz quantos perfis, empresas e **sites** faltam: volte ao §4 (passo 6). Com "(a leitura do site parou: …)" no texto, é o passo 7 do §4 |
+| `leitura_do_site_nao_autorizada` | "falta autorizar a leitura dos sites": o `start` da §4 (com os perfis já lidos ele não paga a Apify) — nunca pule para a triagem |
+| `relistar_antes` | a última listagem teve queda suspeita: §3 |
+| `fase_invalida` | releia a fase |
 
 ## §6 — Nota e corte (`ob-cx-ai score` + `ob_cx_score_recut`)
 
@@ -262,7 +421,14 @@ o corte escolhido com `p_dry_run => false` (só com a rodada em `pontuada`).
 - `ia_indisponivel` / `nota_sem_lastro` são motivos de quem saiu sem nota: "a IA não conseguiu dar uma nota
   com base no perfil".
 - `parametros_nao_suportados`, `modelo_indisponivel`, `sem_credito`, `prompt_ausente` (`configuracao`) → quem
-  mantém o motor. `saida_cortada` também.
+  mantém o motor. `saida_cortada` também. O `prompt_ausente` traz no `detalhe` qual uso faltou (nota, juiz, mensagem):
+  é configuração, nunca do usuário.
+- **A justificativa** diz se o cargo decide ou influencia a compra e se a empresa está no setor e no tamanho da oferta
+  (pelo cadastro e pelo site da empresa); sinal só soma, e a falta de sinal nunca baixa a nota. Pessoa cuja empresa não tem
+  o site lido: "o site não disse nada" — nunca "o site diz que não".
+- As respostas de `score` (e de `copy`) trazem `prompts` (quais instruções valeram). ⛔ **A skill não troca as instruções
+  da IA** nem oferece "voltar para a versão anterior" no meio de uma análise: mudar isso é com quem mantém o motor, e
+  misturaria versões numa mesma análise.
 
 ## §7 — Revisão 1: a planilha de quem passou (`ob-cx-sheet`, fase `revisao1`)
 
@@ -305,6 +471,17 @@ curl -s -w '\nHTTP %{http_code}\n' -X PUT "<upload_url>" -H 'Content-Type: text/
 | `arquivo_purgado` | o arquivo já foi apagado (importado ou com mais de 24 h): `create-upload` novo |
 | `pendentes` > 0 | linhas que não entraram (nota inválida, justificativa vazia, `#id` desconhecido): diga quais pelo número da linha e o motivo; a fase não anda até resolver |
 
+**As colunas que são só para ler.** A planilha tem 19 colunas: depois de **Porte** vêm as seis do site da empresa —
+Setor, Potencial cliente, Concorrente, Bom alvo, Países e Ofertas que encaixam, todas "(pelo site)" — que o bloco
+`PLANILHA-1` explica. **Elas e o Porte são só de leitura:** a volta as reconhece e **não** as manda ao banco. A resposta do
+`import` traz **`colunas_so_leitura`** (as que vieram no arquivo): não vazia, diga que mexer nelas não muda nada — **não é
+erro**, nada foi recusado nem ficou pendente. Se, por algum caminho, `nao_aplicadas` trouxer `porte` ou uma coluna do site,
+**não foi ajuste do dono**: não conte essas linhas como "editadas por você" nem repita a meta de aprovadas sem ajuste como
+se fosse dele. Célula do site **vazia = "não dá para saber"** (o site não foi lido, não abriu ou não disse), nunca "não".
+"Ofertas que encaixam" começa pela **oferta desta análise**, marcada ("… (oferta desta análise): aderência alta" ou "não
+encaixa"), e depois lista só as outras ofertas do catálogo que encaixam. Na lista de quem saiu, o **Motivo** do concorrente
+traz a confiança da leitura ("— confiança alta").
+
 ## §8 — Cartão de voz (`ob-cx-ai voice`)
 
 1. **Simular:** `{"action":"voice","round_id":"<ROUND_ID>","exemplos":["<mensagem 1>","<mensagem 2>"]}` (os
@@ -338,8 +515,10 @@ select ob_cx_voice_freeze(p_round_id => '<ROUND_ID>', p_actor => '<quem pediu>',
 2. Com o "sim": o mesmo com `"dry_run":false`. A primeira chamada **fixa** os dois na rodada; as seguintes
    vão **sem** eles (`{"action":"copy","round_id":"<ROUND_ID>","dry_run":false}`). **Enquanto
    `reinvocar: true`, chame de novo.**
-3. Quem saiu sem texto: `copy_sem_lastro` ("a IA não conseguiu escrever sem afirmar algo que o perfil não
-   mostra") ou `ia_indisponivel`.
+3. Quem saiu sem texto: `copy_sem_lastro` ("não achei como escrever sem afirmar o que o perfil e o site da empresa não
+   dizem" — a mensagem só pode afirmar sobre a empresa o que está num trecho do site) ou `ia_indisponivel`. Essas pessoas
+   **não entram na planilha das mensagens** (a volta recusa uma linha delas: `fora_da_rodada`) e ficam fora desta campanha:
+   bloco `SEM-MENSAGEM` — o dono pode falar com elas direto pelo LinkedIn, fora da campanha, ou deixá-las de fora.
 
 - `copy_congelado` / `copy_ja_comecou` (`dado`) → toques e limite já foram fixados: siga sem eles.
 - `voz_nao_aprovada` → volte ao §8.
@@ -349,7 +528,12 @@ select ob_cx_voice_freeze(p_round_id => '<ROUND_ID>', p_actor => '<quem pediu>',
 
 O mesmo ciclo do §7, com `"fase":"revisao2"` e **só** a lista `revisao`. Diferenças:
 
-- O export tem uma coluna por mensagem (`Mensagem 1`…). `copy_incompleto` → ainda há gente sem texto: §9.
+- O export tem uma coluna por mensagem (`Mensagem 1`…) e, **logo antes delas**, a coluna **"Trechos do site (para conferir a
+  mensagem)"** (`trechos_site`): os trechos do site da empresa que a mensagem pode citar, cada um com o endereço da página, e a
+  data em que o site foi lido. O dono confere cada afirmação da mensagem sobre a empresa contra o trecho **e contra a data** (um
+  "lançamos em 2021" lido hoje não é novidade). Vazia = a mensagem não tinha nada do site para citar — se ela afirmar algo da
+  empresa, desconfie. A coluna é só de leitura, como as do site (vem em `colunas_so_leitura`). `copy_incompleto` → ainda há
+  gente sem texto: §9.
 - **Só UTF-8 na volta.** `codificacao_nao_suportada` → "salve pelo Google Sheets (Arquivo → Fazer download →
   CSV) ou, no Excel, como **CSV UTF-8**"; o Excel comum troca o que você digitou fora do português por "?".
 - O texto que o usuário reescreve passa pela **regra de formato** (sem emoji, sem hashtag, sem `{` `}`, sem

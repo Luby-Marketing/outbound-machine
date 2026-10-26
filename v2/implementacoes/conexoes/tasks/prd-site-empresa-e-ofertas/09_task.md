@@ -104,6 +104,37 @@ mensagens, sem ativar nada. Mede as metas do PRD e as metas pré-registradas da 
 - **Dívida aceita** (README): o "Bom alvo" conta aderência de qualquer versão da oferta, e "Ofertas que encaixam" filtra pela versão —
   0 casos no cache de hoje.
 
+### Herdado da 8.0 e do review dela (registrado em 26/10 — [`08_task_review.md`](08_task_review.md), seção "Tratamento"; contratos CX-171–CX-184)
+
+- **A skill que roda a 9.0 é a 0.7.1 com o tratamento do review** — só depois do commit, do PR e do **merge pela dona** e do
+  `/plugin marketplace update` (decisão 16). A `054` entrou no commit `1a31645` antes de aplicada; o arquivo = o aplicado (md5
+  `0012c107…`). Até lá, o time está na 0.7.0, que **não** roda em rede real.
+- **O caminho do teto é o primeiro caminho real**: a rede inteira da dona tem ~US$ 30 de sites (plano da sessão real: US$ 30,06) contra o
+  teto padrão de US$ 15 — o `TETO-NAO-CABE` aparece logo. É a primeira vez que uma das duas saídas (e talvez o `SITE-TETO`, o
+  `ob_cx_site_cancel` e o religar) roda numa conversa: registrar qual a dona escolheu e por quê. O texto já diz que **sem o site lido
+  ninguém é cortado como concorrente** e sugere a análise nova com teto maior (CX-181); e que **a nota e as mensagens não param no
+  teto** (CX-180).
+- **O tempo da leitura dos sites, medido sem kicks da conversa**: a fila **para entre as tentativas** e só o cron `35 * * * *` a acorda
+  (CX-182). Na sessão real, os kicks da skill fizeram a leitura acabar em 22 min — sem eles, ~82. Medir como o dono vive: sair e voltar.
+  Se a dona decidir pelo despertador no motor (abaixo), medir de novo.
+- **`saida_cortada` da IA da home**: 15 de 39 chamadas na sessão real (38%; US$ 0,38 dos US$ 0,86), 42% na 5.0 — calibrar
+  `MAX_TOKENS_IA`/o raciocínio do roteador; os 4 de 29 lotes do `/scrape/batch` que não deram ok entram na mesma conta.
+- **Limpeza antes de começar**: a análise de teste **`5ff0afc0-06c9-461d-a123-bfb5e25488e9`** (`triada`; 775 itens `removido` com
+  `fora_da_amostra_8_5`, recortados por `UPDATE` **sem evento** — não deve seguir) entra no bloco de encerramento que a sessão principal
+  roda com a autorização da dona, junto das rodadas de teste da 6.0 e da `70d52cec`. Os 2 arquivos da `46d046ef` no Storage somem na
+  purga de **28/10 07:45 UTC** (registro no [`INTEGRACAO-site-8-0.md`](INTEGRACAO-site-8-0.md)).
+- **Perguntas para a dona** (cada uma muda motor, não texto):
+  - **A IA sob o teto?** Hoje a nota, o juiz, o cartão de voz e as mensagens não param no teto (CX-49); pôr sob o teto é mudar as
+    claims da nota e da copy (M1 do review).
+  - **O motor deve acordar a fila do site sozinho?** Ex.: o cron do site mais frequente enquanto houver análise lendo, ou o kick que se
+    agenda para a hora da próxima tentativa — hoje depende de alguém voltar à conversa (M3).
+  - **O piso de confiança do corte de concorrente** e o que fazer quando o dono discorda de um corte — hoje ele **não volta pela
+    planilha** e a skill só anota (m3).
+  - **O dono escrever a mensagem de quem ficou `copy_sem_lastro`** — levada a ela em 26/10 pela sessão principal, com a recomendação
+    "aceitar o texto que ela escrever"; exige mudar o `ob_cx_apply_copy_review` (viva, CX-59) (m4).
+  - **O nome de quem disse "sim" no `start`** — o evento `enriquecimento_autorizado` (a autorização da leitura dos sites) leva o autor
+    fixo `ob-cx-enrich`; um campo `autor` no `start` é mudança numa edge viva (m11).
+
 ## Subtarefas
 
 - [ ] 9.1 Conferir o terreno: créditos do mês, catálogo, rodadas abertas, cron do site.

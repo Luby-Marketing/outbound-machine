@@ -421,7 +421,8 @@ await t("21 a VOLTA: as colunas do site sao so de leitura - mexidas, apagadas ou
 });
 
 await t("22 review M1 da 7.0: o PORTE e so de leitura na volta - o texto mudou (leitura do site refeita, migration de texto, planilha antiga) e nada vai ao banco; as outras colunas de leitura continuam indo", async () => {
-  eq([...edge.CHAVES_SO_LEITURA].sort(), [...edge.CHAVES_SITE, "porte"].sort());
+  // 8.0 (edge v7): mais os trechos do site da revisao 2 (a revisao 1 nao tem a coluna: a 028 caso 14 prova os dois lados)
+  eq([...edge.CHAVES_SO_LEITURA].sort(), [...edge.CHAVES_SITE, "porte", "trechos_site"].sort());
   // a mesma linha com o Porte de antes da 053 (so a faixa) e com o de hoje: o p_rows e IGUAL
   const hoje = LINHA({ porte: "11-50 funcionários (12 pessoas no LinkedIn) - abaixo do mínimo de 200 funcionários (Brasil)" });
   const antes = LINHA({ porte: "11-50 funcionários" });

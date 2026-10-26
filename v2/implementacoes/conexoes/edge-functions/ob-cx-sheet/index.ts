@@ -36,6 +36,10 @@
 // funcionarios (Brasil)"): o mercado vem do cache do site e a frase do SQL - comparado, qualquer mudanca dele (leitura vencida ou
 // refeita, ajuste de texto numa migration, planilha exportada antes) marcava a linha "editada" para sempre e derrubava a meta de
 // "aprovadas sem ajuste" sem ninguem tocar na planilha.
+// v7 (tarefa 8.0 de prd-site-empresa-e-ofertas, com a 055): na revisao 2, AO LADO das mensagens (antes de "Mensagem 1"), a coluna
+// "Trechos do site (para conferir a mensagem)" - os trechos do site da empresa que a mensagem pode citar, com o endereco da pagina
+// e a data da leitura (o portao humano do lastro da copy, herdado do review da 6.0). So de leitura, como as do site: a volta a
+// reconhece e nao a manda ao banco (aparece em colunas_so_leitura). A revisao 1 nao a tem.
 //
 // LGPD: nenhum conteudo de planilha em log nem na resposta - so contadores, motivos e numero de linha.
 // A planilha nao e o lugar onde o dado mora: o upload importado e as exportacoes da fase sao apagados do
@@ -60,8 +64,11 @@ export const COLUNAS_SITE: [string, string][] = [
   ["ofertas_site", "Ofertas que encaixam (pelo site)"],
 ];
 export const CHAVES_SITE: ReadonlySet<string> = new Set(COLUNAS_SITE.map(([k]) => k));
-// O que a volta reconhece e NAO manda ao banco: as seis do site e o Porte (v6, review M1 da 7.0) - valores que mudam sem o dono.
-export const CHAVES_SO_LEITURA: ReadonlySet<string> = new Set([...CHAVES_SITE, "porte"]);
+// v7 (8.0): os trechos do site que a mensagem pode citar - so na revisao 2, ao lado das mensagens.
+export const COLUNA_TRECHOS: [string, string] = ["trechos_site", "Trechos do site (para conferir a mensagem)"];
+// O que a volta reconhece e NAO manda ao banco: as seis do site e o Porte (v6, review M1 da 7.0) e os trechos (v7) - valores que mudam
+// sem o dono.
+export const CHAVES_SO_LEITURA: ReadonlySet<string> = new Set([...CHAVES_SITE, "porte", COLUNA_TRECHOS[0]]);
 // A ordem e o titulo de cada coluna (a edge e dona dos titulos; o banco usa as chaves). As do site vem depois de Porte:
 // sao sobre a empresa, como Industria e Porte.
 export const COLUNAS_REVISAO: [string, string][] = [
@@ -72,9 +79,9 @@ export const COLUNAS_REVISAO: [string, string][] = [
 // Motivo no FIM (depois de Perfil): as colunas de antes sao as MESMAS da revisao, entao copiar uma linha de quem saiu
 // para a planilha da revisao funciona (review M4 - no meio, deslocava Nota e Cargo e a linha era recusada).
 export const COLUNAS_FORA: [string, string][] = [...COLUNAS_REVISAO, ["motivo", "Motivo"]];
-// Revisao 2: as colunas da revisao 1 e, no fim, uma por mensagem (os toques da rodada: 1 a 3).
+// Revisao 2: as colunas da revisao 1, os trechos do site (v7) e, no fim, uma por mensagem (os toques da rodada: 1 a 3).
 export const COLUNAS_MENSAGEM: [string, string][] = [["mensagem_1", "Mensagem 1"], ["mensagem_2", "Mensagem 2"], ["mensagem_3", "Mensagem 3"]];
-export const colunasRevisao2 = (toques: number): [string, string][] => [...COLUNAS_REVISAO, ...COLUNAS_MENSAGEM.slice(0, toques)];
+export const colunasRevisao2 = (toques: number): [string, string][] => [...COLUNAS_REVISAO, COLUNA_TRECHOS, ...COLUNAS_MENSAGEM.slice(0, toques)];
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -186,7 +193,7 @@ export function decodificar(bytes: Uint8Array): { texto: string; codificacao: st
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u{0300}-\u{036f}]/gu, "");
 export const tituloNorm = (t: string) => semAcento(t.replace(/^\u{FEFF}/u, "")).trim().toLowerCase().replace(/\s+/g, " ");
 const TITULO_PARA_CHAVE = new Map<string, string>(
-  [...[...COLUNAS_FORA, ...COLUNAS_MENSAGEM].map(([k, t]) => [tituloNorm(t), k] as [string, string]), ["id", "id"]],
+  [...[...COLUNAS_FORA, COLUNA_TRECHOS, ...COLUNAS_MENSAGEM].map(([k, t]) => [tituloNorm(t), k] as [string, string]), ["id", "id"]],
 );
 
 export type Lida = {
@@ -210,7 +217,8 @@ export function lerPlanilha(bytes: Uint8Array): Lida {
   if (!escolhido.r.ok) return { ok: false, falha: { motivo: "csv_invalido" } };
 
   const cab = escolhido.r.linhas[0].cels.map(tituloNorm);
-  // As colunas do site e o Porte sao reconhecidos e deixados de fora: nunca chegam ao banco (nem repetidos, nem mexidos).
+  // As colunas do site, o Porte e os trechos (v7) sao reconhecidos e deixados de fora: nunca chegam ao banco (nem repetidos, nem
+  // mexidos).
   const reconhecidas = cab.map((t) => TITULO_PARA_CHAVE.get(t) ?? null);
   const soLeitura = [...new Set(reconhecidas.filter((k): k is string => k !== null && CHAVES_SO_LEITURA.has(k)))];
   const chaves: (string | null)[] = reconhecidas.map((k) => (k !== null && CHAVES_SO_LEITURA.has(k) ? null : k));
