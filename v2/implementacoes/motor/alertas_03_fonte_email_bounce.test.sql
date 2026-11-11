@@ -283,6 +283,7 @@ begin
   -- ── P estrutura ─────────────────────────────────────────────────────────────
   -- 06/11 (tarefa 7.0): P01 com os corpos finais da fonte email (83fc5bdf, 6.0) e do motivo (d7e585e9, 06b)
   -- 09/11 (tarefa 8.0): fonte email 561c2823 e motivo 87067e8b (chave email_events_parado)
+-- 11/11 (tarefa 10.0): fonte email 0ad45f1c e motivo 30d968d5 (chave resend_webhook_parado, 10 + 10b)
   -- 09/11 (tarefa 8.0b): motivo 2fd40e72 (a fonte email não muda)
   select string_agg(md5(p.prosrc), ',' order by t.n) into v_x
     from unnest(array[
@@ -296,7 +297,7 @@ begin
       'public.ob_alert_marcar_postado(text,jsonb)']) with ordinality as t(sig, n)
     left join pg_proc p on p.oid = to_regprocedure(t.sig);
   insert into _a03_r (id, ok, got) values ('P01 md5 dos 8 corpos (5 novos, motivo e reconcile da parte 2, detector e marcar_postado da parte 3)', v_x =
-    '47570cd3e729a1e5799a35a8f4f0456d,5085b8a43b8c2dab87662dfaab6ea37d,a5b9c401e328a8bf8184c244b6bea910,7ea85e8c65f20d6dcc285283b29a98fe,561c28239bde84ace02390aacea854d9,2fd40e72c50afa2d8a3a50eb718d4724,10357d91ae8b5f1f643e004e30cdfbba,10c5bda6cff582ac016176199ae2b114',
+    '47570cd3e729a1e5799a35a8f4f0456d,5085b8a43b8c2dab87662dfaab6ea37d,a5b9c401e328a8bf8184c244b6bea910,7ea85e8c65f20d6dcc285283b29a98fe,0ad45f1cb9d9aec5e61c1c594a46f8ca,30d968d5c1ddcc6307d31958f0b164cd,10357d91ae8b5f1f643e004e30cdfbba,10c5bda6cff582ac016176199ae2b114',
     v_modo || ' ' || coalesce(v_x, '∅'));
 
   select count(*) filter (where has_function_privilege('anon', t.sig, 'execute') or has_function_privilege('authenticated', t.sig, 'execute')),
@@ -557,7 +558,9 @@ begin
     from unnest(array[interval '30 minutes', interval '90 minutes', interval '150 minutes', interval '210 minutes', interval '270 minutes']) h;
   insert into _a03_r (id, ok, got) values ('C01 conta 2,99/3,00/3,01/3,50/3,51% = nada,nada,atencao,atencao,acao', v_x = 'nada,nada,warn,warn,error', v_x);
   select string_agg(a.alert_key, ' ') into v_x from public.ob_email_health_alerts(w2 - interval '1 day' + interval '270 minutes', '{}'::jsonb) a
-   where a.alert_key <> 'email_higiene_parada';
+   where a.alert_key not in ('email_higiene_parada', 'resend_webhook_parado');
+  -- 11/11 (tarefa 10.0): estas fixtures gravam bounces só no email_events, sem o par do nosso cano — a chave
+  -- resend_webhook_parado acusa isso de propósito; aqui só interessa a família de bounce.
   insert into _a03_r (id, ok, got) values ('C02 fora do motor so conta para a conta (nenhuma chave de campanha)', v_x = 'resend_conta_bounce', coalesce(v_x, '∅'));
   select detail into v_x from public.ob_email_health_alerts(w2 - interval '1 day' + interval '150 minutes', '{}'::jsonb) a where a.alert_key = 'resend_conta_bounce';
   insert into _a03_r (id, ok, got) values ('C03 detalhe da conta em atencao (sem campanhas: so a linha de fora)', v_x =

@@ -99,9 +99,10 @@ begin
       ('public.ob_email_higiene_vigia(timestamptz)', 'c0c5cbecffaf41efcd1dd750d9a0b0e0'),
       ('public.ob_email_ultima_entrega(text[], timestamptz, timestamptz)', 'dcafc4bc78dc2d53b51a9eedb23a0af9'),
       ('public.ob_desfazer_supressao_dominio(text)', '3a75f47022bf85855602e01f35b251d7'),
-      ('public.ob_email_health_alerts(timestamptz, jsonb, jsonb)', '561c28239bde84ace02390aacea854d9'),
+      -- 11/11 (tarefa 10.0): fonte email 0ad45f1c e motivo 30d968d5 (chave resend_webhook_parado, 10 + 10b)
+      ('public.ob_email_health_alerts(timestamptz, jsonb, jsonb)', '0ad45f1cb9d9aec5e61c1c594a46f8ca'),
       ('public.ob_email_events_parado(timestamptz, boolean)', '252f5a92d85d73dbb2e41be766fd5ae2'),
-      ('public.ob_alert_motivo(text, text, timestamptz)', '2fd40e72c50afa2d8a3a50eb718d4724'),
+      ('public.ob_alert_motivo(text, text, timestamptz)', '30d968d5c1ddcc6307d31958f0b164cd'),
       ('public.ob_engine_alerts()', '85efb7fe788471b59bcbeeb408e77154'),
       ('public.ob_tick(boolean, integer, boolean, text[])', '066a986c4aecb2dc61daae7a534b951c')) v(f, m)
     join pg_proc p on p.oid = v.f::regprocedure;

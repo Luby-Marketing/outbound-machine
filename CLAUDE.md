@@ -213,8 +213,19 @@ Both channels are in production against real prospects.
   `email_events_parado` (🟡) compares event by event — it opens when ≥ 3 events our `resend-webhook` received
   (`outbound_events`, resend/email) in the last 24 h have gone more than 30 min without their twin in `email_events`
   (same key: `email_events.dedupe_key = 'resend:' || provider_event_id`), any day and hour, and stays open while one is
-  still unpaired (limits in `ob_email_events_parado_limites()`). Our own webhook arriving late does not trip it; our
-  own `resend-webhook` dying is not covered.
+  still unpaired (limits in `ob_email_events_parado_limites()`). Our own webhook arriving late does not trip it.
+  Since 2026-11-11 (task 10.0) our own `resend-webhook` has a watchdog too: the `email` key `resend_webhook_parado` (🟡)
+  opens when ≥ 3 events the external feeder wrote to `email_events` in the last 24 h have gone more than 30 min without
+  their twin in `outbound_events` (same `dedupe_key`; warm-up and `ops-alert` events, which `ingest_outbound_event`
+  drops on purpose, don't count), **or** ≥ 3 emails the engine sent (`email_outbox.sent_at`) in that window have no
+  event of ours at all (by `provider_message_id`) — the second half catches both pipes dying together. Limits in
+  `ob_resend_webhook_parado_limites()` (3, 30 min, 24 h). Replay 03/06 → 11/11: it opens only on 24/07 (the
+  `outbound_events` feed — then still n8n's worker — up to 8 h 27 min late) and 14/08 (4 events lost). If the whole
+  webhook dies, the engine stops learning delivery/open/bounce: campaign status freezes, a hard bounce or complaint may
+  no longer stop the cadence, and `email_events_parado` goes mute; if only its feed step fails (the ingest `rpc` error
+  is discarded and the edge still answers 200 — Resend does not retry, replay from its dashboard), only
+  `outbound_events` misses the event. The reverse — feed ok, `email_outbox`/`ob_stop_*` failing — is not watched
+  (proposal K10.2, Karime's call).
 
 Emergency stop for any campaign:
 

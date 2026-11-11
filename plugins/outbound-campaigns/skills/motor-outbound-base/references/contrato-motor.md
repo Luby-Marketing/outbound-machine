@@ -307,6 +307,18 @@ confere) ao ligar a chave.
      com esse aviso aberto, o **relatório de status da campanha continua certo** — ele lê os envios e os bounces que o
      próprio motor grava (`email_outbox`, `ob_enrollments`, pelo nosso webhook), não esse sistema. O que fica cego são
      os **avisos** de bounce no canal, a supressão automática de domínio morto e o aviso de reclamação de spam.
+   - ⚠️ **O contrário também avisa desde 11/11 (tarefa 10.0): o NOSSO webhook do Resend parado.** A chave
+     `resend_webhook_parado` (🟡 "O nosso webhook do Resend parou de registrar os eventos de e-mail") abre quando 3 ou
+     mais eventos que o sistema externo gravou no `email_events` nas últimas 24 h ficam mais de 30 min sem chegar ao
+     nosso webhook (mesma chave; os do warm-up não contam), **ou** quando 3 ou mais e-mails que o motor enviou na
+     mesma janela estão sem nenhum evento nosso — isso pega também os dois canos mortos ao mesmo tempo. Fecha 🟢
+     quando chega um dos eventos que faltavam; ⚪ quer dizer que eles se perderam de vez. Números em
+     `ob_resend_webhook_parado_limites()`. (Na reprodução abriu em 24/07 — quando o registro ainda vinha do worker do
+     n8n — e em 14/08.) Para a skill: **com esse aviso aberto, o relatório de status da campanha pode estar
+     DESATUALIZADO** (se o webhook parou por inteiro, entregas, aberturas, cliques e bounces param de entrar no
+     `email_outbox`; se só o registro do evento falhou, o relatório segue certo), e quem der bounce definitivo ou
+     reclamar pode receber o próximo toque. Diga isso ao usuário antes de ler números da campanha; os envios em si
+     continuam saindo.
 14. **Os avisos de saúde do motor saem num canal só e nenhum deles mexe em campanha** (estado final de 06/11/2026,
    `motor/tasks/prd-alertas-acionaveis/`; runbook `fase2/ALERTAS-MOTOR-RUNBOOK.md`). A cada 15 min (cron 38):
    - **bounce da conta Resend inteira** em 7 dias: 🟡 acima de 3%, 🔴 acima de 3,5% (o Resend pode pausar a conta a

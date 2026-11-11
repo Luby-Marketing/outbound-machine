@@ -75,6 +75,7 @@ begin
 
   -- ── P estrutura ──────────────────────────────────────────────────────────
   -- 06/11 (tarefa 7.0): a fonte email da P01 é o corpo final 83fc5bdf (6.0: a sonda de respostas)
+-- 11/11 (tarefa 10.0): fonte email 0ad45f1c e motivo 30d968d5 (chave resend_webhook_parado, 10 + 10b)
   -- 09/11 (tarefa 8.0): fonte email 561c2823 (chave email_events_parado)
   -- 09/11 (tarefa 9.0, K4): rotina 8a16d920 e cargas 14722782/94458aa8 (endereço da exceção entrega_recente só no 2º bounce)
   select string_agg(p.oid::regprocedure::text || '=' || left(md5(p.prosrc), 8), ',' order by p.oid::regprocedure::text collate "C") into v_x
@@ -88,7 +89,7 @@ begin
     || 'ob_email_endereco(text)=eba54698,'
     || 'ob_email_excecao_dominio(text,timestamp with time zone,timestamp with time zone)=16416f15,'
     || 'ob_email_excecao_dominio(text,timestamp with time zone,timestamp with time zone,boolean)=4d8c726e,'
-    || 'ob_email_health_alerts(timestamp with time zone,jsonb,jsonb)=561c2823,'
+    || 'ob_email_health_alerts(timestamp with time zone,jsonb,jsonb)=0ad45f1c,'
     || 'ob_email_higiene_carga(timestamp with time zone,boolean)=14722782,'
     || 'ob_email_higiene_carga(timestamp with time zone,boolean,text[])=94458aa8,'
     || 'ob_email_higiene_eventos(timestamp with time zone,uuid,timestamp with time zone,integer)=c9fb3a9d,'
