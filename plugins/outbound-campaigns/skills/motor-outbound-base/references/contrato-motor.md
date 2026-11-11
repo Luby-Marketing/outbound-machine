@@ -56,7 +56,9 @@ nenhuma), e mudar o horário da campanha reajusta as caixas dela. Capacidade rea
 
 **li_senders** — `unipile_account_id`(PK) · `display_name` · `market`(us/br → janela+idioma) ·
 `daily_invite_cap`(20) · `daily_message_cap`(40) · `weekly_invite_cap`(100) · `active`(true) ·
-`burst_per_tick`(3). ⚠️ `weekly_invite_cap` TRAVA o diário (regra: weekly ≥ daily×5). `warmup` é decorativo.
+`action_tokens_max` · `action_refill_per_hour` (o token bucket de convite e mensagem — **sem default**) ·
+`burst_per_tick`(3: a reserva desse bucket e o teto por execução da rotina v1; não ritma o `ob_tick`).
+⚠️ `weekly_invite_cap` TRAVA o diário (regra: weekly ≥ daily×5). `warmup` é decorativo.
 
 **prompts** — `id`(text PK) · `prompt`(o texto/intenção da copy IA).
 **prompt_configs** — `prompt_id` · `channel`(`linkedin`|`email`) · `mode`(`ai`|`template`) ·
@@ -177,14 +179,24 @@ confere) ao ligar a chave.
    > continua funcionando sem tocar em cron nenhum**.
    > 🔴 **Quando o período do cron é igual ao ritmo do remetente, o remetente rende cerca de METADE**: o saldo
    > que reabre logo depois do tick espera o ciclo inteiro. Foi por isso que o e-mail ganhou cron próprio.
-   > **Hoje (conferido em 2026-09-22) os dois crons rodam `*/2 * * * 1-5`:** `ob_tick_email` (lote 200) e
-   > `ob_tick_linkedin` (lote 100). O do LinkedIn rodava `5,15,25,35,45,55` até **2026-09-18 20:32 UTC**; o
-   > valor novo foi aceito em 22/09.
-   > ⚠️ **Mudar a cadência de um tick global muda o ritmo de TODAS as campanhas daquele canal.**
-   > `li_senders.burst_per_tick` é contado **POR EXECUÇÃO**, e o espaçamento por conta dos passos de
-   > engajamento também: o teto de ritmo é `max(espaçamento, período do cron)`, então com o cron em `*/2` a
-   > **visita** (3 min) e a **curtida** (5 min) chegam ao próprio limite, e só o **comentário** (15 min) segue
-   > preso ao espaçamento. O **volume diário não muda** em nenhum dos três — quem limita são os tetos 30/15/8.
+   > **Hoje (conferido em 2026-10-21) os dois crons rodam a cada 2 min, em minutos alternados:** `ob_tick_email`
+   > em `*/2 * * * 1-5` (minutos pares, lote 200) e `ob_tick_linkedin` em `1-59/2 * * * 1-5` (minutos ímpares,
+   > lote 100) desde **2026-10-21 17:33 UTC**. O do LinkedIn rodava `5,15,25,35,45,55` até **2026-09-18 20:32 UTC**
+   > e `*/2` de então até 21/10.
+   > ⛔ **Não volte os dois para o mesmo minuto.** Os dois pegam os passos neutros (`wait`/`condition`/`end`) e, no
+   > mesmo segundo, um processava a espera e o outro enviava o passo seguinte na hora — a corrida de 21/10, que
+   > `v2/implementacoes/motor/ob_tick_trava_confere_selecao.sql` também fecha no código.
+   > ⚠️ **Mudar a cadência de um tick global muda o ritmo de TODAS as campanhas daquele canal.** Convite e
+   > mensagem saem por um **token bucket por conta, baseado em tempo** (`ob_li_reserve_action`: capacidade
+   > `action_tokens_max`, recarga `action_refill_per_hour` — em 21/10, 2–3 fichas e 18/h em todas as contas
+   > ativas): a cadência muda o quanto os envios se concentram, não o ritmo por hora. `li_senders.burst_per_tick`
+   > **não ritma mais o `ob_tick` diretamente**: é a reserva desse bucket quando as duas colunas estão nulas — e
+   > elas não têm default, então conta nova roda nessa reserva (com o `burst_per_tick` padrão 3: 3 fichas, 18/h)
+   > até alguém preenchê-las — e continua sendo o teto **POR EXECUÇÃO** da rotina v1 de curtidas (`ob_eng_tick`).
+   > Já o espaçamento por conta dos passos de engajamento é contado **POR EXECUÇÃO**: o teto de ritmo é
+   > `max(espaçamento, período do cron)`, então com o cron a cada 2 min a **visita** (3 min) e a **curtida**
+   > (5 min) chegam ao próprio limite, e só o **comentário** (15 min) segue preso ao espaçamento. O **volume diário
+   > não muda** em nenhum dos três — quem limita são os tetos 30/15/8.
    > O filtro por canal existe exatamente para separar os dois ritmos; use-o em vez de acelerar o tick global.
 3. **Janela tem 2 regimes.** Step de e-mail usa a janela da CAMPANHA (`ob_in_window`). Step de LinkedIn usa
    a janela do MERCADO do sender (`ob_li_in_window` → `li_market_config`; só `us` e `br` existem). Fora da
@@ -264,3 +276,48 @@ confere) ao ligar a chave.
 12. **O idioma do comentário vem do passo, nunca do post nem do mercado da conta.** Diferente da mensagem de
    LinkedIn, **não há fallback**: sem `content.language` o comentário não sai (`li_engage:sem_idioma`). O post
    pode estar em outra língua — o comentário sai no idioma da campanha assim mesmo.
+13. **Supressão de e-mail pode ser por DOMÍNIO inteiro, e quem faz isso é a higiene de 10 min** (desde 06/11, cron
+   `ob_email_higiene`, `motor/alertas_04_higiene_email.sql`). `ob_is_suppressed(email,'email')` é verdadeiro se o
+   endereço **ou o domínio** está em `ob_suppression`. No envio, o `ob_tick` **pula** o passo de e-mail com
+   `no_email_or_suppressed` (`ob_skip_step`) e a cadência segue (LinkedIn não muda); a matrícula não é parada.
+   - O domínio inteiro só sai quando o bounce de domínio morto (`invalido_dominio`) veio **também pela us-east-1**
+     (caixa `nearsmarter.com`). Bounce só pela sa-east-1 (caixas `lubysoftware.*`/`luby.*`) suprime **só o
+     endereço**: muitos domínios dos EUA não respondem a DNS vindo de São Paulo.
+   - Nunca suprime inteiro: provedor público, domínio da Luby e os domínios "revisado à mão" (`ob_dominios_publicos`);
+     nem domínio que recebeu e-mail nos 30 dias antes do bounce ou depois dele. Nesse último caso (exceção
+     `entrega_recente`), **desde 09/11 (tarefa 9.0, decisão K4) o endereço só é suprimido no 2º envio com bounce de
+     domínio morto dele em 30 dias** (`ob_email_endereco_limites()`, `ob_email_endereco_decisao`): um bounce isolado
+     não tira mais o endereço de todas as campanhas. Nas outras exceções o endereço segue suprimido no 1º. Quem está
+     aguardando o 2º bounce **não fica gravado em lugar nenhum** (nem no cron, nem no cursor): para saber, a consulta
+     *quem aguarda o 2º bounce* do runbook de alertas (seção da higiene), que recalcula pelo `email_events`, por domínio.
+   - Linhas da higiene têm `ob_suppression.origem` (`dominio_morto` / `dominio_morto_endereco`) e `detalhe` sem
+     endereço. Desfazer = `ob_desfazer_supressao_dominio('dominio.com')`: só remove o que a higiene gravou e põe o
+     domínio em "revisado", para não voltar no próximo bounce.
+   - ⚠️ **Não existe mais trava automática por bounce** (as `ob_bounce_guard_*` foram desligadas em 06/11):
+     bounce alto **avisa** no canal (fonte `email` do `ob_engine_alert`), nunca pausa campanha. Reclamação de spam
+     vira um aviso 🔴 único por evento (`ob_alert_log`, `spam_complaint:<event_id>`, `source='ob_email_higiene'`).
+   - ⚠️ A higiene lê os bounces e as reclamações do `email_events`, que é alimentado por um **cliente externo** (o
+     sistema da Karime, não o `resend-webhook` do motor). Se ele parar, domínio morto novo deixa de ser suprimido e
+     reclamação deixa de avisar; o mesmo vale para os avisos de bounce. Desde 09/11 (tarefa 8.0) isso **avisa**: a chave
+     `email_events_parado` (🟡 "Eventos de e-mail pararam de chegar aos avisos de bounce") abre quando 3 ou mais eventos
+     que o nosso webhook do Resend recebeu nas últimas 24 h ficam mais de 30 min sem o par no `email_events` (a mesma
+     chave do evento; regra de 09/11, tarefa 8.0b), em qualquer dia e hora, e fecha 🟢 quando os pares que faltavam
+     voltam a ser gravados. O nosso webhook atrasado não abre o aviso. Os números moram em
+     `ob_email_events_parado_limites()`. Para a skill:
+     com esse aviso aberto, o **relatório de status da campanha continua certo** — ele lê os envios e os bounces que o
+     próprio motor grava (`email_outbox`, `ob_enrollments`, pelo nosso webhook), não esse sistema. O que fica cego são
+     os **avisos** de bounce no canal, a supressão automática de domínio morto e o aviso de reclamação de spam.
+14. **Os avisos de saúde do motor saem num canal só e nenhum deles mexe em campanha** (estado final de 06/11/2026,
+   `motor/tasks/prd-alertas-acionaveis/`; runbook `fase2/ALERTAS-MOTOR-RUNBOOK.md`). A cada 15 min (cron 38):
+   - **bounce da conta Resend inteira** em 7 dias: 🟡 acima de 3%, 🔴 acima de 3,5% (o Resend pode pausar a conta a
+     partir de 4%); **bounce por campanha** em 7 dias, só com 200+ envios: endereço inválido 🟡 2% / 🔴 3%, bloqueio
+     do destinatário 🟡 1% / 🔴 2%. Abrem uma vez, avisam de novo só se piorarem e fecham sozinhos;
+   - **campanha sem envio** só conta as horas da janela da própria campanha (no fuso dela; no LinkedIn, a janela do
+     mercado da conta) nos dias em que o motor envia (segunda a sexta UTC), e só com envio pendente de verdade; **respostas de e-mail pararam de chegar** (24 h sem resposta com 400+
+     envios nas 48 h anteriores, dia útil);
+   - todo fechamento diz o motivo: 🟢 **Resolvido** só com prova (um envio **do tipo que estava parado**, uma resposta,
+     a taxa abaixo do limite);
+     ⚪ **Encerrado** quando o alerta perdeu o objeto (campanha pausada, cadência terminou, prazo venceu);
+   - resumo diário nos dias úteis às 9h05 de Brasília com o que está aberto há mais de 3 dias.
+   Para a skill: **nunca diga à usuária que o motor pausou uma campanha por bounce** — desde 06/11 ele só avisa;
+   pausar é decisão dela. E-mail de lead nunca aparece nesses avisos (nome de campanha e caixa de envio, sim).
