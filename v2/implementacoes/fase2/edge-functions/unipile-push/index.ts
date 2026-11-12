@@ -28,6 +28,14 @@
 //   taxa de erro do alerta eng_error (tarefa 8.0), que le ob_eng_events.
 //   Se um dia a rota existir (migracao p/ v2 ou a Unipile habilitar aqui), a variante
 //   v1 esta preservada no git e o vocabulario da v2 continua em v2Reaction().
+// v27 (11/11): dois laços infinitos silenciosos (Talent Pool US, 81 + 11 travados):
+//   - invite: step 'sent' com li_outbox.connection_sent_at NULO respondia already_invited
+//     sem sincronizar; o ob_tick via "nao enviado" e chamava de novo PARA SEMPRE (e o
+//     convite nunca expirava, pq o 30d conta de connection_sent_at). Agora a ficha e
+//     sincronizada a partir do step (sent_at + unipile_invite_id) antes de responder.
+//   - lookup: resposta !ok (ex.: 422 perfil inacessivel) nao contava tentativa e gravava
+//     o corpo do ERRO em prompt_inputs.person. Agora so grava em sucesso e, em falha,
+//     aplica applyFailurePolicy -> attempts sobe e o backstop de 6 do ob_tick encerra.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 // =============================================================================
@@ -213,7 +221,7 @@ Deno.serve(async (req: Request) => {
       if (!identifier) return j({ error: "sem identifier p/ lookup" }, 400);
       const r = await fetch(`${B}/users/${encodeURIComponent(identifier)}?account_id=${encodeURIComponent(accountId)}&notify=false`, { headers: H });
       const data: any = await r.json().catch(() => null);
-      if (row && data) {
+      if (row && r.ok && data) {
         await sb.from("li_outbox").update({
           provider_id: data.provider_id ?? row.provider_id,
           public_identifier: data.public_identifier ?? row.public_identifier,
@@ -221,6 +229,9 @@ Deno.serve(async (req: Request) => {
           prompt_inputs: { ...((row.prompt_inputs as any) ?? {}), person: data },
           locked_at: null,
         }).eq("id", row.id);
+      } else if (row && !r.ok) {
+        // v27: falha de lookup conta tentativa (antes: laco infinito, attempts sempre 0).
+        await applyFailurePolicy("lookup", r.status, data);
       }
       await logOb("lookup", r.ok, data?.provider_id ?? null);
       return j({ ok: r.ok, status: r.status, provider_id: data?.provider_id, network_distance: data?.network_distance, public_identifier: data?.public_identifier });
@@ -228,7 +239,19 @@ Deno.serve(async (req: Request) => {
 
     if (action === "invite") {
       const step = await getStep();
-      if (step?.status === "sent" || row?.connection_sent_at) return j({ ok: true, skipped: "already_invited" });
+      if (step?.status === "sent" || row?.connection_sent_at) {
+        // v27: step 'sent' mas ficha sem connection_sent_at -> sincroniza a ficha a partir do
+        // step. Sem isto o ob_tick reenvia para sempre e o convite nunca expira (30d).
+        if (row && !row.connection_sent_at && step?.status === "sent" && step?.sent_at) {
+          await sb.from("li_outbox").update({
+            status: "li_running", connection_sent_at: step.sent_at,
+            unipile_invite_id: row.unipile_invite_id ?? step.unipile_invite_id ?? null,
+            locked_at: null, updated_at: new Date().toISOString(),
+          }).eq("id", row.id);
+          return j({ ok: true, skipped: "already_invited", synced: true });
+        }
+        return j({ ok: true, skipped: "already_invited" });
+      }
       const providerId = body.provider_id ?? row?.provider_id;
       const note = body.note ?? step?.body_text ?? row?.connection_note ?? "";
       if (!providerId) return j({ error: "sem provider_id p/ convite" }, 400);
