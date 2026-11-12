@@ -1,29 +1,44 @@
 -- =============================================================================
 -- ob_engine_alerts  |  ESPELHO VIVO do detector de saude do motor ob_*
---   18 condicoes. Ultima mudanca: tarefa 8.0 de prd-comentarios-linkedin - a 032
---   (14 -> 18) e a 033 (correcao das condicoes 15 e 18 pelo review), 2026-09-21.
+--   17 condicoes. Ultima mudanca: tarefa 6.0 de prd-alertas-acionaveis - alertas_06_sonda_respostas
+--   (06/11 21:08 UTC): sairam os ramos 6 (webhook_silent:email_inbound) e 9 (resend_down), que liam o
+--   warmup_log parado desde 28/09; a sonda de respostas de e-mail foi para a fonte email
+--   (ob_email_health_alerts, chave email_respostas_mudas). Antes: tarefa 5.0 - alertas_05 (ramos 5, 8 e 14,
+--   19:17 UTC) e alertas_05b_review_ajustes (ramos 8 e 14 por TIPO de envio, 20:19 UTC).
 --
 -- ██ NAO REAPLIQUE ARQUIVO ANTIGO POR CIMA DESTE. ██
---    O detector e UMA funcao sql de um `union all` so - nao ha como acrescentar uma
+--    O detector e UMA funcao sql de um `union all` so - nao ha como acrescentar ou trocar uma
 --    condicao sem REESCREVER o corpo inteiro. Este arquivo e a definicao viva.
---    Reaplicar `fase2/ob_engine_alerts.sql` (9 condicoes), o `engajamento/012` (13) ou
---    a versao de 14 deste mesmo arquivo apaga em silencio o que veio depois. Confira a
---    contagem de ramos (17 `union all` = 18 ramos) contra o banco antes de confiar.
+--    Reaplicar `fase2/ob_engine_alerts.sql` (9 condicoes), o `engajamento/012` (13), a 032/033
+--    (18) ou o `cold-call/014` apaga em silencio o que veio depois. Confira a contagem de ramos
+--    (16 `\n  union all\n` = 17 ramos) e o md5 contra o banco antes de confiar.
 --
 -- file = DB: o CORPO abaixo (entre os marcadores) e byte-a-byte o `prosrc` vivo.
---    md5 do corpo: 684c0890f6a635647255adead89ef2ef
---    md5 do corpo de ANTES da 8.0 (14 condicoes): b1671827d4046428c8588eaa578e4942
---    A 8.0 nao redigitou as 14 anteriores: a migration LE o corpo vivo, confere o md5,
---    recorta o `;` terminador e anexa os 4 ramos novos. Recortando os ramos 15-18 e
---    devolvendo o `;`, volta o md5 de antes (assercao 04 da suite 032).
+--    md5 do corpo: 85efb7fe788471b59bcbeeb408e77154 (39.519 caracteres)
+--    historico do corpo: b1671827 (14 cond.) -> b8a9f22c (032) -> 684c0890 (033, 18 cond.)
+--      -> e3d4dba6 (cold-call/014, ramo 19) -> 640a430e (alertas_05, ramos 5/8/14)
+--      -> 4274e8ef (alertas_05b, ramos 8 e 14: relogio e retencao por tipo de envio, review A1)
+--      -> 85efb7fe (alertas_06, sem os ramos 6 e 9: as 17 pecas restantes com o md5 de antes; reinserir os
+--         trechos $r6$/$r9$ de alertas_06_sonda_respostas.sql nas posicoes 6 e 9 devolve 4274e8ef).
+--    Os comentarios numerados dos ramos NAO foram renumerados (mudaria o md5 das pecas): a lista pula do 5
+--    para o 7 e do 8 para o 10. Rollback da 6.0: motor/alertas_06_rollback.sql.
+--    A 05b troca os trechos $r8a$/$r14a$ (os da 05) pelos $r8b$/$r14b$; prova reversa = 640a430e e as 16
+--    pecas sem trecho trocado com o md5 de 640a430e. Rollback das duas: motor/alertas_05_rollback.sql.
+--    A 5.0 nao redigitou os outros 16 ramos: a migracao LE o corpo vivo, confere o md5, recorta
+--    os tres trechos por posicao (md5 de cada um conferido) e troca so eles. Prova reversa:
+--    trocar os trechos novos pelos antigos devolve e3d4dba6; as 15 pecas do split que nao contem
+--    trecho trocado (1-4, 6, 7, 9-12, 15-19) tem o md5 de antes (assercao 44 da suite alertas_05).
+--    Reconstrucao local reproduzivel: corpo 684c0890 deste arquivo no git + emenda do 014 =
+--    e3d4dba6; + os trechos $r5$/$r8$/$r14$ de alertas_05_calendario_campanha_parada.sql =
+--    640a430e; + os trechos $r8b$/$r14b$ de alertas_05b_review_ajustes.sql = 4274e8ef.
 --
--- AS 18 CONDICOES
+-- AS 17 CONDICOES (numeracao historica; 6 e 9 sairam na 6.0)
 --   MOTOR (1-10)   send_error:linkedin · send_error:email · email_bounce ·
---                  li_account_down · sender_stuck · webhook_silent:email_inbound ·
---                  webhook_silent:unipile · campaign_stale (>26h) · resend_down · batch_stuck
+--                  li_account_down · sender_stuck (5) · webhook_silent:unipile (7) ·
+--                  campaign_stale (8) · batch_stuck (10)
 --   ROTINA v1 (11-13) eng_account_down · eng_error · eng_stale
 --   MOTOR (14)     campaign_starved - campanha ativa e PARADA dentro da janela
---   CADENCIA DE ENGAJAMENTO (15-18), tarefa 8.0:
+--   CADENCIA DE ENGAJAMENTO (15-18), tarefa 8.0 de prd-comentarios-linkedin:
 --     15) li_engage_error:<conta>        >=30% de falha com >=5 tentativas em 2h, no-op
 --                                        fora (#93), adiamento por "conta recusou" dentro
 --                                        (#137); 4xx de `type` novo abre na 1a ocorrencia
@@ -32,21 +47,34 @@
 --     17) li_comment_watch:<conta>       leitura das respostas parada - 4 sinais
 --     18) li_engage_sem_progresso:<camp> matricula em passo de curtir/comentar sem
 --                                        NENHUMA linha no ledger ha >3h, janela aberta
+--   COLD CALL (19) ob_cold_call_enrich_alerts() (cold-call/014) - nao tocar
 --
--- COMO O ALERTA CHEGA AO DISCORD (nada novo desde a 8.0):
+-- TAREFA 5.0 (prd-alertas-acionaveis), o que mudou nos ramos 5, 8 e 14:
+--    5) sender_stuck: so matricula viva de campanha 'active'; detalhe nomeia ate 3 campanhas;
+--       le li_senders/email_senders direto (sem o ob_li_budget da view ob_sender_health).
+--    8) campaign_stale ("Campanha sem envio"): POR TIPO de envio pendente (ob_motor_pendentes_por_tipo),
+--       uma janela de HORAS DE ENVIO (ob_motor_limite_sem_envio; e-mail na janela da campanha, LinkedIn na
+--       do mercado da conta; x dias UTC do tick lidos de cron.job) sem envio DAQUELE tipo desde
+--       greatest(ultimo envio do tipo, desde do status 'active'). Antes: >26h de relogio por campanha.
+--   14) campaign_starved: so avaliavel com o motor enviando e >=3 horas de envio na janela de
+--       hoje; abre com >=3 horas de envio paradas; RETENCAO pelo ob_alert_state (chave aberta,
+--       campanha ativa, sem envio do TIPO parado desde opened_at -> continua emitida enquanto nao avaliavel).
+--    Funcoes de apoio e motivo de fechamento: motor/alertas_05_calendario_campanha_parada.sql.
+--
+-- COMO O ALERTA CHEGA AO DISCORD (desde 06/11, reconcile v2 e edge v19):
 --    cron jobid 38 (`ob_engine_alert`, */15) -> edge `ob-engine-alert` ->
---    `ob_engine_alert_reconcile()` = `ob_alert_reconcile('engine')`, que faz o diff
---    "caiu->voltou" contra `ob_alert_state`/`ob_alert_log`. Toda condicao herda esse
---    dedup DE GRACA: basta a linha aparecer (abre) e sumir (recupera).
---    ⚠️ A chave e UNICA (PK de `ob_alert_state`; o insert do reconcile nao tem
---    `on conflict`): duas linhas com a mesma chave derrubam o ciclo INTEIRO do motor,
---    nao so a condicao nova (#89). Por isso toda condicao por conta/campanha AGREGA.
---    ⚠️ Qualquer varredura de `ob_alert_log` filtra por `alert_key`, NUNCA por
---    `transition` (a tabela e multi-subsistema: ob_bounce_watch/guard, ciclo de vida).
+--    `ob_alert_reconcile_engine_v2()` -> `ob_alert_reconcile_v2('engine')`, que atualiza
+--    `ob_campaign_status_visto` ANTES do detector e faz o diff contra `ob_alert_state` /
+--    `ob_alert_log` (abre, escala, fecha 🟢/⚪ com o motivo de `ob_alert_motivo`).
+--    ⚠️ A chave e UNICA (PK de `ob_alert_state`): duas linhas com a mesma chave derrubam o ciclo
+--    INTEIRO do motor (#89). Por isso toda condicao por conta/campanha AGREGA.
+--    ⚠️ Qualquer varredura de `ob_alert_log` filtra por `alert_key`/`source`, NUNCA so por
+--    `transition` (a tabela e multi-subsistema).
 --
--- Testes: motor/ob_engine_alerts_campanha_parada.test.sql (condicao 14) e
---    engajamento/032_ob_engine_alerts_li_engage.test.sql (condicoes 15-18 + prova de que
---    as 14 anteriores nao mudaram). Regressao: engajamento/012, 014, 016.
+-- Testes: motor/alertas_05_calendario_campanha_parada.test.sql (ramos 5, 8 e 14, 65 assercoes;
+--    substitui motor/ob_engine_alerts_campanha_parada.test.sql, que testa a regra antiga do 14
+--    e passa a falhar por construcao) e engajamento/032-033 (condicoes 15-18).
+--    motor/alertas_06_sonda_respostas.test.sql (44 assercoes: sem os ramos 6 e 9, prova reversa).
 -- =============================================================================
 
 create or replace function public.ob_engine_alerts()
@@ -78,20 +106,42 @@ as $function$
          'sender ' || sender || ' (conta ' || coalesce(account,'?') || ')', true
   from ob_sender_health where channel = 'linkedin' and flag = 'disconnected_recent'
   union all
-  -- 5) Sender inativo com fila - NOTIFICA
-  select 'sender_stuck:' || channel || ':' || coalesce(account,'?'), 'warn', 'Sender inativo com fila',
-         channel || ' · ' || sender || ' · ' || coalesce(assigned_live,0) || ' enrollments parados', true
-  from ob_sender_health where flag = 'inactive_with_queue'
-  union all
-  -- 6) Webhook inbound e-mail mudo - NOTIFICA
-  select 'webhook_silent:email_inbound', 'error', 'Webhook de inbound (e-mail) mudo',
-         'warm-up enviando mas 0 respostas processadas há 2h (Resend Receiving/email-inbound?)', true
-  from (select max(sent_at) filter (where direction='open' and status='sent')  as last_open,
-               max(sent_at) filter (where direction='reply') as last_reply from warmup_log) w
-  where extract(isodow from now()) between 1 and 5
-    and extract(hour from now() at time zone 'UTC') between 13 and 23
-    and w.last_open  > now() - interval '45 minutes'
-    and (w.last_reply is null or w.last_reply < now() - interval '2 hours')
+  -- 5) Remetente inativo com fila de campanha ATIVA - NOTIFICA
+  --    Tarefa 5.0 de prd-alertas-acionaveis (RF-20). Antes lia ob_sender_health.inactive_with_queue, que conta
+  --    matricula viva de QUALQUER campanha: as 1.335 do Daniel (05/11) eram todas de campanha pausada. Agora so
+  --    conta matricula viva (active/waiting) de campanha 'active', e o detalhe nomeia ate 3 campanhas. Le
+  --    li_senders/email_senders direto, com a mesma regra de "inativo" da view (LinkedIn `not active`, e-mail
+  --    `status <> 'active'`) e sem o ob_li_budget por conta que a view calcula. Chave igual a de antes.
+  select 'sender_stuck:' || q.channel || ':' || coalesce(q.account, '?'), 'warn', 'Remetente inativo com fila',
+         q.channel || ' · ' || coalesce(q.sender, '?') || ' · ' || q.pessoas
+           || ' pessoa(s) parada(s) em campanha ativa: ' || q.campanhas, true
+  from (
+    select k.channel, k.account, max(k.sender) as sender, sum(k.n)::int as pessoas,
+           string_agg(k.name, ', ' order by k.n desc, k.name) filter (where k.ord <= 3)
+             || case when count(*) > 3 then ' e mais ' || (count(*) - 3) || ' campanha(s)' else '' end
+             as campanhas
+      from (
+        select f.channel, f.account, max(f.sender) as sender, cp.name, count(*)::int as n,
+               row_number() over (partition by f.channel, f.account order by count(*) desc, cp.name) as ord
+          from (
+                select 'linkedin'::text as channel, s.unipile_account_id as account,
+                       s.display_name as sender, e.campaign_id
+                  from li_senders s
+                  join ob_enrollments e on e.assigned_linkedin_account = s.unipile_account_id
+                 where not s.active
+                   and e.status in ('active', 'waiting')
+                union all
+                select 'email'::text, es.from_email, es.display_name, e.campaign_id
+                  from email_senders es
+                  join ob_enrollments e on e.assigned_email_sender_id = es.id
+                 where es.status <> 'active'
+                   and e.status in ('active', 'waiting')
+               ) f
+          join ob_campaigns cp on cp.id = f.campaign_id and cp.status = 'active'
+         group by f.channel, f.account, cp.id, cp.name
+      ) k
+     group by k.channel, k.account
+  ) q
   union all
   -- 7) Webhook inbound LinkedIn mudo - NOTIFICA
   select 'webhook_silent:unipile', 'error', 'Webhook de inbound (LinkedIn) mudo',
@@ -103,17 +153,48 @@ as $function$
     and exists (select 1 from ob_enrollments
                 where status in ('active','waiting') and assigned_linkedin_account is not null)
   union all
-  -- 8) Campanha ativa sem dispatch ha >26h - NOTIFICA
-  select 'campaign_stale:' || campaign_id, 'error', 'Campanha sem envio há >26h', campaign_name, true
-  from ob_campaign_health where campaign_status = 'active' and flow_flag = 'stale_gt_26h'
-  union all
-  -- 9) Resend / envio de e-mail com falha - NOTIFICA
-  select 'resend_down', 'error', 'Resend / envio de e-mail com falha',
-         'falhas de envio de warm-up (Resend) em 30min: ' || count(*)
-           || coalesce(' · ex: ' || left(max(error),120), ''), true
-  from warmup_log
-  where direction='open' and status='failed' and sent_at > now() - interval '30 minutes'
-  having count(*) >= 2
+  -- 8) Campanha ativa sem envio por UMA JANELA de envio, POR TIPO de envio pendente - NOTIFICA
+  --    Tarefa 5.0 de prd-alertas-acionaveis (RF-16, RF-17, RF-19), com o ajuste A1 do review (06/11):
+  --    a) campanha 'active';
+  --    b) para cada TIPO com envio pendente (ob_motor_pendentes_por_tipo: e-mail, convite, mensagem/inmail,
+  --       visita, curtida, comentario; fora as esperas legitimas do ob_tick), o relogio e o ultimo envio DAQUELE
+  --       tipo (eventos de ob_motor_tipos_envio em ob_activities), com piso no desde do status 'active'
+  --       (ob_campaign_status_visto, que o reconcile v2 atualiza antes do detector);
+  --    c) abre quando ALGUM tipo pendente passou >= ob_motor_limite_sem_envio(janela) horas de envio sem envio
+  --       proprio (ob_motor_horas_envio_canal: e-mail na janela da campanha, LinkedIn na janela do mercado da
+  --       conta; x dias UTC do tick). Um envio de OUTRO tipo nao zera o relogio: era o que fechava o laco de
+  --       convites como "voltou a enviar" quando saia uma mensagem (Talent Pool US (offer), 06/11 19:45).
+  --    Cobre o laco de reagendamento (Auto Lenders), que o "fila vencida" (ramo 14) nao ve. NAO usar
+  --    overdue_15m aqui. O detalhe lista os tipos parados ("envio parado: convites (...)"): e dele que o
+  --    ob_alert_motivo tira o tipo para o 🟢 (ob_motor_envio_parado_voltou). Envio real = ob_activities.
+  select 'campaign_stale:' || c.id, 'error', 'Campanha sem envio',
+         c.name || ' · envio parado: ' || t.parados, true
+  from ob_campaigns c
+  left join ob_campaign_status_visto sv on sv.campaign_id = c.id and sv.status = 'active'
+  join lateral (
+    select string_agg(x.rotulo || ' (' || x.n || ' pendente(s), ' || floor(x.horas)::int
+                        || 'h de janela de envio sem enviar, limite ' || trim_scale(x.limite) || 'h, '
+                        || case when x.ultimo is not null and x.ultimo >= coalesce(sv.desde, '-infinity'::timestamptz)
+                                then 'último em ' else 'ativa desde ' end
+                        || to_char(x.relogio at time zone 'UTC', 'DD/MM HH24:MI') || ' UTC)',
+                      '; ' order by x.ordem) as parados
+      from (
+        select tp.rotulo, tp.ordem, p.n, u.ultimo, r.relogio, h.horas,
+               public.ob_motor_limite_sem_envio(h.janela) as limite
+          from public.ob_motor_pendentes_por_tipo(c.id) p
+          join public.ob_motor_tipos_envio() tp on tp.familia = p.familia
+          cross join lateral (
+            select max(a.created_at) as ultimo
+              from ob_activities a
+             where a.campaign_id = c.id
+               and a.event_type = any (tp.eventos)
+          ) u
+          cross join lateral (select coalesce(greatest(u.ultimo, sv.desde), c.created_at) as relogio) r
+          cross join lateral public.ob_motor_horas_envio_canal(c.id, tp.canal, r.relogio, now()) h
+      ) x
+     where x.horas >= x.limite
+  ) t on t.parados is not null
+  where c.status = 'active'
   union all
   -- 10) Drainer de e-mail em lote parado - NOTIFICA
   select 'batch_stuck', 'error', 'Drainer de e-mail em lote parado',
@@ -268,59 +349,92 @@ as $function$
                    and coalesce((u->>'left_today')::int, 0) > 0)
 
   -- =========================================================================
-  -- 14) MOTOR - campanha ativa PARADA na janela (fila vencida, caps livres, 0 envio >=3h)
+  -- 14) MOTOR - campanha ativa PARADA na janela (fila vencida, caps livres, 0 envio em 3 horas de envio)
   -- =========================================================================
-  -- A sentinela de "parada silenciosa" do envio outbound (Feature 4 do PRD da
-  -- fila-justa). O campaign_stale (condicao 8) so acorda com >26h sem dispatch; esta
-  -- pega no MESMO DIA, dentro da janela, quando a fila esta vencida e os caps livres.
-  -- Cada where e uma porta que erra para MENOS (este canal e vermelho):
+  -- A sentinela de "parada silenciosa" do mesmo dia (Feature 4 do PRD da fila-justa). Cada porta erra para
+  -- MENOS (este canal e vermelho):
   --   a) campanha 'active';
   --   b) DENTRO da janela DA CAMPANHA (ob_in_window, o mesmo predicado do ob_tick);
   --   c) fila VENCIDA (overdue_15m > 0);
-  --   d) 0 ENVIO REAL ha >=3h (last_dispatch_at de ob_activities: li_invite_sent/
-  --      li_message_sent/email_sent, nulo ou < now()-3h; NUNCA o dispatched do tick, #5);
-  --   e) a fila ja envelheceu >=3h (next_run_soonest < now()-3h; sem isto uma campanha
-  --      recem-ativada abriria "PARADA ha 3h" no susto);
-  --   f) CAPS DISPONIVEIS de verdade: alguma matricula vencida tem o SEU sender fixado
-  --      (assigned_*) com folga AGORA em ob_sender_health. No LinkedIn a folga e o flag
-  --      'ok' - que exige active + CONECTADO + cota diaria/semanal (exclui cap_reached E
-  --      disconnected_recent, senao co-dispararia com a condicao 4). No e-mail o flag nao
-  --      reflete cap, entao a folga e left_today>0. Sem sender com folga, esta paceada/
-  --      caida, nao parada - e nao abre.
-  -- "Toda 1o grau" nao precisa de guarda: o ob_tick pula o convite e AVANCA a matricula
-  -- (linhas ~637-654), entao audiencia toda 1o grau DRENA e nunca vira backlog vencido ha
-  -- 3h. Chave UNICA por campanha (PK de ob_alert_state). pt-BR, sem PII (nome + contagens).
+  --   d) 0 ENVIO REAL ha >=3h (last_dispatch_at de ob_activities, nunca o dispatched do tick, #5);
+  --   e) a fila ja envelheceu >=3h (next_run_soonest < now()-3h);
+  --   f) CAPS DISPONIVEIS de verdade: alguma matricula vencida tem o SEU sender fixado com folga AGORA em
+  --      ob_sender_health (LinkedIn: flag 'ok'; e-mail: ativo e left_today > 0). Sem folga, esta paceada/caida;
+  --   g) tarefa 5.0 (RF-16, RF-18, RF-19): a regra so e AVALIAVEL com o motor enviando agora (horas de envio no
+  --      ultimo minuto) e >= 3 HORAS DE ENVIO desde a abertura da janela de hoje; e abre com >= 3 horas de envio
+  --      desde greatest(abertura de hoje, ultimo envio real, desde do status 'active' em
+  --      ob_campaign_status_visto). Horas de envio = ob_motor_horas_envio (o maior entre os canais: e-mail na
+  --      janela da campanha, LinkedIn na do mercado da conta; x dias UTC do tick).
+  --   Janela da campanha com menos de 3 h: nunca fica avaliavel, entao este ramo nao abre nela (review B1).
+  -- RETENCAO (RF-18): chave JA aberta nesta fonte (ob_alert_state, source 'engine'), campanha 'active', nenhum
+  --   envio DO TIPO PARADO depois de opened_at (ob_motor_envio_parado_voltou, review A1: os tipos vem do detalhe,
+  --   "envio parado: ...") e a regra NAO avaliavel agora -> o ramo continua emitindo a chave. Quando a regra volta
+  --   a ser avaliavel (3 horas de envio na janela seguinte), ela decide: segue aberta, ou fecha com o motivo de
+  --   ob_alert_motivo. Unica dependencia do detector no estado, de proposito. Chave UNICA por campanha.
   union all
   select 'campaign_starved:' || ch.campaign_id,
          'error',
          'Campanha parada (fila vencida, sem envio)',
          ch.campaign_name
-           || ' · PARADA ha '
-           || greatest(1, floor(extract(epoch from (now() - coalesce(ch.last_dispatch_at, ch.next_run_soonest))) / 3600))::int
-           || 'h: ' || ch.overdue_15m || ' matricula(s) vencida(s), limite disponivel, 0 envios na janela',
+           || ' · envio parado: ' || coalesce(j.parados, 'nenhum envio pendente agora')
+           || case when j.avaliavel
+                   then ' · PARADA há ' || greatest(1, floor(j.horas_paradas))::int || 'h de janela de envio: '
+                        || ch.overdue_15m || ' matrícula(s) vencida(s), limite disponível, 0 envios na janela'
+                   else ' · fora do horário de envio: o aviso segue aberto até a próxima janela mostrar se a'
+                        || ' campanha voltou a enviar' end,
          true
   from ob_campaign_health ch
   join ob_campaigns c on c.id = ch.campaign_id
+  left join ob_campaign_status_visto sv on sv.campaign_id = ch.campaign_id and sv.status = 'active'
+  left join ob_alert_state ast on ast.alert_key = 'campaign_starved:' || ch.campaign_id and ast.source = 'engine'
+  cross join lateral (
+    select a.agora > 0 and a.hoje >= 3 as avaliavel,
+           case when a.agora > 0 and a.hoje >= 3
+                then public.ob_motor_horas_envio(c.id, greatest(a.inicio_hoje, ch.last_dispatch_at, sv.desde), now())
+                else 0 end as horas_paradas,
+           a.parados
+      from (
+        select w.inicio_hoje, w.agora,
+               case when w.agora > 0 then public.ob_motor_horas_envio(c.id, w.inicio_hoje, now()) else 0 end as hoje,
+               (select string_agg(tp.rotulo, ', ' order by tp.ordem)
+                  from public.ob_motor_pendentes_por_tipo(c.id) p
+                  join public.ob_motor_tipos_envio() tp on tp.familia = p.familia) as parados
+          from (
+            select (((now() at time zone c.timezone)::date + make_time(c.start_hour, 0, 0)) at time zone c.timezone)
+                     as inicio_hoje,
+                   public.ob_motor_horas_envio(c.id, now() - interval '1 minute', now()) as agora
+             -- as duas portas abaixo exigem fila vencida ou chave aberta: sem nenhuma, nem calcula as horas
+             where ch.overdue_15m > 0 or ast.alert_key is not null
+          ) w
+      ) a
+  ) j
   where ch.campaign_status = 'active'
-    and public.ob_in_window(c.timezone, c.active_days, c.start_hour, c.end_hour)
-    and ch.overdue_15m > 0
-    and coalesce(ch.last_dispatch_at, 'epoch'::timestamptz) < now() - interval '3 hours'
-    and ch.next_run_soonest < now() - interval '3 hours'
-    and exists (
-      select 1
-        from ob_enrollments e
-        left join ob_sender_health shl
-               on shl.channel = 'linkedin' and shl.account = e.assigned_linkedin_account
-        left join email_senders es on es.id = e.assigned_email_sender_id
-        left join ob_sender_health she
-               on she.channel = 'email' and she.account = es.from_email
-       where e.campaign_id = ch.campaign_id
-         and e.status in ('active','waiting')
-         and e.next_run_at <= now() - interval '15 minutes'
-         and (
-              shl.flag = 'ok'
-           or (she.active is true and coalesce(she.left_today, 0) > 0)
-         )
+    and (
+         (    public.ob_in_window(c.timezone, c.active_days, c.start_hour, c.end_hour)
+          and ch.overdue_15m > 0
+          and coalesce(ch.last_dispatch_at, 'epoch'::timestamptz) < now() - interval '3 hours'
+          and ch.next_run_soonest < now() - interval '3 hours'
+          and j.avaliavel
+          and j.horas_paradas >= 3
+          and exists (
+            select 1
+              from ob_enrollments e
+              left join ob_sender_health shl
+                     on shl.channel = 'linkedin' and shl.account = e.assigned_linkedin_account
+              left join email_senders es on es.id = e.assigned_email_sender_id
+              left join ob_sender_health she
+                     on she.channel = 'email' and she.account = es.from_email
+             where e.campaign_id = ch.campaign_id
+               and e.status in ('active','waiting')
+               and e.next_run_at <= now() - interval '15 minutes'
+               and (
+                    shl.flag = 'ok'
+                 or (she.active is true and coalesce(she.left_today, 0) > 0)
+               )
+          ))
+      or (    ast.alert_key is not null
+          and not public.ob_motor_envio_parado_voltou(ast.alert_key, c.id, ast.opened_at)
+          and not j.avaliavel)
     )
 
   -- =========================================================================
@@ -574,23 +688,17 @@ as $function$
        and not exists (select 1 from ob_li_engagements g
                         where g.enrollment_id = en.id and g.step_id = en.current_step_id)
      group by c.id, c.name
-  ) p;
+  ) p
+  union all
+  -- =========================================================================
+  -- 19) COLD CALL - enriquecimento de telefone (pendente 48h, erro 2x, sem execucao) - NOTIFICA
+  --     condicoes em ob_cold_call_enrich_alerts(), que nunca lanca (feature /cold-call, tarefa 4.0)
+  select a.alert_key, a.severity, a.title, a.detail, a.notify from public.ob_cold_call_enrich_alerts() a;
 $function$;
 
+-- comentario vivo (o do cold-call/014; a 5.0 nao mexeu nele), md5 2188d6e8ba96c2b6015ee91469fb676c
 comment on function public.ob_engine_alerts() is
-  'Detector de saude do motor ob_*: conjunto de problemas AGORA (0 linhas = saudavel), '
-  'lido pelo ob_alert_reconcile(''engine'') a cada 15 min (cron jobid 38). 18 condicoes: '
-  '10 do motor (envio/bounce/conta/webhook/campanha_stale>26h/resend/batch), 3 da rotina de '
-  'engajamento v1 (eng_account_down/eng_error/eng_stale), campaign_starved (campanha ativa e '
-  'parada dentro da janela) e 4 dos passos de engajamento da CADENCIA: li_engage_error '
-  '(>=30% de falha com >=5 tentativas em 2h, no-op fora, adiamento por "conta recusou" dentro, '
-  'e 4xx de type desconhecido abrindo na 1a ocorrencia), li_comment_uncertain (comentario sem '
-  'reconciliar ha >1h, ancorado em payload.incerto_desde), li_comment_watch (leitura das '
-  'respostas parada: checagem vencida em janela aberta, despachos sem leitura provada, aviso '
-  'pendente ha >1h, agenda encerrada sem leitura provada) e li_engage_sem_progresso (matricula '
-  'em passo de curtir/comentar sem NENHUMA linha no ledger ha >3h, com a janela da conta '
-  'aberta). Cada alert_key aparece no MAXIMO uma vez: ob_alert_state tem PK em alert_key e o '
-  'insert do reconcile nao tem on conflict.';
+  'Detector de saude do motor: 19 condicoes. 1-18 do motor e do engajamento (ver engajamento/033); 19 = cold call, enriquecimento de telefone (union all com ob_cold_call_enrich_alerts(), feature /cold-call, migracao ob_cold_call_014). Reaplicar um arquivo antigo deste detector remove o ramo 19.';
 
 revoke all on function public.ob_engine_alerts() from public, anon, authenticated;
 grant execute on function public.ob_engine_alerts() to service_role;

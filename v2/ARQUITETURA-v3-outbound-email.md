@@ -182,7 +182,7 @@ Resend (por e-mail; barato) + caixas Zoho (por mailbox) + Supabase (Edge/cron/DB
 1. **Warm-up / deliverability** — caixas/domínios novos exigem volume baixo crescente; monitorar bounce/spam. **É o bloqueador nº1 do go-live do e-mail** (o teste caiu em spam por reputação, não autenticação). *(28/07: Warm-up machine no ar — pool auto, ramp por domínio, alertas.)*
 2. **Open tracking = ruído** (não usar como métrica de engajamento confiável).
 3. **Resend/SES reescreve Message-ID** — mitigado gravando o `provider_message_id` real e casando por ele (+ fallback por endereço).
-4. **Webhook de inbound = ponto único** (poller desligado) — mitigado pelo alerta `webhook_silent:email_inbound` (o warm-up é a sonda; se envia mas não volta resposta processada em 2h, alerta no Discord).
+4. **Webhook de inbound = ponto único** (poller desligado) — mitigado por a sonda `email_respostas_mudas` (fonte `email` dos alertas do motor, desde 06/11/2026), que abre 🔴 quando nenhuma resposta chega a `messages_received` (o que o `email-inbound` grava) por 24 h com volume de envio. O alerta antigo `webhook_silent:email_inbound` (que usava o warm-up como sonda) saiu em 06/11/2026: o warm-up não envia desde 28/09.
 5. **`imapflow` no Deno/Edge** — só relevante se o poller for restaurado.
 6. **Alertas de saúde do motor** — `ob_engine_alerts` → Discord (ver `ALERTAS-MOTOR-RUNBOOK.md`).
 7. **lemlist ainda no n8n** — os ramos Unipile/Resend do n8n foram retirados; o lemlist é o legado que resta.

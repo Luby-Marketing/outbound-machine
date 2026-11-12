@@ -709,7 +709,7 @@ valores de **reação**. Uma rotina encerrada não tem alvo nem lead: é a mesma
 `transition='fired'`, `source='ob_eng_tick'`, `severity='info'` e
 `alert_key='eng_lifecycle:completed:<routine_id>'`.
 
-`fired` não é invenção: é o que `ob_bounce_watch` e `ob_bounce_guard` já usam para alerta **one-shot**
+`fired` não é invenção: é o que `ob_bounce_watch` e `ob_bounce_guard` usavam (até 06/11/2026) para alerta **one-shot**
 — `open`/`recover` são do *reconcile*, que é a outra faixa. **Contrato direto para a 8.0:** o
 encerramento já está gravado e auditável; o que falta é o modo de evento da edge `ob-engine-alert` ler
 essa linha e postar o embed. A 6.0 **não** chama a edge, porque esse modo é entrega da 8.0 — e
@@ -1240,8 +1240,8 @@ as RPCs se encaixam, e não só que cada uma funciona sozinha.
 **81. A faixa de ciclo de vida NÃO passa pelo reconcile — e `transition='fired'` não é só nossa.**
 Saúde/erro é condição que abre e recupera (`ob_alert_state`, diff a cada 15 min). Ciclo de vida é
 fato que acontece uma vez: não tem "recuperou". Os dois caminhos convivem no mesmo `ob_alert_log`, e
-aí está a armadilha: **`ob_bounce_watch` e `ob_bounce_guard` também gravam `transition='fired'`
-nessa tabela** (39 linhas quando a 8.0 começou). Uma varredura por `transition='fired'` postaria
+aí está a armadilha: **`ob_bounce_watch` e `ob_bounce_guard` também gravavam `transition='fired'`
+nessa tabela** (até 06/11/2026; as linhas antigas ficam) (39 linhas quando a 8.0 começou). Uma varredura por `transition='fired'` postaria
 alerta de bounce como evento de engajamento. Por isso `ob_eng_lifecycle_claim()` filtra por
 `starts_with(alert_key,'eng_lifecycle:')` — **nunca** por `transition` sozinho. Mesma família do
 contrato #74 (`like 'eng_lifecycle:%'` varre tudo), agora no eixo da coluna `transition`.

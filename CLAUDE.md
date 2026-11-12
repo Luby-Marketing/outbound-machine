@@ -67,14 +67,25 @@ ob_campaigns (1)
 
 - **`ob_tick` is GLOBAL** — it sweeps every campaign's enrollments, so a new campaign needs **no cron of its
   own**. Signature: `ob_tick(p_dry_run, p_batch_size, p_skip_window, p_channels text[])`. The live crons are
-  per-channel: `ob_tick_email` (`*/2 * * * 1-5`, batch 200) and `ob_tick_linkedin`
-  (**`*/2 * * * 1-5`**, batch 100). Changing a global tick's cadence changes the **pacing of every campaign on
-  that channel** — `li_senders.burst_per_tick` is counted **per execution**, and so is the per-account spacing
-  of the engagement steps. Never do it to make one campaign go faster.
-  - ⚠️ **`ob_tick_linkedin` ran on `5,15,...,55` (every 10 min) until 2026-09-18 20:32 UTC, when it was changed
-    to `*/2`.** Measured over the real invites: the **daily volume did not change** (52–57 before, 55 after — the
-    daily caps are what bind), but the same volume now goes out in **62–72 min instead of 210–490**, and the
-    largest 10-minute burst went from **5 to 13**. Accepted as the new normal on 2026-09-22 (Karime).
+  per-channel: `ob_tick_email` (`*/2 * * * 1-5`, even minutes, batch 200) and `ob_tick_linkedin`
+  (**`1-59/2 * * * 1-5`**, odd minutes, batch 100). **They are on alternate minutes on purpose:** both pick the
+  neutral steps (`wait`/`condition`/`end`), and in the same second they raced (see the `FOR UPDATE` lesson
+  below) — never put them back on the same minute. Changing a global tick's cadence changes the **pacing of
+  every campaign on that channel**: the per-account spacing of the engagement steps is counted **per
+  execution**. Invites and messages are paced by a **time-based token bucket per account**
+  (`ob_li_reserve_action`: `action_tokens_max` 2–3 and `action_refill_per_hour` 18 on every active account on
+  2026-10-21), so the cadence changes how bursty they are, not the hourly rate. `li_senders.burst_per_tick` no
+  longer paces `ob_tick` directly: it is that bucket's fallback when those two columns are null — and they have
+  no default, so a newly added account runs on it (default 3 → 3 tokens, 18/h) until someone sets them — and it
+  still caps, per run, the v1 likes routine `ob_eng_tick`. Never change a tick's cadence to make one campaign go
+  faster.
+  - ⚠️ **`ob_tick_linkedin` ran on `5,15,...,55` (every 10 min) until 2026-09-18 20:32 UTC, then on `*/2`, and
+    since 2026-10-21 17:33 UTC on `1-59/2`** — the same 2-min period, moved to the odd minutes only to stop the
+    race with `ob_tick_email` (no change in its run time, including at the `x9` minutes it now shares with
+    `ob_eng_tick`). Measured over the real invites when it went to every 2 min: the **daily volume did not
+    change** (52–57 before, 55 after — the daily caps are what bind), but the same volume now goes out in
+    **62–72 min instead of 210–490**, and the largest 10-minute burst went from **5 to 13**. Accepted as the new
+    normal on 2026-09-22 (Karime).
   - **What that implies for the engagement steps** (`linkedin_visit` / `react_post` / `comment_post`): their brake
     is the per-account spacing in `ob_li_reserve_engagement`, which is per **(account, action)** — and since
     `now()` is the transaction clock, one cron run gets at most one action per account per type. So the ceiling
@@ -186,7 +197,35 @@ Both channels are in production against real prospects.
   generic path is CSV → `ob_leads` → `ob_load_campaign`.
 - **Email:** live since 10/08, ~4.8k enrollments, ~29 active mailboxes, token-bucket pacing, inbound reply
   webhook (`email-inbound`; the IMAP poller `email-reply-check` is deployed but its cron is **off**),
-  one-click unsubscribe, warm-up loop and Discord health alerts running.
+  one-click unsubscribe and Discord health alerts running. The warm-up loop has **not sent since 2026-09-28**
+  (its `warmup_tick` cron 36 was unscheduled on 2026-11-09 13:18 UTC — all 47 warm-up mailboxes have been
+  `enabled=false` since 2026-09-28; re-create with `v2/implementacoes/motor/alertas_06c_rollback.sql`; its alert cron 37
+  was removed on 2026-11-06).
+- **Health alerts** (since 2026-11-06, `motor/tasks/prd-alertas-acionaveis/`): one pipeline, cron 38 → edge
+  `ob-engine-alert` → two sources, `engine` (`ob_engine_alerts()`, 17 branches) and `email`
+  (`ob_email_health_alerts()`: Resend-account bounce, per-campaign bounce by category, reply probe), plus the
+  daily digest (cron 80) and the 10-min email hygiene (cron 127, dead-domain suppression). **Bounce never pauses
+  a campaign any more** — the old `ob_bounce_guard*` crons are gone; a red alert is the request for a decision.
+  ⚠️ `email_events` (what the bounce alerts read) is fed by an **external client** (`axios`,
+  `rpc/ingest_email_event_v1`, Karime's own system), not by our `resend-webhook`; if it stops, the bounce alerts go
+  blind **and** the hygiene (`ob_email_higiene_eventos_v2`) stops suppressing dead domains and alerting on spam
+  complaints. Since 2026-11-09 (tasks 8.0/8.0b) that feeder has its own watchdog: the `email` key
+  `email_events_parado` (🟡) compares event by event — it opens when ≥ 3 events our `resend-webhook` received
+  (`outbound_events`, resend/email) in the last 24 h have gone more than 30 min without their twin in `email_events`
+  (same key: `email_events.dedupe_key = 'resend:' || provider_event_id`), any day and hour, and stays open while one is
+  still unpaired (limits in `ob_email_events_parado_limites()`). Our own webhook arriving late does not trip it.
+  Since 2026-11-11 (task 10.0) our own `resend-webhook` has a watchdog too: the `email` key `resend_webhook_parado` (🟡)
+  opens when ≥ 3 events the external feeder wrote to `email_events` in the last 24 h have gone more than 30 min without
+  their twin in `outbound_events` (same `dedupe_key`; warm-up and `ops-alert` events, which `ingest_outbound_event`
+  drops on purpose, don't count), **or** ≥ 3 emails the engine sent (`email_outbox.sent_at`) in that window have no
+  event of ours at all (by `provider_message_id`) — the second half catches both pipes dying together. Limits in
+  `ob_resend_webhook_parado_limites()` (3, 30 min, 24 h). Replay 03/06 → 11/11: it opens only on 24/07 (the
+  `outbound_events` feed — then still n8n's worker — up to 8 h 27 min late) and 14/08 (4 events lost). If the whole
+  webhook dies, the engine stops learning delivery/open/bounce: campaign status freezes, a hard bounce or complaint may
+  no longer stop the cadence, and `email_events_parado` goes mute; if only its feed step fails (the ingest `rpc` error
+  is discarded and the edge still answers 200 — Resend does not retry, replay from its dashboard), only
+  `outbound_events` misses the event. The reverse — feed ok, `email_outbox`/`ob_stop_*` failing — is not watched
+  (proposal K10.2, Karime's call).
 
 Emergency stop for any campaign:
 
@@ -206,6 +245,16 @@ UPDATE ob_campaigns SET status='paused' WHERE id='<CAMPAIGN_ID>';
   enqueued by the cron but dispatched later by pg_net, which flushes its queue in bursts — measured ~2
   minutes after the tick that enqueued it, 17 calls in a single second. Two jobs on "different minutes"
   can still collide on a per-second API limit. Reason about when pg_net *drains*, not when the cron runs.
+- **`SELECT … FOR UPDATE [SKIP LOCKED]` re-checks only the OUTER predicates on the row it locks.** If another
+  transaction commits the row between the snapshot and the lock, Postgres locks the new version and re-evaluates
+  the outer `WHERE`/`ON` (EvalPlanQual), but a subquery that cannot be flattened (window, `LIMIT`, `DISTINCT`)
+  comes in as a snapshot copy — its filters are **not** re-checked. `ob_tick` kept all eligibility inside `q`, so
+  with both ticks in the same second one processed a `wait` and the other sent the next touch at once: ~1,376
+  emails before the end of their wait, 2026-09-21 → 2026-10-21. Fix: the outer `ON` compares the locked row with
+  the selected one (`v2/implementacoes/motor/ob_tick_trava_confere_selecao.sql`). Do the same in any new
+  `FOR UPDATE` over a subquery — staggering crons removes one writer, not webhooks or manual runs. And size such
+  bugs by the effect (sent before `resumes_at`), not the symptom (sent within minutes): that heuristic found ~365,
+  because the racing tick could also defer the send by hours.
 - **supabase-js does not throw on PostgREST errors** — it returns `{data:null, error}`. Check `error`.
 - Creating a Vault secret has no effect on its own; the row that names it (e.g.
   `ob_reply_mailboxes.imap_secret_name`) has to be repointed too.

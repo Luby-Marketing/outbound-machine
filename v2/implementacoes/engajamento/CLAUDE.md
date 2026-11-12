@@ -290,8 +290,8 @@ Verified 2026-09-09 — re-check before relying on any number here.
 - **Alerts:** cron jobid 38 `ob_engine_alert` (`*/15`) drives `ob_engine_alert_reconcile()`. Task 8.0
   **extended** this pipeline and added **no** cron and **no** edge of its own (done 2026-09-10): the
   detector went from 10 to 13 conditions and the same edge gained a one-shot lifecycle mode. Note the
-  same `ob_alert_log` table is written by **other** subsystems (`ob_bounce_watch`, `ob_bounce_guard`)
-  with `transition='fired'` — anything that sweeps it must filter by `alert_key`, never by `transition`.
+  same `ob_alert_log` table was written by **other** subsystems (`ob_bounce_watch`, `ob_bounce_guard`, until
+  06/11/2026, when both were unscheduled) with `transition='fired'` — their rows are still there — anything that sweeps it must filter by `alert_key`, never by `transition`.
 
 Reaction caps are deliberately conservative and sit close to the provider's practical ceiling. When in doubt,
 lower the cap; never raise a cap or speed up a tick to make a test go faster.

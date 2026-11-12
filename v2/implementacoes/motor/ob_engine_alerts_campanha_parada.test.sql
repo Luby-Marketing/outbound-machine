@@ -1,4 +1,12 @@
 -- =============================================================================
+-- ⚠️ HISTÓRICA desde 06/11/2026 — NÃO É MAIS RÉGUA DE REGRESSÃO.
+-- Testa a regra de setembro do ramo 14 (campaign_starved abria na abertura da janela, sem horas de envio,
+-- e recuperava quando a janela fechava). A tarefa 5.0 de prd-alertas-acionaveis trocou essa regra
+-- (alertas_05 e alertas_05b), então esta suíte FALHA POR CONSTRUÇÃO: não leia a falha como regressão.
+-- A régua dos ramos 5, 8 e 14 é motor/alertas_05_calendario_campanha_parada.test.sql (64 asserções).
+-- =============================================================================
+
+-- =============================================================================
 -- ob_engine_alerts_campanha_parada.test.sql — testes da Tarefa 4.0
 --   (prd-fila-justa-tick / motor): condicao 14 `campaign_starved` do detector.
 -- Projeto: nearsmart (pbvjsixlqnuzcnqahbxu)
