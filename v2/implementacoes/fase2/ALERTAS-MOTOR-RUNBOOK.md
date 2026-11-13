@@ -497,15 +497,39 @@ são falha de verdade, e a nova marca as 8.
 1,51 s com o alimentador parado (08/10 19:00). Só quando abre, mais 7,6 ms da varredura do último evento do
 `email_events` (total × parcial). Longe dos 8 s do `authenticator`. Nenhum índice novo.
 
-### O nosso webhook do Resend parou (`resend_webhook_parado`, fonte `email`, NO AR desde 11/11 16:31 UTC; 🟢 corrigido às 16:51)
+### O nosso webhook do Resend parou (`resend_webhook_parado`, fonte `email`, NO AR desde 11/11 16:31 UTC; 🟢 corrigido às 16:51; lado (C) e fechamento "N de M" desde 12/11 14:22; espera da corrida do envio na edge desde 12/11 19:03)
 
-Vigia do **nosso** cano de eventos de e-mail (tarefa 10.0, `../motor/tasks/prd-alertas-acionaveis/10_task.md`). O
-`resend-webhook` (edge, v29) recebe os eventos do Resend e, para cada `email.*`, grava o `outbound_events`
+Vigia do **nosso** cano de eventos de e-mail (tarefa 10.0, `../motor/tasks/prd-alertas-acionaveis/10_task.md`; lado (C),
+fechamento e textos novos na tarefa 11.0, `11_task.md`). O `resend-webhook` (edge, **v33** desde 12/11 19:56:03 UTC — a v29
+mais o registro dos erros do banco, K10.1, na v30 de 14:24; a espera da corrida do envio, K11.1, na v31 de 19:03; a
+supressão de quem reclamou, K11.3/OB4, na v32 de 19:21; e o descadastro de quem reclamou, K12.2 (a), na v33 — tarefa
+12.0, `12_task.md`) recebe os eventos do Resend e, para cada `email.*`, grava o `outbound_events`
 (`ingest_outbound_event`, `on conflict (dedupe_key) do nothing`; descarta o warm-up e a tag `ops-alert`); para
 `delivered`/`opened`/`clicked`/`bounced`/`complained`/`failed`/`delivery_delayed` também atualiza o `email_outbox`
 (status, `delivered_at`/`opened_at`/`clicked_at`/`bounced_at`, `bounce_type`, `provider_message_id`) e grava o
-`ob_activities`; no bounce definitivo chama `ob_stop_on_bounce`, na reclamação `ob_stop_on_complaint`. O `email.sent`
-só vai para o `outbound_events`. O que fica cego depende de **como** ele falha (review ME3 da 10.0):
+`ob_activities`; no bounce definitivo chama `ob_stop_on_bounce`, na reclamação `ob_stop_on_complaint` e, desde a v32,
+grava ela mesma a supressão do endereço (`ob_suppression`, `reason='complaint'`, `origem='resend_webhook_reclamacao'`, `on
+conflict do nothing`), porque o `ob_stop_on_complaint` só suprime quando ainda consegue parar a matrícula (OB4 da 11.0);
+uma linha `resend-webhook passo=ob_suppression_complaint gravado=sim` quer dizer que foi a edge que suprimiu (a matrícula
+já tinha terminado). Desde a v33 ela também marca o lead (`ob_leads.unsubscribed = true` e `unsubscribed_at`, só se ainda
+não estava; linha `passo=ob_leads_unsubscribe gravado=sim`), porque a supressão sozinha bloqueia o e-mail no `ob_tick` e
+as cargas do `ob_cx_*`/engajamento, mas **não** o `ob_load_campaign` (que só lê `do_not_contact`/`hard_bounced`/
+`unsubscribed`) nem os toques de LinkedIn do `ob_tick` (que só olham a supressão por `linkedin_url`) — review M1 da 12.0.
+Com o lead marcado, ele não entra em campanha nova. ⚠️ Ainda fica de fora uma matrícula **ativa** da mesma pessoa noutra
+campanha com passos de LinkedIn: o `ob_tick` não lê `unsubscribed` nos toques de LinkedIn (igual no caminho ativo do
+`ob_stop_on_complaint`, que só para a matrícula do e-mail reclamado).
+
+**Quem pode chamar o `ingest_outbound_event` (OB5 da 11.0, K11.3, desde 12/11 19:08:41 UTC).** A migração
+`alertas_12_ob5_revoke_ingest` (`20261112190841`; arquivo `../motor/alertas_12_ob5_revoke_ingest.sql`, rollback
+`../motor/alertas_12_ob5_rollback.sql`) revogou o `EXECUTE` de `PUBLIC`, `anon` e `authenticated`: hoje só `postgres` e
+`service_role` executam (`proacl {postgres=X/postgres,service_role=X/postgres}`). Os chamadores legítimos seguem: o
+`resend-webhook` e o `unipile-push` (service_role) e o gatilho `li_webhook_raw_ingest` (`SECURITY DEFINER`, dono
+`postgres`). ⚠️ O `pg_default_acl` do schema `public` dá `EXECUTE` a `anon`/`authenticated` em **toda função nova**: um
+`create or replace` mantém a ACL, mas um `drop` + `create` da função (ou uma função `_v2` no lugar dela) **reabre o
+furo sem aviso** — se isso acontecer, reaplicar o `revoke` do arquivo da migração. O `email.sent`
+só vai para o `outbound_events` — e o `email.suppressed` também: o Resend recusou o envio para um endereço da lista dele,
+mas o `email_outbox` fica `sent` e a cadência segue (145 desde 03/06, 28 do motor; proposta K12.1 em `12_task.md`, não
+implementada). O que fica cego depende de **como** ele falha (review ME3 da 10.0):
 
 - **A edge inteira parou** (fora do ar, 401 de assinatura, 500, timeout): o andamento das campanhas (o status-campanha
   lê `email_outbox` e `ob_enrollments`) congela, quem der bounce definitivo ou reclamar **pode** receber o próximo toque
@@ -515,17 +539,18 @@ só vai para o `outbound_events`. O que fica cego depende de **como** ele falha 
   `outbound_events` fica sem o evento — o `email_outbox`, o `ob_activities` e os `ob_stop_*` continuam. A chave abre, mas
   o andamento **não** congela; o que fica mudo é a `email_events_parado`.
 - **O contrário — grava o `outbound_events` e falha no resto** (o `select`/`update` do `email_outbox`, o `insert` em
-  `ob_activities` e os `ob_stop_*` não conferem `error`; a resposta é 200): **esta chave não abre** (o par existe). É o
-  caso em que quem deu bounce definitivo continua recebendo. Sem vigia hoje; ver a proposta K10.2 abaixo.
+  `ob_activities` e os `ob_stop_*`; a resposta é 200): (A) e (B) não abrem (o par existe). É o caso em que quem deu
+  bounce definitivo continua recebendo. **Desde 12/11 14:22 é o lado (C) desta chave** (tarefa 11.0, K10.2), e a edge
+  v30 registra o erro de cada um desses passos (`resend-webhook passo=…`, K10.1).
 
-Os envios e o stop-on-reply (`email-inbound`) não dependem dele. ⚠️ O texto do aviso publicado (linha 3) ainda diz as
-consequências no afirmativo ("o motor não fica sabendo…"); passa para o condicional na próxima mudança do corpo.
+Os envios e o stop-on-reply (`email-inbound`) não dependem dele. Desde a 11.0 o texto diz as consequências no condicional
+("pode deixar de saber…").
 
 | | Valor | Onde |
 |---|---|---|
-| Abre (🟡 atenção) | **(A)** 3 ou mais eventos que o sistema externo gravou no `email_events` em `[agora − 24 h, agora − 30 min)` **sem o par** no `outbound_events` (mesma chave: `email_events.dedupe_key = outbound_events.dedupe_key`, índice único `outbound_events_dedupe_key_key`), fora o que o `ingest_outbound_event` descarta (tags `warmup`/`ops-alert`, e-mail do `warmup_log`, caixas do warm-up dos dois lados) e tipos fora de `email.*`; **ou (B)** 3 ou mais e-mails que o motor enviou (`email_outbox.sent_at`) na mesma janela **sem nenhum evento nosso** (`outbound_events` com o `provider_message_id` do e-mail). Qualquer dia e hora | `ob_resend_webhook_parado_limites()` — o único lugar dos limites (3, 30 min, 24 h); o texto e o motivo leem daqui |
-| Continua aberto | enquanto (A) ≥ 1 ou (B) ≥ 1 (retenção pelo estado da fonte) | `ob_resend_webhook_parado(p_agora, p_aberta)` |
-| Fecha | 🟢 "O nosso webhook voltou a registrar os eventos que faltavam (o primeiro chegou em DD/MM às HH:MI UTC)…" com um evento nosso gravado **depois** da abertura que é o par de um evento do `email_events` ou de um e-mail que estava **sem** evento nosso na abertura (10b) — basta **um** deles chegar, não todos; ⚪ "Encerrado sem prova de solução: os eventos e os e-mails sem registro saíram da janela de 24 h sem chegar ao nosso webhook." = **perda permanente** (ver abaixo) | `ob_alert_motivo` |
+| Abre (🟡 atenção) | **(A)** 3 ou mais eventos que o sistema externo gravou no `email_events` em `[agora − 24 h, agora − 30 min)` **sem o par** no `outbound_events` (mesma chave: `email_events.dedupe_key = outbound_events.dedupe_key`, índice único `outbound_events_dedupe_key_key`), fora o que o `ingest_outbound_event` descarta (tags `warmup`/`ops-alert`, e-mail do `warmup_log`, caixas do warm-up dos dois lados) e tipos fora de `email.*`; **ou (B)** 3 ou mais e-mails que o motor enviou (`email_outbox.sent_at`) na mesma janela **sem nenhum evento nosso** (`outbound_events` com o `provider_message_id` do e-mail); **ou (C)** (11.0) 3 ou mais eventos nossos de entrega, bounce ou reclamação (`outbound_events.event_type` `delivered`/`bounced`/`complained`) de um e-mail do motor, na mesma janela, **sem o reflexo no `email_outbox`** até agora — `delivered_at`, `bounced_at` ou status `complained` (ou `replied`: a reclamação não rebaixa `replied`, e o `email_outbox` não tem hora para provar o reflexo). Qualquer dia e hora | `ob_resend_webhook_parado_limites()` — o único lugar dos limites (3, 30 min, 24 h); o texto e o motivo leem daqui |
+| Continua aberto | enquanto (A), (B) ou (C) ≥ 1 (retenção pelo estado da fonte) | `ob_resend_webhook_parado(p_agora, p_aberta)` |
+| Fecha | (11.0, K10.3) 🟢 **só com tudo de volta**: "O nosso webhook voltou a registrar tudo o que faltava: M de M chegaram (o último em DD/MM às HH:MI UTC). O andamento das campanhas está atualizado com eles."; com parte de volta ⚪ "Encerrado sem prova de solução: N de M registro(s) que faltaram enquanto o aviso esteve aberto chegaram ao nosso webhook; os outros saíram da janela de 24 h sem chegar (K de bounce ou reclamação sem chegar). O que fazer: rodar a consulta por tipo do runbook dos alertas e reenviar pelo painel do Resend as mensagens do período, a começar por bounce e reclamação, antes do próximo toque." = **perda permanente** (ver abaixo); aberto mais de 7 dias, nunca 🟢 (ver *O M*) | `ob_alert_motivo` |
 
 **O que o ⚪ desta chave quer dizer (review ME2).** Os eventos que faltavam **nunca** chegaram ao motor. Se entre eles
 havia bounce definitivo ou reclamação, o `ob_stop_on_bounce` / `ob_stop_on_complaint` não rodou para eles e a cadência
@@ -533,10 +558,17 @@ daquelas pessoas **não parou**. Não feche o assunto com o ⚪: rode a consulta
 da abertura) e, se aparecer `email.bounced` ou `email.complained`, **reenvie esses eventos pelo painel do Resend** antes
 de o lead receber o próximo toque.
 
-**O 🟢 pode esconder perda parcial.** Ele sai com o **primeiro** dos eventos que faltavam (`min`), não quando chegaram
-todos. Numa queda mais longa que o prazo de reenvio do Resend, uns voltam e outros não; depois de um 🟢, a mesma
-consulta por tipo diz se sobrou algum. (No histórico não houve caso parcial: 24/07 voltou tudo, 14/08 nada.) Mudar o 🟢
-para "N de M chegaram", ou só 🟢 com todos de volta, é a decisão K10.3 da Karime.
+**O M do "N de M" (11.0).** M é **tudo o que a chave contou enquanto esteve aberta** — o conjunto da abertura **e** o que
+passou a faltar nas rodadas seguintes, nos três lados: um registro de `[abertura − 24 h, fechamento − 30 min)` conta se o
+par (A) / o 1º evento nosso (B) / o reflexo (C) não existe ou chegou depois de `max(abertura, registro + 30 min)`; N são
+os que chegaram antes do fechamento (a rodada que fecha). Só o conjunto da abertura daria **🟢 falso** quando o da
+abertura volta inteiro e o que faltou depois se perde (asserção 26 da suíte 11; o mutante M12 cai nela). Até a 10b o 🟢
+saía com o **primeiro** que chegasse. Reclamação já refletida não tem hora no `email_outbox` e não entra no M. **Teto de
+7 dias:** a leitura cresce ~0,1 s por dia aberto (a quente) e um estouro de tempo derrubaria a rodada; aberto há mais de
+7 dias, a conta cobre os 7 primeiros, nunca dá 🟢 e o texto diz "o aviso ficou aberto mais de 7 dias, e a conta cobre só
+os 7 primeiros (o que faltou depois não foi conferido)". O 7 está fixo no corpo do motivo — exceção ao "único lugar dos
+limites" (review MI1 da 11.0): deveria estar em `ob_resend_webhook_parado_limites()` e vai para lá na próxima mudança do
+corpo. A Karime só é informada (sem decisão): aberta há mais de 7 dias, a chave nunca fecha 🟢.
 
 **Pode ficar aberta até 24 h depois do conserto.** A retenção é 1: enquanto um evento perdido de vez estiver na janela de
 24 h, a chave continua aberta, mesmo com o webhook já gravando de novo. Não é sinal de que o conserto falhou — confira
@@ -574,7 +606,16 @@ chegaram ao nosso webhook depois de 30 min (o mais antigo é de …)." e/ou "N e
 estão há mais de 30 min sem nenhum evento do Resend no nosso webhook (o mais antigo saiu em …)" — com ", e o sistema
 externo também não gravou evento nenhum deles." quando nenhum dos dois canos recebeu. Linha 2: o último evento que o
 nosso webhook registrou (e, se só (B) abriu e o externo também não recebeu, "o problema pode estar no próprio Resend").
-Linhas 3–5: o que fica cego, o que fazer, quando fecha. Sem endereço, sem nome de lead.
+Desde a 11.0, o (C): "N evento(s) de entrega, bounce ou reclamação que o nosso webhook registrou nas últimas 24 h não
+chegaram ao e-mail correspondente do motor depois de 30 min (o mais antigo é de …; K de bounce ou reclamação)." Título:
+"O nosso webhook do Resend parou de registrar os eventos de e-mail" com (A) ou (B); só com (C), "O nosso webhook do
+Resend registrou eventos de e-mail sem aplicá-los às campanhas" (o título não é transição: só a severidade muda o aviso).
+Linha 3 (no condicional): com (A)/(B) "o motor pode deixar de saber de entrega, abertura, clique, bounce e reclamação…";
+com (C) "Nos eventos registrados que não chegaram ao e-mail, o andamento da campanha não se atualizou e, se for bounce
+definitivo ou reclamação, a pessoa pode não ter saído da cadência."; sempre "Os envios continuam saindo…". Linha 4: os
+dois casos do painel (entregas falhando → o Resend reenvia sozinho; entregues → nada volta sozinho, procurar
+`resend-webhook passo=` nos registros da função, corrigir e reenviar pelo painel, a começar por bounce e reclamação).
+Linha 5: quando fecha e que o 🟢 só sai com tudo de volta. Sem endereço, sem nome de lead.
 
 **Calibração (reprodução de 03/06 a 11/11 18:15, a cada 15 min, em 6 pedaços de ~1 mês, estado simulado, conferida com
 a função publicada em 56 pontos sem diferença; `../motor/alertas_10_resend_webhook_parado.reproducao.sql`, md5
@@ -588,6 +629,75 @@ do warm-up). ⚠️ Em 24/07 o `outbound_events` ainda era alimentado pelo worke
 feed em 27/07); o `ob_activities`, que já vinha do `resend-webhook`, chegou na hora. É o mesmo cano que esta chave
 vigia hoje.
 
+**Calibração do (C) e do fechamento novo (11.0; reprodução de 03/06 a 12/11 15:45 em 3 pedaços, conferida com a
+função publicada em 308 pontos sem diferença, fechamentos pelo motivo vivo com now() = a rodada que fecha;
+`../motor/alertas_11_lado_c_fechamento.reproducao.sql`, md5 `2575c22e…`):** **12 aberturas** — as 2 do (A) (24/07 agora
+🟢 "4 de 4 chegaram (o último em 24/07 às 21:43)"; 14/08 ⚪ "0 de 4") e **10 do (C), de 24/08 a 30/09**, todas ⚪ "0 de N"
+(5 a 84 registros; a mais longa de 07/09 17:15 a 12/09 18:15). Os 249 eventos sem reflexo dessa época chegaram **antes**
+de o motor gravar o envio: o webhook não achava o e-mail e respondia `not_found` — uma corrida no envio, não o webhook
+parado —, mas o efeito é o que o (C) vigia: o andamento não soube da entrega e 2 bounces não pararam a cadência (um
+definitivo, 29/09, com 3 envios do motor depois — 26/10, 02/11 e 05/11, que o próprio Resend bloqueou com
+`email.suppressed`; o efeito do bounce foi aplicado à mão em 12/11, K11.2). **Desde 01/10, 0 eventos de entrega, bounce ou reclamação antes do envio desde 01/10 — mas o `email.sent` ainda chega antes (18 desde 01/10, até 1,16 s; a entrega mais rápida chega 0,94 s depois do `sent_at`): a corrida estreitou para ~1 s de folga, não acabou** (review ME1 da 11.0). A causa continua: a
+edge procura o e-mail pelo `resend_email_id`, que o motor só grava quando a resposta do Resend volta; um destinatário
+rápido, ou o motor mais lento num lote grande, repete ago/set. Nenhum reflexo chegou mais de 30 min depois do evento em 5
+meses.
+
+**A espera da corrida (v31, 12/11 19:03 UTC, decisão K11.1, tarefa 12.0).** Quando o 1º `select` do `email_outbox` não
+acha o e-mail, não deu erro e o evento traz a **marca do motor** (a tag `enrollment_id`, que o `email-push` e o
+`email-push-batch` põem em todo envio; o Resend a devolve como objeto em `data.tags`), a edge tenta de novo depois de
+**1 s, 2,5 s e 5 s** (acumulado; `ESPERAS_MS` no código). Isso cobre todos os 241 eventos adiantados de setembro (máximo
+4,45 s) e 248 dos 317 de ago/set; a cauda de agosto (24/08 e 28/08, de 10 a 68 s) fica de fora, porque uma espera dessas
+passaria do prazo em que o Resend dá a entrega por falha (~15 s). Vale para os sete tipos que passam pelo `select`
+(`delivered`, `opened`, `clicked`, `bounced`, `complained`, `failed`, `delivery_delayed`); o `email.sent` sai antes. Sem a
+marca (outros sistemas: ~31 `not_found` por dia, nenhum com a marca em 30 dias) ou com erro no `select`, não espera. Cada
+nova tentativa deixa, no fim, uma linha nos registros da função:
+
+- `resend-webhook passo=email_outbox_select_retry achado=sim tentativa=<2..4> espera_ms=<ms> evento=<svix-id> email_id=<id> tipo=<tipo>`
+  (nível `log`) — **uma corrida salva**: o evento chegou antes de o motor registrar o envio, e a v31 o aplicou ao e-mail
+  (`delivered_at`/`bounced_at`/status, `ob_activities`, `ob_stop_*`) como se tivesse chegado depois. Nada a fazer.
+  `espera_ms` alto (perto de 5.000) com frequência = a folga do motor está apertando.
+- `resend-webhook passo=email_outbox_select_retry achado=nao tentativa=4 espera_ms=~5000 …` (nível `warn`) — um evento de
+  e-mail com a marca do motor que **continuou sem o e-mail** depois de 5 s. São três casos, e o mais provável é o
+  primeiro (review M2 da 12.0):
+  1. **matrícula apagada** — o motor enviou e registrou, mas a matrícula da tag (e o `email_outbox` dela) não existe
+     mais. Foi o caso de **todos** os 56 de 03/06 a 12/11 (19 e-mails, de 03/07 a 15/09; nenhum desde então). O e-mail
+     nunca vai existir: **nada a fazer** (reenviar pelo painel não resolve). Apagar uma campanha grande faz cada abertura
+     ou clique tardio dos e-mails dela deixar uma linha dessas, por semanas.
+  2. **o motor gravou o envio mais de 5 s depois** (a cauda de agosto) — a matrícula existe e o e-mail aparece depois:
+     reenviar o evento pelo painel do Resend (o webhook aplica e chama o `ob_stop_*`), a começar por `bounced`/`complained`.
+  3. **o motor perdeu o envio** (o Resend aceitou, a gravação do `email-push`/`email-push-batch` falhou) — a matrícula
+     existe e o e-mail não aparece: olhar os registros do `email-push-batch`/`email-push` na hora do `email.sent`; o
+     evento fica só no `outbound_events`.
+
+  Distinguir, sem endereço, pelo `email_id` da linha:
+  `select o.raw_event_type, o.created_at, exists (select 1 from ob_enrollments e where e.id::text =
+  o.payload->'data'->'tags'->>'enrollment_id') as matricula_existe, exists (select 1 from email_outbox x where
+  x.resend_email_id = o.provider_message_id) as email_existe_agora from outbound_events o where o.provider = 'resend'
+  and o.provider_message_id = '<email_id>' order by o.created_at;` — `matricula_existe = false` é o caso 1;
+  `true` com `email_existe_agora = true` é o 2; `true` com `false` é o 3. Um `achado=nao` **com** o (C) aberto é a
+  corrida (o (C) só conta e-mails que existem no `email_outbox`); **sem** (C), é quase sempre matrícula apagada.
+- `resend-webhook passo=email_outbox_select_retry natureza=… codigo=…: <mensagem>` — erro do banco numa nova tentativa (o
+  formato das linhas de erro da v30); a edge desiste e responde `not_found`.
+
+Contar (janela de até 24 h): `select count(*) filter (where event_message like '%achado=sim%') as salvas, count(*)
+filter (where event_message like '%achado=nao%') as sem_email from logs where source = 'function_logs' and event_message
+like '%passo=email_outbox_select_retry%'`. A resposta continua 200 em todos os casos.
+
+**Reconhecer um (C) aberto pela corrida.** O aviso tem o título "registrou eventos … sem aplicá-los" e a linha 4 manda
+procurar `resend-webhook passo=` nos registros. **Até a v30 a corrida não deixava linha nenhuma** (o `not_found` não é
+um `error` do supabase-js); desde a v31, um evento do motor que não acha o e-mail deixa a linha `achado=nao` acima. Um
+(C) com linhas `achado=nao` (e nenhuma de erro) é a corrida com mais de 5 s (o caso 2 acima: o e-mail existe, porque o (C)
+só conta e-mails do `email_outbox`). Sem linha `passo=` nenhuma no período, rode a consulta do
+(C) abaixo: a coluna `antes_do_envio` conta os eventos sem reflexo que chegaram **antes** de o motor gravar o `sent_at` do
+e-mail. Se ela for igual (ou quase) a `sem_reflexo`, é a corrida — o webhook está bom e o e-mail já existe, então
+**reenviar esses eventos pelo painel do Resend resolve** (o webhook acha o e-mail, aplica o evento e chama o `ob_stop_*`),
+a começar por bounce e reclamação. Para ver se a folga do envio está apertando (sem endereço):
+`select date_trunc('week', o.created_at) as semana, count(*) filter (where o.created_at < x.sent_at) as antes_do_envio,
+min(o.created_at - x.sent_at) as mais_adiantado from outbound_events o join email_outbox x on x.resend_email_id =
+o.provider_message_id where o.provider = 'resend' and o.channel = 'email' and o.event_type in ('sent', 'delivered') and
+o.created_at >= now() - interval '30 days' group by 1 order by 1;`
+O texto do Discord ainda não diz "K chegaram antes do envio": entra na próxima mudança do corpo (ficha 11.0).
+
 **Custo.** A chave leva **~0,7 s na 1ª chamada de cada conexão** (compilação do plpgsql e plano; o review mediu 720 ms
 com 10.621 buffers em cache) e **14–25 ms nas seguintes**; a fonte `email` inteira 68–343 ms a quente (2,07 s na 1ª
 chamada de uma sessão, no review). O `rpc/ob_alert_reconcile_email` do cron 38 levou p50 1,9 s e máx. 2,7 s nas 8
@@ -599,6 +709,11 @@ histórica: 1,15 s por chamada (02/09 15:00); com o cache frio de vários meses,
 25 h pelo `idx_outbound_events_prov`). Ao vivo as 24 h estão quentes (a 8.0b lê as mesmas linhas a cada rodada). As
 rodadas do cron 38 depois de publicar levaram 8,3–21,8 s na edge, todas 200, como antes. Nenhum índice novo. Se um dia o
 custo apertar, a proposta (NÃO aplicada) é um índice em `outbound_events (provider_message_id)` — ver a 10_task.
+Com a 11.0 (12/11): a chave 1,1 s na 1ª chamada e 16 ms na 2ª, a fonte `email` 2,8 s, o motivo de uma chave aberta há
+1 dia 1,2 s (só roda na rodada que fecha; numa reprodução a frio, aberta há 5 dias, 7,0 s); o `rpc/ob_alert_reconcile_email`
+0,96–6,53 s nas 8 rodadas de 14:30 a 16:15, contra 1,38–6,41 s nas 22 de 09:00 a 14:15, antes de publicar — sem aumento
+mensurável (review MI2). O (C) usa o
+`idx_outbound_events_type` e o único do `resend_email_id`: nenhum índice novo.
 
 **O que fazer (review ME1: são dois casos, e só um se resolve sozinho).** Comece pelo painel do Resend → Webhooks → o
 endpoint do `resend-webhook` → as entregas do período, e pelos registros da edge (Supabase → Edge Functions → Logs, ou
@@ -607,19 +722,29 @@ endpoint do `resend-webhook` → as entregas do período, e pelos registros da e
 1. **A edge responde erro** (entregas falhando no painel: 401 = segredo do Svix trocado, `RESEND_WEBHOOK_SECRET`; 500;
    timeout; sem resposta): o Resend **reenvia sozinho** por algumas horas. Corrigir a causa; os eventos voltam e o
    andamento se atualiza. Os que passarem do prazo de reenvio dele ficam para o passo 3.
-2. **A edge responde 200** (entregas "Succeeded" no painel) **mas não grava**: o `resend-webhook` descarta o erro do
-   `rpc` do `ingest_outbound_event` (o supabase-js não lança exceção; ver a lição no `CLAUDE.md`) e responde 200 — o
-   Resend **não reenvia nada**. As perdas de 14/08 (4 eventos) e 21/09 (1) têm essa cara. Corrigir a causa (o erro do
-   banco: esquema, constraint, `lock_timeout`) e seguir para o passo 3.
+2. **A edge responde 200** (entregas "Succeeded" no painel) **mas não grava** (o `outbound_events` (A/B) ou o
+   `email_outbox` (C)): o supabase-js não lança exceção (ver a lição no `CLAUDE.md`) e a edge responde 200 — o Resend
+   **não reenvia nada**. As perdas de 14/08 (4 eventos) e 21/09 (1) têm essa cara. **Desde a v30 o erro fica nos
+   registros da função**: `query_logs` com `source = 'function_logs'` e `event_message like '%resend-webhook passo=%'` —
+   cada linha diz o passo (`ingest_outbound_event`, `email_outbox_select`, `email_outbox_update`, `ob_activities_insert`,
+   `ob_stop_on_bounce`, `ob_stop_on_complaint`, `warmup_log`, `ob_enrollments_select`; v31: `email_outbox_select_retry`;
+   v32: `ob_suppression_complaint`; v33: `ob_leads_unsubscribe`), a natureza (`transitorio` =
+   timeout/trava/conexão; `configuracao` = função, coluna ou permissão; `dados` = constraint/valor), o código, o svix-id e
+   o `email_id` (nunca endereço). Desde a v31 aparece também `passo=email_outbox_select_retry` (`achado=sim` = corrida
+   salva, nada a fazer; `achado=nao` = evento do motor sem o e-mail depois de 5 s — sem (C) aberto, quase sempre matrícula
+   apagada; ver os três casos acima). Com só `achado=nao`, ou sem linha nenhuma, **no (C)**, é quase certamente a corrida
+   do envio: ver *Reconhecer um (C) aberto pela corrida* acima e a coluna `antes_do_envio` da consulta abaixo. Desde a
+   v32/v33 aparecem também `passo=ob_suppression_complaint` e `passo=ob_leads_unsubscribe` (`gravado=sim` = foi a edge que
+   suprimiu/descadastrou quem reclamou depois do fim da cadência; com `natureza=`, o erro).
+   Corrigir a causa e seguir para o passo 3.
 3. **Reenviar pelo painel do Resend** as mensagens do período (Webhooks → endpoint → reenviar). Os dois canos usam a
    mesma chave e o `ingest_outbound_event` ignora duplicado, então reenviar é seguro para o `outbound_events` (o
    `ob_activities` ganha uma linha repetida por evento reenviado). Priorize `email.bounced` e `email.complained` (consulta
    por tipo abaixo).
 4. Se o texto disser que o sistema externo também não recebeu, conferir a página de status do Resend.
 
-⚠️ O texto do aviso publicado (linha 4) e o 🟢 do motivo ainda dizem que "o Resend tenta reenviar sozinho" / "com os
-eventos que o Resend reenviar" — isso só vale para o caso 1. Os dois textos mudam na próxima mudança do corpo (ficha
-10.0). Proposta K10.1 para a Karime: a edge passar a registrar (`console.error`) o `error` dos `rpc`/`update`.
+Desde a 11.0 (12/11) a linha 4 do aviso separa os dois casos e o 🟢 não promete reenvio. Reenviar pelo painel repete o
+`ob_activities` dos eventos que já tinham sido aplicados (sem dedupe); o `email_outbox` não rebaixa status.
 
 ```sql
 -- o que o aviso diria agora (sem gravar nada)
@@ -648,15 +773,51 @@ select e.event_type, count(*) as sem_par, min(e.created_at) as mais_antigo
                          and e.created_at >= now() - interval '24 hours' and e.created_at < now() - interval '30 minutes') e
  where not exists (select 1 from outbound_events o where o.dedupe_key = e.dedupe_key)
  group by 1 order by 2 desc;
+-- (C) por tipo, sem endereço: eventos nossos das últimas 24 h, com mais de 30 min, sem o reflexo no email_outbox, e
+-- quantos chegaram ANTES de o motor gravar o envio (a corrida de ago/set). Bounce/reclamação aqui = a pessoa pode não
+-- ter saído da cadência: reenviar esses eventos pelo painel do Resend (o webhook reaplica no e-mail e chama o ob_stop_*).
+select o.event_type, count(*) as sem_reflexo, count(*) filter (where o.created_at < x.sent_at) as antes_do_envio,
+       min(o.created_at) as mais_antigo
+  from outbound_events o
+  join email_outbox x on x.resend_email_id = o.provider_message_id
+ where o.event_type in ('delivered', 'bounced', 'complained') and o.provider = 'resend' and o.channel = 'email'
+   and o.created_at >= now() - interval '24 hours' and o.created_at < now() - interval '30 minutes'
+   and case o.event_type when 'delivered' then x.delivered_at is null when 'bounced' then x.bounced_at is null
+            else coalesce(x.status, '') not in ('complained', 'replied') end
+ group by 1 order by 2 desc;
+-- os erros que a edge registrou desde a v30, e (v31) as novas tentativas do select (achado=sim / achado=nao)
+-- (query_logs, janela de até 24 h):
+--   select timestamp, event_message from logs where source = 'function_logs'
+--      and event_message like '%resend-webhook passo=%' order by timestamp desc limit 50
 ```
 
-**Fica sem vigia — proposta K10.2 (decisão da Karime; não implementar sem ela).** Um lado (C): "evento nosso de
-`delivered`/`bounced`/`complained` há mais de 30 min sem o reflexo no `email_outbox`" (`delivered_at`/`bounced_at`/status)
-cobriria o caso "grava o `outbound_events` e falha no resto", em que o bounce definitivo não para a cadência. É leitura no
-banco e teria ruído zero hoje (review: em 30 dias, 0 de 23.052 `delivered` sem `delivered_at`, 0 de 697 `bounced` sem
-`bounced_at`).
+**O lado (C) — K10.2, no ar desde 12/11 14:22 (tarefa 11.0).** Cobre o caso "grava o `outbound_events` e falha no resto",
+em que o bounce definitivo não para a cadência: ver a linha *Abre* acima e a calibração do (C). Fica sem vigia: o
+`ob_activities` e os `ob_stop_*` falharem com o `email_outbox` gravado (o (C) lê o `email_outbox`; o erro desses passos
+fica só nos registros da edge v30, `passo=ob_activities_insert` / `ob_stop_on_bounce` / `ob_stop_on_complaint`).
 
-**Rollback.** `../motor/alertas_10_rollback.sql` (parte do estado da 10b; repetível, testado 2× numa transação desfeita
+**Rollback da 11.0.** `../motor/alertas_11_rollback.sql` (md5 `33d1e75d…`; parte do estado da 11.0, chave `0df5d69d…` e
+motivo `87741e39…`): troca inversa âncora-aborta, gerada da migração, que volta a chave a `d0bd532b…` (só A e B, os
+textos da 10.0) e o motivo a `30d968d5…` (o 🟢 da 10b). Testado 2× numa transação desfeita em 12/11 16:08 (rollback →
+mutantes → reaplica a 11.0 → rollback; `ROLLBACK-TESTE 1/2 alertas_11 ok` no `query_logs`). Se a chave estiver aberta
+só pelo (C), a rodada seguinte fecha ⚪ pelo motivo da 10b. A edge: republicar a v29 (o espelho
+`fase2/resend-webhook.index.ts` na revisão anterior à 11.0, md5 `5b01b891…`); a v30 só registra, e a chave não depende dela.
+**Rollback da 12.0 (só a edge; review M3).** Os arquivos estão ao lado do espelho, idênticos ao que esteve publicado
+(conferidos byte a byte com o `get_edge_function` de cada versão):
+
+- `fase2/resend-webhook.v32.rollback.ts` (md5 `da27bd4d…`) — volta à v32: tira o descadastro da v33, mantém a espera e a
+  supressão;
+- `fase2/resend-webhook.v30.rollback.ts` (md5 `b2898c8c…`) — volta à v30: `not_found` imediato e silencioso, e a
+  reclamação só suprime e descadastra com a matrícula ativa.
+
+Republicar pela ferramenta MCP `deploy_edge_function` (`name` `resend-webhook`, `verify_jwt=false`, um arquivo
+`index.ts` com o conteúdo do arquivo de rollback), fora das janelas proibidas, e conferir o md5 do publicado com
+`fase2/resend-webhook.confere_publicado.py`. Depois, copiar o arquivo de rollback sobre `fase2/resend-webhook.index.ts`,
+para o espelho continuar sendo o publicado. Nenhuma função do banco depende da v31/v32/v33; as supressões e os
+descadastros que elas gravaram ficam (`ob_suppression.origem='resend_webhook_reclamacao'`; os leads, pela linha
+`passo=ob_leads_unsubscribe gravado=sim` dos registros, que traz o `email_id`).
+
+**Rollback da 10.0.** `../motor/alertas_10_rollback.sql` (depois do da 11.0; parte do estado da 10b; repetível, testado 2× numa transação desfeita
 às 17:07:58 de 11/11): volta a fonte `email` a `561c2823…` e o motivo a `2fd40e72…` e renomeia as duas funções novas com
 sufixo do relógio, fechadas. Se a chave estiver aberta, a rodada seguinte fecha ⚪ "A condição deixou de aparecer, sem
 prova de solução." (postado).
@@ -1349,3 +1510,13 @@ campanha que a usa** — a conta é compartilhada.
   `alertas_10_resend_webhook_parado.test.sql` (45 asserções), `.mutantes.py` (24 de comportamento + 3 de guarda; a
   correção 10b com mais 1 + 2), `.reproducao.sql` (03/06 até agora, em pedaços de 1 mês, conferida com a função) e
   `alertas_10_rollback.sql` (repetível; parte da 10b).
+- `motor/alertas_11_lado_c_fechamento.sql` — o lado (C) e o fechamento "N de M" (tarefa 11.0): patches da chave e do
+  motivo. `alertas_11_lado_c_fechamento.test.sql` (37 asserções), `.mutantes.py` (21 de comportamento + 3 de guarda, com o
+  teste do rollback), `.reproducao.sql` (por lado, com o motivo vivo e now() = o fechamento) e `alertas_11_rollback.sql`.
+  Edge: `fase2/resend-webhook.index.ts` (v30, os logs da K10.1; v31 em 12/11 19:03, a espera da corrida do envio,
+  K11.1; v32 às 19:21, a supressão de quem reclamou, OB4; **v33** às 19:56:03, o descadastro, K12.2 (a) — tarefa 12.0,
+  md5 `9e357af6…`); rollback `fase2/resend-webhook.v32.rollback.ts` e `fase2/resend-webhook.v30.rollback.ts`; harness
+  local `fase2/resend-webhook.harness.ts` (importa o trecho e o arquivo inteiro do espelho; desde o review, uma seção
+  ponta a ponta contra a v30), os mutantes `fase2/resend-webhook.mutantes.py`, a conferência
+  `fase2/resend-webhook.confere_publicado.py` e a saída `fase2/resend-webhook.harness.saida.txt` (`deno check
+  --no-config` dos dois, o harness 59/59 e 23 de 23 mutantes do harness mortos).

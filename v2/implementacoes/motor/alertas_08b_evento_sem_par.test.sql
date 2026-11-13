@@ -412,11 +412,12 @@ begin
   perform pg_temp._ok('28', v_x = c_n8 and md5(c_o8) = '5fa3d882c669012e9aef0ce1b3852ca7',
                       'prova reversa da função: o corpo vivo é o novo da migração e o de antes dá 5fa3d882');
   -- 11/11 (tarefa 10.0): fonte email 0ad45f1c e motivo 30d968d5 (chave resend_webhook_parado, 10 + 10b)
+  -- 12/11 (tarefa 11.0): motivo 87741e39 (lado C e fechamento N de M; a fonte email não muda)
   v_txt := (select prosrc from pg_proc where oid = 'public.ob_alert_motivo(text,text,timestamptz)'::regprocedure);
   perform pg_temp._ok('29', (length(v_txt) - length(replace(v_txt, c_f2, ''))) / length(c_f2) = 1
                             and (length(v_txt) - length(replace(v_txt, c_f1, ''))) / length(c_f1) = 1
-                            and md5(replace(replace(v_txt, c_f2, c_e2), c_f1, c_e1)) = '4276281c715cc308d9c7a5661d56edbf',
-                      'prova reversa do motivo: desfazer as duas trocas dá 87067e8b');
+                            and md5(replace(replace(v_txt, c_f2, c_e2), c_f1, c_e1)) = '4228cba96863c160f45ac5770d556680',
+                      'prova reversa do motivo: desfazer as duas trocas dá a 8.0 + o ramo da chave resend_webhook_parado (11.0: 4228cba9)');
   select string_agg(p.oid::regprocedure::text || '=' || left(md5(p.prosrc), 8), ',' order by p.oid::regprocedure::text collate "C") into v_x
     from pg_proc p
    where p.oid in ('public.ob_email_events_parado(timestamptz,boolean)'::regprocedure,
@@ -430,7 +431,7 @@ begin
                    'public.ob_alert_reconcile_v2_aplicar(text,jsonb)'::regprocedure,
                    'public.ob_alert_reconcile_email()'::regprocedure,
                    'public.ob_alert_digest(integer)'::regprocedure);
-  perform pg_temp._ok('30', v_x = 'ob_alert_digest(integer)=d4773d05,ob_alert_motivo(text,text,timestamp with time zone)=30d968d5,ob_alert_reconcile_email()=7730e9fe,ob_alert_reconcile_v2_aplicar(text,jsonb)=f6338b6f,ob_email_events_parado(timestamp with time zone,boolean)=252f5a92,ob_email_events_parado_limites()=1df3d105,ob_email_events_parado_limites_v08()=eab72f0c,ob_email_health_alerts(timestamp with time zone,jsonb,jsonb)=0ad45f1c,ob_email_respostas_mudas(timestamp with time zone,boolean)=7a813236,ob_engine_alerts()=85efb7fe,ob_tick(boolean,integer,boolean,text[])=066a986c',
+  perform pg_temp._ok('30', v_x = 'ob_alert_digest(integer)=d4773d05,ob_alert_motivo(text,text,timestamp with time zone)=87741e39,ob_alert_reconcile_email()=7730e9fe,ob_alert_reconcile_v2_aplicar(text,jsonb)=f6338b6f,ob_email_events_parado(timestamp with time zone,boolean)=252f5a92,ob_email_events_parado_limites()=1df3d105,ob_email_events_parado_limites_v08()=eab72f0c,ob_email_health_alerts(timestamp with time zone,jsonb,jsonb)=0ad45f1c,ob_email_respostas_mudas(timestamp with time zone,boolean)=7a813236,ob_engine_alerts()=85efb7fe,ob_tick(boolean,integer,boolean,text[])=066a986c',
                       'md5 dos corpos (fonte email, detector do motor e ob_tick intocados; a limites da 8.0 guardada): ' || v_x);
   perform pg_temp._ok('31', (select p.provolatile = 'i' and p.proconfig = array['search_path=""'] and not p.prosecdef
                                     and has_function_privilege('service_role', p.oid, 'execute')

@@ -257,8 +257,9 @@ begin
                    'public.warmup_health_alerts()'::regprocedure);
   -- 09/11 (tarefa 8.0): motivo 87067e8b e fonte email 561c2823 (chave email_events_parado)
 -- 11/11 (tarefa 10.0): fonte email 0ad45f1c e motivo 30d968d5 (chave resend_webhook_parado, 10 + 10b)
+-- 12/11 (tarefa 11.0): motivo 87741e39 (lado C e fechamento N de M; a fonte email não muda)
   -- 09/11 (tarefa 8.0b): motivo 2fd40e72 (a fonte email não muda)
-  perform pg_temp._ok('39', v_x = 'ob_alert_motivo(text,text,timestamp with time zone)=30d968d5,ob_email_health_alerts(timestamp with time zone,jsonb,jsonb)=0ad45f1c,ob_email_respostas_limites()=449fc410,ob_email_respostas_mudas(timestamp with time zone,boolean)=7a813236,ob_engine_alerts()=85efb7fe,ob_tick(boolean,integer,boolean,text[])=066a986c,warmup_health_alerts()=fda57e4e', 'md5 dos corpos (ob_tick e warmup_health_alerts intocados): ' || v_x);
+  perform pg_temp._ok('39', v_x = 'ob_alert_motivo(text,text,timestamp with time zone)=87741e39,ob_email_health_alerts(timestamp with time zone,jsonb,jsonb)=0ad45f1c,ob_email_respostas_limites()=449fc410,ob_email_respostas_mudas(timestamp with time zone,boolean)=7a813236,ob_engine_alerts()=85efb7fe,ob_tick(boolean,integer,boolean,text[])=066a986c,warmup_health_alerts()=fda57e4e', 'md5 dos corpos (ob_tick e warmup_health_alerts intocados): ' || v_x);
   perform pg_temp._ok('40', (select bool_and(not has_function_privilege('anon', p.oid, 'execute')
                                          and not has_function_privilege('authenticated', p.oid, 'execute')
                                          and has_function_privilege('service_role', p.oid, 'execute')
