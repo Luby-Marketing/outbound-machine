@@ -1,0 +1,99 @@
+# 12/11/2026 — saída local da v33 (tarefa 12.0: K11.1 espera da corrida, v31; K11.3/OB4 supressão, v32; K12.2 (a) descadastro, v33; deno 2.9.6 via npx), sem tocar produção. --no-config porque o v2/implementacoes/deno.json não é config do Deno.
+# espelho resend-webhook.index.ts md5 9e357af6d8e828278bcad64504accc21; harness md5 8ba7c41755cf7f5550ef88f68a03fc82; rollback v30 md5 b2898c8c50e6c2227bebfde25bd46528; mutantes md5 07d2de75812ba5014eaf6190c40f78c9
+$ deno check --no-config resend-webhook.index.ts
+(código de saída: 0)
+$ deno check --no-config resend-webhook.harness.ts
+(código de saída: 0)
+$ deno run --no-config --allow-read resend-webhook.harness.ts
+ok    logErro 57014 → transitorio — resend-webhook passo=teste natureza=transitorio codigo=57014 evento=msg_1 email_id=e-1 tipo=email.delivered: canceling statement due to statement timeout
+ok    logErro PGRST116 → dados — resend-webhook passo=teste natureza=dados codigo=PGRST116 evento=msg_1 email_id=e-1 tipo=email.delivered: JSON object requested, multiple (or no) rows returned
+ok    logErro 42883 → configuracao — resend-webhook passo=teste natureza=configuracao codigo=42883 evento=msg_1 email_id=e-1 tipo=email.delivered: function x does not exist
+ok    logErro 23505 → dados — resend-webhook passo=teste natureza=dados codigo=23505 evento=msg_1 email_id=e-1 tipo=email.delivered: duplicate key value violates unique constraint "k" Key (value)=(<email>) already exists
+ok    logErro sem_codigo → transitorio — resend-webhook passo=teste natureza=transitorio codigo=sem_codigo evento=msg_1 email_id=e-1 tipo=email.delivered: TypeError: fetch failed
+ok    logErro PGRST002 → transitorio — resend-webhook passo=teste natureza=transitorio codigo=PGRST002 evento=msg_1 email_id=e-1 tipo=email.delivered: Could not query the database for the schema cache
+ok    logErro XX000 → desconhecido — resend-webhook passo=teste natureza=desconhecido codigo=XX000 evento=msg_1 email_id=e-1 tipo=email.delivered: algo
+ok    logErro: error nulo não registra nada
+ok    marca do motor: objeto com enrollment_id (forma real do Resend)
+ok    marca do motor: lista com enrollment_id
+ok    marca do motor: objeto de outro sistema (ebook/kind)
+ok    marca do motor: enrollment_id vazio
+ok    marca do motor: lista sem enrollment_id
+ok    marca do motor: sem tags (null)
+ok    marca do motor: sem tags (undefined)
+ok    marca do motor: texto solto
+ok    ESPERAS_MS = 1000, 1500, 2500 (acumulado 1 s, 2,5 s, 5 s)
+ok    achado na 1ª: 1 select, nenhuma espera, nenhuma linha
+ok    achado na 2ª: espera 1 s, linha achado=sim tentativa=2 espera_ms=1000 — resend-webhook passo=email_outbox_select_retry achado=sim tentativa=2 espera_ms=1000 evento=msg_svix_1 email_id=re-1 tipo=email.delivered
+ok    achado na 4ª (última): esperas 1 s + 1,5 s + 2,5 s, achado=sim tentativa=4 espera_ms=5000 — resend-webhook passo=email_outbox_select_retry achado=sim tentativa=4 espera_ms=5000 evento=msg_svix_1 email_id=re-1 tipo=email.delivered
+ok    não achado em nenhuma: 4 selects, 5 s, linha achado=nao (warn), devolve null → not_found — resend-webhook passo=email_outbox_select_retry achado=nao tentativa=4 espera_ms=5000 evento=msg_svix_1 email_id=re-1 tipo=email.delivered
+ok    erro no 1º select: não espera, só a linha passo=email_outbox_select da v30 — resend-webhook passo=email_outbox_select natureza=transitorio codigo=57014 evento=msg_svix_1 email_id=re-1 tipo=email.delivered: canceling statement due to statement timeout
+ok    erro numa nova tentativa: registra passo=email_outbox_select_retry com a natureza e encerra — resend-webhook passo=email_outbox_select_retry natureza=transitorio codigo=57014 evento=msg_svix_1 email_id=re-1 tipo=email.delivered: canceling statement due to statement timeout
+ok    sem a marca do motor e não achado: não espera, nenhuma linha (not_found como na v30)
+ok    sem a marca do motor e achado: devolve o e-mail
+ok    sem a marca do motor e erro: só a linha da v30
+ok    padrão real (setTimeout + Date.now): achado na 2ª — 1015 ms, espera_ms=1015
+ok    nenhuma das 14 linhas registradas tem endereço
+ok    reclamação com matrícula ativa: o ob_stop_on_complaint suprime, o upsert da edge é duplicado (nenhuma linha de log)
+ok    reclamação com matrícula terminada (o furo OB4): a edge grava a supressão, linha gravado=sim — resend-webhook passo=ob_suppression_complaint gravado=sim evento=msg_svix_2 email_id=re-2 tipo=email.complained
+ok    supressão já existente (ex.: descadastro antigo): nada muda, nenhuma linha de log
+ok    erro no insert: passo=ob_suppression_complaint com a natureza, sem o endereço — resend-webhook passo=ob_suppression_complaint natureza=transitorio codigo=57014 evento=msg_svix_2 email_id=re-2 tipo=email.complained: canceling statement due to statement timeout (<email>)
+ok    e-mail sem endereço: não grava, linha gravado=sem_endereco
+ok    a linha gravada: type=email, value em minúsculas (como o LOWER do ob_stop_on_complaint), reason=complaint, origem e detalhe sem endereço — {"type":"email","value":"<omitido>","reason":"complaint","origem":"resend_webhook_reclamacao","detalhe":{"fonte":"resend-webhook","tarefa":"12.0","evento":"msg_svix_2","email_id":"re-2"}}
+ok    descadastro: marca o lead com a hora do relógio, linha gravado=sim — resend-webhook passo=ob_leads_unsubscribe gravado=sim evento=msg_svix_2 email_id=re-2 tipo=email.complained
+ok    descadastro: lead já descadastrado (nenhuma linha atualizada) não registra nada
+ok    descadastro: erro vai para passo=ob_leads_unsubscribe com a natureza, sem endereço — resend-webhook passo=ob_leads_unsubscribe natureza=configuracao codigo=42501 evento=msg_svix_2 email_id=re-2 tipo=email.complained: permission denied (<email>)
+ok    descadastro: e-mail sem lead não grava, linha gravado=sem_lead
+ok    ponta a ponta, igual à v30: entrega do motor achada na 1ª (status, delivered_at, atividade, feed) — 200 {"ok":true,"type":"email.delivered","provider_message_id_gravado":false} 1 ms
+ok    ponta a ponta, igual à v30: abertura com o Message-ID real (provider_message_id gravado uma vez) — 200 {"ok":true,"type":"email.opened","provider_message_id_gravado":true} 0 ms
+ok    ponta a ponta, igual à v30: bounce temporário (bounced_soft, sem ob_stop_on_bounce) — 200 {"ok":true,"type":"email.bounced","provider_message_id_gravado":false} 0 ms
+ok    ponta a ponta, igual à v30: bounce definitivo (bounced_hard e ob_stop_on_bounce) — 200 {"ok":true,"type":"email.bounced","provider_message_id_gravado":false} 0 ms
+ok    ponta a ponta, igual à v30: email.failed (status failed, error_message) — 200 {"ok":true,"type":"email.failed","provider_message_id_gravado":false} 0 ms
+ok    ponta a ponta, igual à v30: email.sent sai em ignored (só o feed) — 200 {"ok":true,"note":"ignored"} 0 ms
+ok    ponta a ponta, igual à v30: warm-up sai em warmup_skipped, sem feed — 200 {"ok":true,"note":"warmup_skipped"} 0 ms
+ok    ponta a ponta, igual à v30: sem a marca do motor e sem e-mail: not_found na hora, sem espera nem linha — 200 {"ok":true,"note":"not_found"} 0 ms
+ok    ponta a ponta, igual à v30: erro no 1º select: not_found, a mesma linha passo=email_outbox_select da v30, sem espera — 200 {"ok":true,"note":"not_found"} 0 ms
+ok    ponta a ponta, igual à v30: erro no feed: registra e segue aplicando ao e-mail — 200 {"ok":true,"type":"email.delivered","provider_message_id_gravado":false} 0 ms
+ok    ponta a ponta, igual à v30: assinatura inválida: 401, nada gravado — 401 {"error":"invalid signature"} 0 ms
+ok    ponta a ponta, igual à v30: reclamação com a matrícula ativa: o ob_stop_on_complaint faz tudo, e a edge não muda nada (nem a origem nem a hora) — 200 {"ok":true,"type":"email.complained","provider_message_id_gravado":false} 0 ms
+ok    ponta a ponta, a corrida: o e-mail aparece no 2º select — a v30 perdia (not_found), a atual aplica depois de ~1 s — 1013 ms; resend-webhook passo=email_outbox_select_retry achado=sim tentativa=2 espera_ms=1013 evento=msg_e2e email_id=re-1 tipo=email.delivered
+ok    ponta a ponta, e-mail do motor que não aparece: 4 selects, ~5 s, achado=nao, banco igual ao da v30 — 5028 ms
+ok    ponta a ponta, reclamação com a matrícula completed (o furo): a v30 não fazia nada; a atual suprime e descadastra o lead — log:resend-webhook passo=ob_suppression_complaint gravado=sim evento=msg_e2e email_id=re-1 tipo=email.complained | log:resend-webhook passo=ob_leads_unsubscribe gravado=sim evento=msg_e2e email_id=re-1 tipo=email.complained
+ok    ponta a ponta, reclamação com a matrícula replied (o furo): a v30 não fazia nada; a atual suprime e descadastra o lead — log:resend-webhook passo=ob_suppression_complaint gravado=sim evento=msg_e2e email_id=re-1 tipo=email.complained | log:resend-webhook passo=ob_leads_unsubscribe gravado=sim evento=msg_e2e email_id=re-1 tipo=email.complained
+ok    ponta a ponta, erro no ob_stop_on_complaint: registra e mesmo assim suprime e descadastra
+ok    ponta a ponta, erro na supressão: registra e o descadastro roda mesmo assim
+ok    ponta a ponta, erro no descadastro: registra, a supressão fica, a resposta segue 200
+ok    ponta a ponta, igual à v30: reclamação de quem já tinha se descadastrado e saído da cadência: nada muda (nem a hora antiga do descadastro) — {"id":"l-1","email":"<omitido>","unsubscribed":true,"unsubscribed_at":"2026-01-01T00:00:00.000Z"}
+ok    nenhuma das 38 linhas registradas tem endereço (com a ponta a ponta)
+PLACAR harness resend-webhook v33: 59/59 (trecho e arquivo inteiro importados do espelho; v30 do arquivo de rollback)
+(código de saída: 0)
+$ python -I -X utf8 resend-webhook.mutantes.py . <pasta temporária>
+M1 erro no 1º select espera: morto — 57/59; caíram 2: ['erro no 1º select: não espera, só a linha passo=email_outbox_select da v30', 'ponta a ponta, igual à v30: erro no 1º select: not_found, a mesma linha pa']
+M2 espera sem a marca do motor: morto — 57/59; caíram 2: ['sem a marca do motor e não achado: não espera, nenhuma linha (not_found co', 'ponta a ponta, igual à v30: sem a marca do motor e sem e-mail: not_found n']
+M3 handler com true no lugar da marca: morto — 58/59; caíram 1: ['ponta a ponta, igual à v30: sem a marca do motor e sem e-mail: not_found n']
+M4 erro na nova tentativa não encerra: morto — 58/59; caíram 1: ['erro numa nova tentativa: registra passo=email_outbox_select_retry com a n']
+M5 ESPERAS_MS = [2000]: morto — 51/59; caíram 8: ['ESPERAS_MS = 1000, 1500, 2500 (acumulado 1 s, 2,5 s, 5 s)', 'achado na 2ª: espera 1 s, linha achado=sim tentativa=2 espera_ms=1000 — re']
+M6 qualquer objeto de tags conta como motor: morto — 57/59; caíram 2: ['marca do motor: objeto de outro sistema (ebook/kind)', 'marca do motor: enrollment_id vazio']
+M6b marca aceita qualquer objeto com chaves (review): morto — 57/59; caíram 2: ['marca do motor: objeto de outro sistema (ebook/kind)', 'marca do motor: enrollment_id vazio']
+M7 sem ignoreDuplicates: morto — 57/59; caíram 2: ['ponta a ponta, igual à v30: reclamação com a matrícula ativa: o ob_stop_on', 'ponta a ponta, igual à v30: reclamação de quem já tinha se descadastrado e']
+M8 endereço sem minúsculas: morto — 55/59; caíram 4: ['reclamação com matrícula ativa: o ob_stop_on_complaint suprime, o upsert d', 'reclamação com matrícula terminada (o furo OB4): a edge grava a supressão,']
+M9 gravado=sim mesmo com duplicado: morto — 55/59; caíram 4: ['reclamação com matrícula ativa: o ob_stop_on_complaint suprime, o upsert d', 'supressão já existente (ex.: descadastro antigo): nada muda, nenhuma linha']
+M10 supressão antes do ob_stop_on_complaint: morto — 57/59; caíram 2: ['ponta a ponta, igual à v30: reclamação com a matrícula ativa: o ob_stop_on', 'ponta a ponta, erro no ob_stop_on_complaint: registra e mesmo assim suprim']
+M11 erro da supressão sem logErro: morto — 57/59; caíram 2: ['erro no insert: passo=ob_suppression_complaint com a natureza, sem o ender', 'ponta a ponta, erro na supressão: registra e o descadastro roda mesmo assi']
+M12 sem a supressão da edge: morto — 54/59; caíram 5: ['ponta a ponta, reclamação com a matrícula completed (o furo): a v30 não fa', 'ponta a ponta, reclamação com a matrícula replied (o furo): a v30 não fazi']
+M13 supressão só se o ob_stop_on_complaint deu erro (review: if (eSc)): morto — 55/59; caíram 4: ['ponta a ponta, reclamação com a matrícula completed (o furo): a v30 não fa', 'ponta a ponta, reclamação com a matrícula replied (o furo): a v30 não fazi']
+M14 supressão só se o ob_stop_on_complaint NÃO deu erro: morto — 58/59; caíram 1: ['ponta a ponta, erro no ob_stop_on_complaint: registra e mesmo assim suprim']
+M15 supressão sem .select (review): morto — 57/59; caíram 2: ['ponta a ponta, reclamação com a matrícula completed (o furo): a v30 não fa', 'ponta a ponta, reclamação com a matrícula replied (o furo): a v30 não fazi']
+M16 insert puro no lugar do upsert (review): morto — 54/59; caíram 5: ['ponta a ponta, igual à v30: reclamação com a matrícula ativa: o ob_stop_on', 'ponta a ponta, reclamação com a matrícula completed (o furo): a v30 não fa']
+M17 sem o descadastro: morto — 54/59; caíram 5: ['ponta a ponta, reclamação com a matrícula completed (o furo): a v30 não fa', 'ponta a ponta, reclamação com a matrícula replied (o furo): a v30 não fazi']
+M18 descadastro reescreve quem já estava descadastrado (sem o filtro unsubscribed=false): morto — 57/59; caíram 2: ['ponta a ponta, igual à v30: reclamação com a matrícula ativa: o ob_stop_on', 'ponta a ponta, igual à v30: reclamação de quem já tinha se descadastrado e']
+M19 descadastro sem unsubscribed_at: morto — 57/59; caíram 2: ['ponta a ponta, reclamação com a matrícula completed (o furo): a v30 não fa', 'ponta a ponta, reclamação com a matrícula replied (o furo): a v30 não fazi']
+M20 descadastro com o filtro invertido (só quem já estava descadastrado): morto — 53/59; caíram 6: ['ponta a ponta, igual à v30: reclamação com a matrícula ativa: o ob_stop_on', 'ponta a ponta, reclamação com a matrícula completed (o furo): a v30 não fa']
+M21 erro do descadastro sem logErro: morto — 57/59; caíram 2: ['descadastro: erro vai para passo=ob_leads_unsubscribe com a natureza, sem ', 'ponta a ponta, erro no descadastro: registra, a supressão fica, a resposta']
+M22 descadastro dentro do if (eSc): morto — 55/59; caíram 4: ['ponta a ponta, reclamação com a matrícula completed (o furo): a v30 não fa', 'ponta a ponta, reclamação com a matrícula replied (o furo): a v30 não fazi']
+23 de 23 mortos
+$ python -I -X utf8 resend-webhook.confere_publicado.py <transcript JSONL da sessão> resend-webhook.index.ts   # depois do deploy da v33
+md5 espelho local: 9e357af6d8e828278bcad64504accc21 21139 bytes, CR: 0
+version 30 verify_jwt=False updated_at=1794493453969 md5=b2898c8c50e6c2227bebfde25bd46528 12184 bytes igual_ao_espelho=False
+version 31 verify_jwt=False updated_at=1794510220429 md5=9e1840f33253c595e1872d412ca2fe78 16005 bytes igual_ao_espelho=False
+version 32 verify_jwt=False updated_at=1794511314588 md5=da27bd4dc5d8c307325bd281384ae014 18789 bytes igual_ao_espelho=False
+version 33 verify_jwt=False updated_at=1794513363470 md5=9e357af6d8e828278bcad64504accc21 21139 bytes igual_ao_espelho=True

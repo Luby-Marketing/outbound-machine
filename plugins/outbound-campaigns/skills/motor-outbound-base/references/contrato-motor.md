@@ -311,8 +311,15 @@ confere) ao ligar a chave.
      `resend_webhook_parado` (🟡 "O nosso webhook do Resend parou de registrar os eventos de e-mail") abre quando 3 ou
      mais eventos que o sistema externo gravou no `email_events` nas últimas 24 h ficam mais de 30 min sem chegar ao
      nosso webhook (mesma chave; os do warm-up não contam), **ou** quando 3 ou mais e-mails que o motor enviou na
-     mesma janela estão sem nenhum evento nosso — isso pega também os dois canos mortos ao mesmo tempo. Fecha 🟢
-     quando chega um dos eventos que faltavam; ⚪ quer dizer que eles se perderam de vez. Números em
+     mesma janela estão sem nenhum evento nosso — isso pega também os dois canos mortos ao mesmo tempo —, **ou**
+     (desde 12/11, tarefa 11.0) quando 3 ou mais eventos de entrega, bounce ou reclamação que o nosso webhook registrou
+     não chegaram ao e-mail do motor (`email_outbox`) depois de 30 min; só com esse lado, o título é "O nosso webhook do
+     Resend registrou eventos de e-mail sem aplicá-los às campanhas" (na reprodução, 10 vezes em ago/set e 0 desde
+     01/10 — mas a causa daquela época, o evento chegando antes de o motor registrar o envio, ainda acontece com ~1 s de
+     folga: 18 `email.sent` adiantados desde 01/10; desde 12/11 19:03, tarefa 12.0, o webhook espera até 5 s pelo
+     e-mail do motor antes de desistir, o que cobre tudo o que se viu desde setembro; desde 12/11 19:56, quem reclama de
+     um e-mail do motor fica suprimido e descadastrado mesmo se a matrícula já tinha terminado). Fecha 🟢 só quando **tudo** o que faltou chegou;
+     com parte de volta fecha ⚪ dizendo "N de M chegaram" — ⚪ quer dizer que o resto se perdeu de vez. Números em
      `ob_resend_webhook_parado_limites()`. (Na reprodução abriu em 24/07 — quando o registro ainda vinha do worker do
      n8n — e em 14/08.) Para a skill: **com esse aviso aberto, o relatório de status da campanha pode estar
      DESATUALIZADO** (se o webhook parou por inteiro, entregas, aberturas, cliques e bounces param de entrar no

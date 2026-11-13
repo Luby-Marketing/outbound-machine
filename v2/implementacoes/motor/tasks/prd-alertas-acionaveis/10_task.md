@@ -4,7 +4,7 @@
 corrigida às 16:51:26 UTC (`alertas_10b_motivo_so_sem_registro`, só o 🟢 do lado dos envios); rodadas do cron 38 de 16:45
 a 18:15 sem transição na fonte `email`. A observação acompanha a da 7.0/8.0 (até 20/11). Tarefa aprovada pela Karime em
 11/11 ("ok"). **Review** (`10_task_review.md`, 11/11): aprovado com ajustes, sem achado crítico nem alto; ajustes de
-documentação aplicados em 11/11 (seção *Ajustes do review*, no fim); decisões K10.1–K10.3 pendentes com a Karime.
+documentação aplicados em 11/11 (seção *Ajustes do review*, no fim); decisões K10.1–K10.3 tomadas pela Karime em 12/11 ("ok" às três: K10.1 opção (a); K10.2 e K10.3 na tarefa 11.0).
 
 ## Visão geral
 
@@ -281,18 +281,18 @@ estivesse aberta). Prova: `ROLLBACK-TESTE alertas_10 ok` no `query_logs`.
 - **Para a Karime (opcional):** o índice proposto em *Custo* só se o tempo da fonte `email` apertar (o review recomenda
   não aplicar agora).
 - **Sem vigia:** o `resend-webhook` gravar o `outbound_events` mas falhar no `email_outbox`/`ob_activities`/`ob_stop_*`
-  (o resto não confere `error` do supabase-js e a resposta é 200) não abre esta chave — o par existe. Proposta K10.2.
+  (o resto não confere `error` do supabase-js e a resposta é 200) não abre esta chave — o par existe. K10.2, aprovada em 12/11 (tarefa 11.0).
 - **K10.1 — o `resend-webhook` conferir o `error` dos `rpc`/`update` (review ME1, ME3).** Hoje um erro do banco some em
   silêncio e a edge responde 200 (o Resend não reenvia). Opções: (a) só registrar com `console.error` — barato, e esta
   chave e o (C) leem o efeito; (b) responder 500 para o Resend reenviar — repete o `ob_activities`, que não tem dedupe;
-  (c) deixar como está. **Recomendação do review: (a).** Mexe na edge: decisão da Karime. Pendente.
+  (c) deixar como está. **Recomendação do review: (a).** Mexe na edge. **Decidida em 12/11: (a)**, na tarefa 11.0.
 - **K10.2 — lado (C): evento nosso sem reflexo no `email_outbox` (review ME3).** "Evento nosso de `delivered`/`bounced`/
   `complained` há mais de 30 min sem o reflexo no `email_outbox`" cobre o caso "grava o `outbound_events` e falha no
   resto", em que o bounce definitivo não para a cadência e esta chave fica calada. Leitura no banco, ruído zero medido
   em 30 dias (0 de 23.052 `delivered` sem `delivered_at`; 0 de 697 `bounced` sem `bounced_at`). **Recomendação do
-  review: tarefa nova, junto da observação.** Proposta — **não implementar** sem a decisão dela. Pendente.
+  review: tarefa nova, junto da observação.** **Aprovada em 12/11**: tarefa 11.0.
 - **K10.3 — o 🟢 só com todos de volta, ou "N de M chegaram" (review ME2).** Hoje o 🟢 sai com o primeiro dos eventos que
-  faltavam. É mudança de corpo do motivo; **recomendação do review: junto da K10.2.** Pendente.
+  faltavam. É mudança de corpo do motivo; **recomendação do review: junto da K10.2.** **Aprovada em 12/11**: tarefa 11.0, que escolhe a forma.
 - **Texto do aviso e do 🟢 (review ME1, ME3): muda na próxima alteração do corpo**, não agora. A linha 4 do aviso
   ("Quando ele voltar, o Resend tenta reenviar sozinho…") e o 🟢 ("…com os eventos que o Resend reenviar") só valem
   quando a edge responde erro; com 200 sem gravar, nada volta sozinho. A linha 3 ("o motor não fica sabendo…") vai para

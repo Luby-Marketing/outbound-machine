@@ -125,11 +125,12 @@ begin
   -- 06/11 (tarefa 7.0): motivo atualizado para o corpo final d7e585e9 (5.0, 05b, 6.0 e 06b mexeram nele)
   -- 09/11 (tarefa 8.0): motivo 87067e8b (ramo email_events_parado)
 -- 11/11 (tarefa 10.0): fonte email 0ad45f1c e motivo 30d968d5 (chave resend_webhook_parado, 10 + 10b)
+-- 12/11 (tarefa 11.0): motivo 87741e39 (lado C e fechamento N de M; a fonte email não muda)
   -- 09/11 (tarefa 8.0b): motivo 2fd40e72 (ramo email_events_parado pela regra do evento sem par)
   insert into _a02_r (id, ok, got) values ('P01 md5 das 12 funcoes da tarefa (com os ajustes do review e a 3.0)', v_x =
     'ob_alert_desfazer=f40e0689eb2063b1aec59c55f0a00db8,'
     'ob_alert_digest=d4773d05d7f3ffcc0d825d4a0d4c3247,ob_alert_idade_texto=eb90d2bc30e6c787ca5c45f48bf8857b,'
-    'ob_alert_motivo=30d968d5c1ddcc6307d31958f0b164cd,ob_alert_oneshot_claim=f86af2ae772bc7d1ec98b78195b50199,'
+    'ob_alert_motivo=87741e39937b6609fecb35706c893bfd,ob_alert_oneshot_claim=f86af2ae772bc7d1ec98b78195b50199,'
     'ob_alert_oneshot_unclaim=9047a52d1ee2cd64204edb5650325c4d,ob_alert_reconcile_email=7730e9fe1b304b0ea3da7bdb024408f8,'
     'ob_alert_reconcile_engine_v2=112b2518b38a4c1e4bbd252ae76524e6,ob_alert_reconcile_v2=10357d91ae8b5f1f643e004e30cdfbba,'
     'ob_alert_reconcile_v2_aplicar=f6338b6f90ef4a38833a7875bbc07899,ob_alert_severidade_nivel=cec5ad5c9d577715fe6619d2b71509ab,'

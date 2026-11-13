@@ -141,7 +141,11 @@ select decrypted_secret from vault.decrypted_secrets where name='OB_PUSH_SECRET'
 ```
 
 `OB_PUSH_SECRET` → header `x-ob-secret` (email + ingestion edges). `LI_PUSH_SECRET` → `x-li-secret`
-(LinkedIn, warm-up, alert edges). `imappw-<email>` → IMAP app passwords. All edge functions run
+(LinkedIn, warm-up, alert edges). `imappw-<email>` → IMAP app passwords. `ingest_outbound_event` (the `outbound_events`
+feed, `SECURITY DEFINER`) is executable only by `postgres`/`service_role` since 2026-11-12 19:08:41 UTC (migration
+`20261112190841`, `motor/alertas_12_ob5_revoke_ingest.sql`; callers: `resend-webhook`, `unipile-push`, trigger
+`li_webhook_raw_ingest`). `public`'s `pg_default_acl` grants `EXECUTE` to `anon`/`authenticated` on every new function, so
+a `drop` + `create` of it reopens that — re-apply the revoke. All edge functions run
 `verify_jwt=false` and fail closed on that header instead.
 
 **Never inline lead CSVs.** Do not `Read` a leads file, do not generate `INSERT INTO ob_leads ... VALUES` row
@@ -224,8 +228,33 @@ Both channels are in production against real prospects.
   webhook dies, the engine stops learning delivery/open/bounce: campaign status freezes, a hard bounce or complaint may
   no longer stop the cadence, and `email_events_parado` goes mute; if only its feed step fails (the ingest `rpc` error
   is discarded and the edge still answers 200 — Resend does not retry, replay from its dashboard), only
-  `outbound_events` misses the event. The reverse — feed ok, `email_outbox`/`ob_stop_*` failing — is not watched
-  (proposal K10.2, Karime's call).
+  `outbound_events` misses the event. The reverse — feed ok, `email_outbox` failing — is watched since 2026-11-12 14:22 UTC
+  (task 11.0, K10.2): side (C) of the same key opens when ≥ 3 of our `delivered`/`bounced`/`complained` events of an
+  engine e-mail in that window have no reflex in `email_outbox` (`delivered_at`, `bounced_at`, status
+  `complained`/`replied`) after 30 min. Replay 03/06 → 12/11: 10 openings 24/08 → 30/09, all the send-side race (the event
+  arrived before the engine wrote `sent_at`, so the webhook found no row), 0 openings since 01/10 — but the race is not
+  gone: 18 `email.sent` still arrived before `sent_at` since 01/10 (up to 1.16 s; the fastest delivery 0.94 s after), so the
+  margin is ~1 s. Since 2026-11-12 19:03 UTC (task 12.0, K11.1) `resend-webhook` **v31** waits for it: when the
+  `email_outbox` select finds nothing, did not error, and the event carries the engine's mark (tag `enrollment_id`, which
+  `email-push`/`email-push-batch` put on every send; Resend returns tags as an object), it retries after 1 s, 2.5 s and
+  5 s cumulative — covering every early event since September (max 4.45 s; August's 10–68 s tail is left out, it would
+  exceed Resend's ~15 s delivery timeout). Events without the mark (~31 `not_found`/day from other systems) never wait. A
+  retry logs `resend-webhook passo=email_outbox_select_retry achado=sim|nao tentativa=… espera_ms=…` (svix-id and email_id
+  only); `achado=nao` with side (C) open is the race beyond 5 s, without (C) it is almost always an e-mail whose
+  enrollment was deleted (all 56 historical cases; runbook has the query that tells them apart). Since v32 (19:21:54 UTC,
+  K11.3/OB4) a complaint on an engine e-mail makes the edge itself write `ob_suppression` (`reason='complaint'`,
+  `origem='resend_webhook_reclamacao'`, on conflict do nothing) after calling the unchanged `ob_stop_on_complaint`, which
+  only acts when it can still stop the enrollment; and since **v33** (19:56:03 UTC, K12.2 a) it also sets
+  `ob_leads.unsubscribed=true`/`unsubscribed_at` on a lead not yet unsubscribed — suppression alone does not stop
+  `ob_load_campaign` (reads only `do_not_contact`/`hard_bounced`/`unsubscribed`) nor `ob_tick`'s LinkedIn steps (check only
+  `linkedin_url` suppression). Still open: another *active* enrollment of the same person with LinkedIn steps keeps going
+  (`ob_tick` reads `unsubscribed` only on e-mail steps). Rollback files: `fase2/resend-webhook.v32.rollback.ts`,
+  `…v30.rollback.ts`. Since task 11.0 (K10.3) the key
+  closes 🟢 only when **everything** that went missing while it was open arrived; otherwise ⚪ with "N of M arrived" (capped
+  at the first 7 days open: closing reads grow with open time and a `query_canceled` escapes `when others`). And
+  `resend-webhook` v30 (K10.1) logs every ignored supabase-js `error` as `resend-webhook passo=<step> natureza=… codigo=…`
+  (svix-id and Resend email_id only, still answering 200). Still unwatched: `ob_activities`/`ob_stop_*` failing with the
+  `email_outbox` written (only that log line shows it).
 
 Emergency stop for any campaign:
 
