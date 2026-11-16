@@ -269,12 +269,9 @@ begin
   -- le o Vault nem chama a rede
   -- m12 do review da 8.0: com uma leitura do site de verdade andando (lease valido), a suite NAO toma a linha global do worker
   -- (seguraria a claim e o release da edge viva por ~20 s): aborta antes, com o motivo
-  if exists (select 1 from public.ob_cx_site_worker w where w.id = 1 and w.lease_ate > now()) then
-    raise exception 'ABORTADA SEM RODAR: ha uma leitura do site em andamento (lease do worker valido ate %) - rode a 035 depois dela',
-      (select w.lease_ate from public.ob_cx_site_worker w where w.id = 1);
-  end if;
-  update public.ob_cx_site_worker set worker_id = gen_random_uuid(), lease_ate = now() + interval '10 minutes' where id = 1;
-  if not found then raise exception 'FIXTURE: sem a linha do worker da leitura do site'; end if;
+  -- 9.0: o lease e POR RODADA (056b) - a suite toma o de uma rodada da fixture (o kick ve "algum leitor em voo"), nunca o
+  -- de uma analise viva; com um leitor vivo, o kick ja diria worker_em_voo, entao a suite segue sem abortar
+  insert into public.ob_cx_site_worker (round_id, worker_id, lease_ate) values (v_r3, gen_random_uuid(), now() + interval '10 minutes');
   v_j := public.ob_cx_build_campaign(v_r, '{"toques":2,"intervalo_dias_uteis":4}'::jsonb, '[TESTE] zzt35 conexões', 'suite-035', false);
   v_cid := (v_j->>'campaign_id')::uuid;
   if v_cid is null or v_j->>'acao' <> 'construida' then

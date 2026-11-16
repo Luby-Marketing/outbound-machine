@@ -29,10 +29,10 @@ declare
   -- 045d (o review da 5.0: parametros, pendencia, plan do site, plan/reserve do enriquecimento e o apply v8)
   c_md5 constant text[] := array[
     'ob_cx_site_homes_faltando:85c0e648c72613c3fca0c67dc13e3b23', 'ob_cx_site_pendencia:67f498b7fe56b1d5b4d664f4956bc084',
-    'ob_cx_site_has_work:688038f2dfa1d42a029c210873c2507f', 'ob_cx_site_claim:54c9920a8d67d3942f0b855a80578488',
+    'ob_cx_site_has_work:688038f2dfa1d42a029c210873c2507f', 'ob_cx_site_claim:deaf7459357987080b92bfd18655ce9d',
     'ob_cx_site_plan:a909f20a53925081de673ded82241326', 'ob_cx_enrich_plan:b1806ff508c87027172955146efdeb55',
     'ob_cx_enrich_has_work:4e536883525596fa09231d9c80b43194', 'ob_cx_enrich_reserve:0aec3bb5d0aeb01065922c21e5bef0e9',
-    'ob_cx_site_decisao_erro:1657a34ec9230d6064f29e8d90180e0d', 'ob_cx_site_apply:2ae5fdf1fdbf3abf65ac3056eb15c391',
+    'ob_cx_site_decisao_erro:1657a34ec9230d6064f29e8d90180e0d', 'ob_cx_site_apply:64311daef783955e251e78bbc5b2a407',
     'ob_cx_site_parametros:0727bd6cbb2e638b36b5b10458dbcd85'];
   -- uma decisao VALIDA (a D0 da 042): versao 2, potencial cliente = sim, bom alvo = sim
   v_d0     jsonb := '{"versao":2,"setor":{"valor":"seguros","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"vende":{"valor":"servico","trecho":"seguro auto e residencial","url":"https://www.x.com.br/"},"publico":null,"potencial_cliente":{"valor":"sim","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"concorrente":{"valor":"nao","trecho":"seguro auto e residencial","url":"https://www.x.com.br/"},"setor_regulado":{"valor":"sim","trecho":"autorizada pela SUSEP","url":"https://www.x.com.br/"},"ti_propria":null,"sinais_legado":[{"valor":"desde 1985","trecho":"desde 1985 no mercado","url":"https://www.x.com.br/"}],"paises":[{"valor":"BR","trecho":"em todo o Brasil","url":"https://www.x.com.br/"}],"idioma_site":"pt","bom_alvo":{"valor":"sim","motivo":"setor_da_oferta","confianca":"media","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"descartados":[],"ajustes":[]}';
@@ -110,7 +110,7 @@ begin
   v_r10 := (public.ob_cx_round_create(v_acc, 'modernizacao-de-legado', 'pt-BR', 15, 'suite-045', null, false) ->> 'round_id')::uuid;
   v_rounds := array[v_r1, v_r2, v_r3, v_r4, v_r5, v_r6, v_r7, v_r8, v_r9, v_r10];
   insert into pg_temp._t45_ctx values (v_worker, v_rounds);
-  update public.ob_cx_site_worker set worker_id = null, lease_ate = null where id = 1;
+  update public.ob_cx_site_worker set worker_id = null, lease_ate = null where round_id = any (v_rounds);
 
   -- empresas: a (site, cache valido e aprofundar, sem resumo), b (site, sem cache), c (SEM site), e (site, job home ja
   -- feito na R1), f e g (site: a R10), i e j (site: o preso do caso 08); zfora nao esta no cadastro

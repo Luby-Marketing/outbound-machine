@@ -38,6 +38,15 @@
 -- como os outros ajudantes); as v1 renomeadas sairam (apagadas pela dona em 21/10); e o cron ob_cx_site_poll existe (046) -
 -- o caso 36 confere que e o UNICO e que chama so o kick. A fixture da 040 nao tem home faltando em rodada ativa (toda
 -- empresa com site da R1 ja tem o job), entao nenhum numero dos casos 01-35 muda; a 045 cobre a criacao das homes.
+-- 9.0 (26/10, 056/056b/056c/056d - o leitor local): o lease do worker e POR RODADA (ob_cx_site_worker, uma linha por rodada;
+-- a de uma linha so virou ob_cx_site_worker_v1_obsoleta) - a claim da suite pede as 9 rodadas da fixture e toma o lease de
+-- cada uma, entao os casos 11-13 conferem as linhas DA FIXTURE (nunca a tabela inteira: outro leitor pode estar lendo outra
+-- analise); o apply e a v9 (as fontes locais) e a claim a do lease por rodada (md5 novos); o caso 36 conta as 2 RPCs novas
+-- (ob_cx_site_local_confere, ob_cx_site_leitor_estado) e o cron: SE existir, e o unico e chama so o kick; desde a 9.8 (a
+-- nuvem desligada) ele nao existe - o placar diz qual dos dois viu. Os casos do lease por rodada e das fontes estao na 056.
+-- Na mesma revisao, o que a 7.0 e a 8.0 deixaram de fora (a 040 nao rodou nelas): ob_cx_site_celulas (053d),
+-- ob_cx_site_trechos_celula (055) e a RPC ob_cx_site_retomar (054) entram nos corpos com o md5 que as suites 018, 055 e 054
+-- ja conferem; a retomar conta entre as RPCs (12) e entre as que tem dry_run DEFAULT true por ultimo (6).
 -- =============================================================================
 do $suite$
 declare
@@ -48,11 +57,11 @@ declare
   -- 045d (o review da 5.0: parametros com a IA da home medida, pendencia, plano com a margem da reserva, apply v8)
   -- e 049b (6.0, decisao 16 da dona: destino e deeps_faltando criam o deep de novo quando o resumo e de outra versao da oferta)
   c_md5 constant text[] := array[
-    'ob_cx_site_apply:2ae5fdf1fdbf3abf65ac3056eb15c391', 'ob_cx_site_cancel:eefdfe4267f99e3478cb97a6cd56ded0',
+    'ob_cx_site_apply:64311daef783955e251e78bbc5b2a407', 'ob_cx_site_cancel:eefdfe4267f99e3478cb97a6cd56ded0',
     'ob_cx_site_url_de_equipe:8f3a51c0d8f5a249735ee888c79e1e04', 'ob_cx_site_prefixo:3da204236777934a5a7b6849f33f2313',
     'ob_cx_site_chave:e050fed6735369eafe8976dc6c355bfd', 'ob_cx_site_resumo_erro:772163cd6e83513cbb4e8e03b8eb57fd',
     'ob_cx_site_resumo_ok:1b60c74f47f51283c7e6512e7b619237', 'ob_cx_site_purga_lista:11bd2fb9e6357815efa7fa1010ca990c',
-    'ob_cx_site_claim:54c9920a8d67d3942f0b855a80578488',
+    'ob_cx_site_claim:deaf7459357987080b92bfd18655ce9d',
     'ob_cx_site_decisao_erro:1657a34ec9230d6064f29e8d90180e0d', 'ob_cx_site_decisao_ok:b3ebf385be5d8dc4dcfb1053344c3357',
     'ob_cx_site_reler:86e68754481b4e21c2a0e4b2396e26d2', 'ob_cx_site_motivos_bom_alvo:99ec563c606459081d314cd26bd9b084',
     'ob_cx_site_motivo_legivel:bbc320b655bc372bcb2fd8c35cc5ad14',
@@ -65,10 +74,15 @@ declare
     'ob_cx_site_reservado:abb9fa3238812dcea3291dcf78af49d3', 'ob_cx_site_rodada_ativa:e60439eb4e3baf997f2b1f566a103f65',
     'ob_cx_site_saldo:2e9d8b187407432598a556b2ca9163e1', 'ob_cx_site_situacoes:5fb2d9b584c5b37bfc3838e4b67c26f4',
     'ob_cx_site_teto_avisado:3ede49e7926d46f0f1b218f8b18365ff',
-    'ob_cx_site_worker_release:b718e27c0a3641465e5b2c9a1dc49023',
+    'ob_cx_site_worker_release:d4335b9d39c94fa691a0d6bc71d9fecf',
     -- 6.0 (049/049b; 051 no review da 6.0 - as chaves projetadas): o objeto do site para a nota e a copy, o bom alvo final e o deep da oferta
     'ob_cx_site_da_pessoa:4c41b0ddc0a53473888fba3ab0c7a382', 'ob_cx_site_bom_alvo_final:2ba7dd9ef4af865c0c66e962a960cec4',
-    'ob_cx_site_resumo_cobre:61579803e4d65327acb3d92d40208476', 'ob_cx_site_deep_da_oferta:1ac37a3130a997105444e4af6f47120a'];
+    'ob_cx_site_resumo_cobre:61579803e4d65327acb3d92d40208476', 'ob_cx_site_deep_da_oferta:1ac37a3130a997105444e4af6f47120a',
+    -- 9.0 (056c/056d): a conferencia do segredo da edge fina e o estado da rodada para o laco do leitor local
+    'ob_cx_site_local_confere:b3bffc1275459dfa7d2fe090ba3fa1b9', 'ob_cx_site_leitor_estado:251acd35cde9da34c26af5908c8fb52f',
+    -- 7.0 (053d) e 8.0 (054, 055): as celulas da planilha, a RPC de retomar e os trechos da revisao 2
+    'ob_cx_site_celulas:4bbf1e31d131e11ab8562e34371c33d5', 'ob_cx_site_retomar:1a1882500d07e937fc5a1bd9c469eb01',
+    'ob_cx_site_trechos_celula:c92b2123d3e06dacb75407f8d38402af'];
   v_ok     int := 0;
   -- uma decisao VALIDA (a D0 da suite 042): versao 2, motivo em codigo
   v_dv     jsonb := '{"versao":2,"setor":{"valor":"seguros","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"vende":{"valor":"servico","trecho":"seguro auto e residencial","url":"https://www.x.com.br/"},"publico":null,"potencial_cliente":{"valor":"sim","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"concorrente":{"valor":"nao","trecho":"seguro auto e residencial","url":"https://www.x.com.br/"},"setor_regulado":{"valor":"sim","trecho":"autorizada pela SUSEP","url":"https://www.x.com.br/"},"ti_propria":null,"sinais_legado":[{"valor":"desde 1985","trecho":"desde 1985 no mercado","url":"https://www.x.com.br/"}],"paises":[{"valor":"BR","trecho":"em todo o Brasil","url":"https://www.x.com.br/"}],"idioma_site":"pt","bom_alvo":{"valor":"sim","motivo":"setor_da_oferta","confianca":"media","trecho":"Somos uma seguradora","url":"https://www.x.com.br/"},"descartados":[],"ajustes":[]}';
@@ -105,6 +119,7 @@ declare
   v_res    jsonb;
   v_custo  jsonb;
   v_k      int;
+  v_cron   text;
 begin
   -- ============================ helpers (pg_temp: somem no rollback) ============================
   create function pg_temp._t40_try(p_sql text) returns text
@@ -219,8 +234,8 @@ begin
   select r, 'enriquecendo', 'enriquecimento_autorizado', 'suite-040', '{}'::jsonb
     from unnest(array[v_r1, v_r2, v_r3, v_r4, v_r6, v_r7, v_r8]) r;
   insert into pg_temp._t40_ctx values (v_worker, v_rounds);
-  -- o lease do worker vivo e tomado nesta transacao (volta atras): a suite nao depende de um poll vivo
-  update public.ob_cx_site_worker set worker_id = null, lease_ate = null where id = 1;
+  -- 9.0: o lease e por rodada - as linhas da fixture comecam livres (nenhum leitor vivo e tocado)
+  update public.ob_cx_site_worker set worker_id = null, lease_ate = null where round_id = any (v_rounds);
 
   -- o kick e exercitado numa COPIA do corpo vivo com so o has_work escopado (e, na 2a copia, a leitura do Vault
   -- trocada por uma view que erra no filtro - o Vault nao deixa corromper uma cifra)
@@ -288,7 +303,7 @@ begin
 
   -- ============================ 02 catalogo ============================
   v_caso := '02 catalogo: 5 tabelas com RLS e team_read, ACL (anon nada; authenticated e service_role so leem), sequencia '
-         || 'fechada, FKs, indices, updated_at, valido_ate gerada e nao gravavel, aprofundar, uma linha de worker, CHECK de '
+         || 'fechada, FKs, indices, updated_at, valido_ate gerada e nao gravavel, aprofundar, o worker POR RODADA (9.0), CHECK de '
          || 'situacao lendo ob_cx_site_situacoes() (com bloqueado)';
   select string_agg(c.relname || ':' || c.relrowsecurity::text, ',' order by c.relname) into v_txt
     from pg_class c where c.oid in ('public.ob_cx_sites'::regclass, 'public.ob_cx_site_jobs'::regclass,
@@ -321,7 +336,7 @@ begin
                       'public.ob_cx_site_presumidos'::regclass, 'public.ob_cx_site_worker'::regclass);
   if v_txt <> 'ob_cx_site_calls_job_id_fkey=n,ob_cx_site_calls_round_id_fkey=c,ob_cx_site_jobs_company_slug_fkey=c,'
              || 'ob_cx_site_jobs_round_id_fkey=c,ob_cx_site_presumidos_job_id_fkey=c,ob_cx_site_presumidos_round_id_fkey=c,'
-             || 'ob_cx_sites_company_slug_fkey=c' then
+             || 'ob_cx_site_worker_round_id_fkey=c,ob_cx_sites_company_slug_fkey=c' then
     raise exception 'FALHOU % (FKs): %', v_caso, v_txt;
   end if;
   if to_regclass('public.ob_cx_site_jobs_fila_idx') is null or to_regclass('public.ob_cx_site_jobs_company_idx') is null
@@ -340,7 +355,11 @@ begin
                        and pg_get_expr(d.adbin, d.adrelid) = 'false') then
     raise exception 'FALHOU % (valido_ate gerada / aprofundar)', v_caso;
   end if;
-  if (select count(*) from public.ob_cx_site_worker) <> 1
+  if (select string_agg(a.attname, ',' order by a.attnum) from pg_index i join pg_attribute a on a.attrelid = i.indrelid
+        and a.attnum = any (i.indkey) where i.indrelid = 'public.ob_cx_site_worker'::regclass and i.indisprimary) <> 'round_id'
+     or to_regclass('public.ob_cx_site_worker_v1_obsoleta') is null
+     or has_table_privilege('authenticated', 'public.ob_cx_site_worker_v1_obsoleta', 'SELECT')
+     or has_table_privilege('service_role', 'public.ob_cx_site_worker_v1_obsoleta', 'SELECT')
      or pg_get_constraintdef((select oid from pg_constraint where conname = 'ob_cx_sites_situacao_check'))
         !~ '^CHECK \(\(situacao = ANY \((public\.)?ob_cx_site_situacoes\(\)\)\)\)$'
      or public.ob_cx_site_situacoes() <> array['lido', 'sem_site', 'so_vagas_de_terceiros', 'fora_do_ar', 'bloqueado',
@@ -537,7 +556,7 @@ begin
      or (v_j -> 'itens' -> 0 ->> 'reserva_usd')::numeric <> 0.032
      or v_j -> 'itens' -> 0 ->> 'url_cadastro' <> 'https://' || pg_temp._t40_s('a') || '.example.com/'
      or v_j -> 'itens' -> 0 -> 'cadastro' ->> 'name' <> 'Empresa A' or v_j -> 'itens' -> 0 -> 'site' <> 'null'::jsonb
-     or (select worker_id from public.ob_cx_site_worker) is not null then
+     or exists (select 1 from public.ob_cx_site_worker where round_id = any (v_rounds) and worker_id is not null) then
     raise exception 'FALHOU %: %', v_caso, v_j;
   end if;
   if pg_temp._t40_hash(v_rounds, v_slugs) <> v_h then raise exception 'FALHOU % (gravou)', v_caso; end if;
@@ -570,27 +589,29 @@ begin
   v_ok := v_ok + 1;
 
   -- ============================ 13 worker: um por vez ============================
-  v_caso := '13 m3 um worker por vez: outro worker nao recebe lote (worker_ocupado) e o dry_run o ve ocupado; soltar so vale '
+  v_caso := '13 m3 um worker por vez EM CADA RODADA (9.0: o lease e da rodada): outro worker nao recebe lote das rodadas que o 1o tem (worker_ocupado) e o dry_run o ve ocupado; soltar so vale '
          || 'para o proprio worker (dry_run padrao nao solta); solto, o outro toma o lease';
   v_j := public.ob_cx_site_claim(v_w2, 10, 420, v_rounds, 'suite-040', false);
   v_j2 := public.ob_cx_site_claim(v_w2, 10, 420, v_rounds);
   if not (v_j ->> 'worker_ocupado')::boolean or (v_j ->> 'entregues')::int <> 0 or (v_j2 ->> 'worker_livre')::boolean
-     or (select worker_id from public.ob_cx_site_worker) <> v_worker then
+     or exists (select 1 from public.ob_cx_site_worker where round_id = any (v_rounds) and worker_id is distinct from v_worker) then
     raise exception 'FALHOU %: % / %', v_caso, v_j, v_j2;
   end if;
   -- cada chamada que grava num comando proprio: as subconsultas de um mesmo comando leem o retrato do INICIO dele
   v_j := public.ob_cx_site_worker_release(v_worker);
-  if not (v_j ->> 'liberado')::boolean or (select worker_id from public.ob_cx_site_worker) <> v_worker then
+  if not (v_j ->> 'liberado')::boolean
+     or exists (select 1 from public.ob_cx_site_worker where round_id = any (v_rounds) and worker_id is distinct from v_worker) then
     raise exception 'FALHOU % (release dry_run): %', v_caso, v_j;
   end if;
   v_j := public.ob_cx_site_worker_release(v_w2, 'suite-040', false);
   v_j2 := public.ob_cx_site_worker_release(v_worker, 'suite-040', false);
   if (v_j ->> 'liberado')::boolean or not (v_j2 ->> 'liberado')::boolean
-     or exists (select 1 from public.ob_cx_site_worker where worker_id is not null or lease_ate is not null) then
+     or exists (select 1 from public.ob_cx_site_worker where round_id = any (v_rounds) and (worker_id is not null or lease_ate is not null)) then
     raise exception 'FALHOU % (release): % / %', v_caso, v_j, v_j2;
   end if;
   v_j := public.ob_cx_site_claim(v_w2, 10, 420, v_rounds, 'suite-040', false);
-  if (v_j ->> 'worker_ocupado')::boolean or (select worker_id from public.ob_cx_site_worker) <> v_w2 then
+  if (v_j ->> 'worker_ocupado')::boolean
+     or exists (select 1 from public.ob_cx_site_worker where round_id = any (v_rounds) and worker_id is distinct from v_w2) then
     raise exception 'FALHOU % (o outro toma): %', v_caso, v_j;
   end if;
   v_j := public.ob_cx_site_worker_release(v_w2, 'suite-040', false);
@@ -1174,18 +1195,21 @@ begin
                    'public.ob_cx_site_worker_release(uuid, text, boolean)'::regprocedure,
                    'public.ob_cx_site_cancel(uuid, text, boolean)'::regprocedure,
                    'public.ob_cx_site_reler(text[], uuid, text, boolean)'::regprocedure,
-                   'public.ob_cx_site_purga_lista(integer)'::regprocedure)
+                   'public.ob_cx_site_purga_lista(integer)'::regprocedure,
+                   'public.ob_cx_site_local_confere(text)'::regprocedure, 'public.ob_cx_site_leitor_estado(uuid)'::regprocedure,
+                   'public.ob_cx_site_retomar(uuid, text, boolean)'::regprocedure)
      and p.prosecdef and 'search_path=public, pg_temp' = any (p.proconfig)
      and not has_function_privilege('anon', p.oid, 'EXECUTE') and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
      and has_function_privilege('service_role', p.oid, 'EXECUTE');
-  if v_n <> 9 then raise exception 'FALHOU % (RPCs: %)', v_caso, v_n; end if;
+  if v_n <> 12 then raise exception 'FALHOU % (RPCs: %)', v_caso, v_n; end if;
   select string_agg(p.proname, ', ') into v_txt from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.proname like 'ob\_cx\_site\_%' and p.proname <> 'ob_cx_site_domain'
      and (p.proconfig is null or has_function_privilege('anon', p.oid, 'EXECUTE')
           or has_function_privilege('authenticated', p.oid, 'EXECUTE')
           or (p.proname not in ('ob_cx_site_plan','ob_cx_site_claim','ob_cx_site_apply','ob_cx_site_has_work',
                                 'ob_cx_site_kick','ob_cx_site_worker_release','ob_cx_site_cancel','ob_cx_site_reler',
-                                'ob_cx_site_purga_lista')
+                                'ob_cx_site_purga_lista','ob_cx_site_local_confere','ob_cx_site_leitor_estado',
+                                'ob_cx_site_retomar')
               and has_function_privilege('service_role', p.oid, 'EXECUTE')));
   if v_txt is not null then raise exception 'FALHOU % (ajudantes: %)', v_caso, v_txt; end if;
   select count(*) into v_n from pg_proc p
@@ -1193,17 +1217,20 @@ begin
                    'public.ob_cx_site_apply(uuid, uuid, jsonb, jsonb, text, boolean)'::regprocedure,
                    'public.ob_cx_site_worker_release(uuid, text, boolean)'::regprocedure,
                    'public.ob_cx_site_cancel(uuid, text, boolean)'::regprocedure,
-                   'public.ob_cx_site_reler(text[], uuid, text, boolean)'::regprocedure)
+                   'public.ob_cx_site_reler(text[], uuid, text, boolean)'::regprocedure,
+                   'public.ob_cx_site_retomar(uuid, text, boolean)'::regprocedure)
      and (p.proargnames)[p.pronargs] = 'p_dry_run' and pg_get_function_arguments(p.oid) like '%p_dry_run boolean DEFAULT true';
-  if v_n <> 5 then raise exception 'FALHOU % (dry_run: %)', v_caso, v_n; end if;
+  if v_n <> 6 then raise exception 'FALHOU % (dry_run: %)', v_caso, v_n; end if;
   select prosrc into v_src from pg_proc where oid = 'public.ob_cx_site_claim(uuid, integer, integer, uuid[], text, boolean)'::regprocedure;
   if v_src not like '%for update of j skip locked%' or v_src not like '%pg_advisory_xact_lock(hashtext(''ob_cx_site_claim''))%'
-     or v_src not like '%update public.ob_cx_site_worker%' then
+     or v_src not like '%insert into public.ob_cx_site_worker as w (round_id, worker_id, lease_ate)%' then
     raise exception 'FALHOU % (claim sem SKIP LOCKED/trava/worker)', v_caso;
   end if;
-  if (select count(*) from cron.job where command ilike '%ob_cx_site%' or jobname ilike '%cx_site%') <> 1
-     or not exists (select 1 from cron.job where jobname = 'ob_cx_site_poll' and schedule = '35 * * * *'
-                      and command = 'select public.ob_cx_site_kick()' and active) then
+  -- 9.0: o cron da nuvem, SE existir, e o unico e chama so o kick; depois da 9.8 ele nao existe (v_cron diz qual)
+  v_cron := case when exists (select 1 from cron.job where jobname = 'ob_cx_site_poll') then 'presente' else 'ausente' end;
+  if (select count(*) from cron.job where command ilike '%ob_cx_site%' or jobname ilike '%cx_site%') <> (case v_cron when 'presente' then 1 else 0 end)
+     or (v_cron = 'presente' and not exists (select 1 from cron.job where jobname = 'ob_cx_site_poll' and schedule = '35 * * * *'
+                                               and command = 'select public.ob_cx_site_kick()' and active)) then
     raise exception 'FALHOU % (cron)', v_caso;
   end if;
   select string_agg(p.proname, ', ' order by p.proname) into v_txt
@@ -1220,7 +1247,7 @@ begin
   if v_ok <> c_total then
     raise exception 'SUITE INCOMPLETA 040: % de % asercoes', v_ok, c_total;
   end if;
-  raise exception 'PLACAR 040 (fila do site: cache, lease, worker, presumidos, escritor unico, reserva x saldo, kick; kick vivo md5 %): %/% OK. SUITE ENCERRADA COM ROLLBACK.',
-    v_md5, v_ok, c_total;
+  raise exception 'PLACAR 040 (fila do site: cache, lease, worker por rodada, presumidos, escritor unico, reserva x saldo, kick; kick vivo md5 %; cron %): %/% OK. SUITE ENCERRADA COM ROLLBACK.',
+    v_md5, v_cron, v_ok, c_total;
 end
 $suite$;

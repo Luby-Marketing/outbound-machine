@@ -19,7 +19,7 @@ declare
   c_vivos constant text[] := array[
     'ob_cx_site_pendencia:67f498b7fe56b1d5b4d664f4956bc084', 'ob_cx_site_rodada_ativa:e60439eb4e3baf997f2b1f566a103f65',
     'ob_cx_site_teto_avisado:3ede49e7926d46f0f1b218f8b18365ff', 'ob_cx_site_kick:f6c63aa2887b2f017cd7c94faf43fa87',
-    'ob_cx_site_claim:54c9920a8d67d3942f0b855a80578488', 'ob_cx_site_apply:2ae5fdf1fdbf3abf65ac3056eb15c391',
+    'ob_cx_site_claim:deaf7459357987080b92bfd18655ce9d', 'ob_cx_site_apply:64311daef783955e251e78bbc5b2a407',
     'ob_cx_site_has_work:688038f2dfa1d42a029c210873c2507f', 'ob_cx_site_cancel:eefdfe4267f99e3478cb97a6cd56ded0',
     'ob_cx_screen:a407552cc6536e01edfc45f14edb0a73'];
   v_ok     int := 0;

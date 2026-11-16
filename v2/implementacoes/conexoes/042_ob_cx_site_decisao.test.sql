@@ -28,7 +28,7 @@ declare
   -- conta e fecha nao_cabe_no_poll); os prompts =
   -- arquivos 042 (v1, registro) e 042d (v2, o que a edge v3 le)
   c_md5 constant text[] := array[
-    'ob_cx_site_apply:2ae5fdf1fdbf3abf65ac3056eb15c391', 'ob_cx_site_cancel:eefdfe4267f99e3478cb97a6cd56ded0',
+    'ob_cx_site_apply:64311daef783955e251e78bbc5b2a407', 'ob_cx_site_cancel:eefdfe4267f99e3478cb97a6cd56ded0',
     'ob_cx_site_decisao_erro:1657a34ec9230d6064f29e8d90180e0d', 'ob_cx_site_decisao_ok:b3ebf385be5d8dc4dcfb1053344c3357',
     'ob_cx_site_reler:86e68754481b4e21c2a0e4b2396e26d2', 'ob_cx_site_motivos_bom_alvo:99ec563c606459081d314cd26bd9b084',
     'ob_cx_site_motivo_legivel:bbc320b655bc372bcb2fd8c35cc5ad14'];
@@ -180,7 +180,7 @@ begin
   update public.ob_cx_rounds set phase = 'enriquecendo' where id = any (v_rounds);
   insert into public.ob_cx_events (round_id, phase, event_type, actor, data)
   select r, 'enriquecendo', 'enriquecimento_autorizado', 'suite-042', '{}'::jsonb from unnest(v_rounds) r;
-  update public.ob_cx_site_worker set worker_id = null, lease_ate = null where id = 1;
+  update public.ob_cx_site_worker set worker_id = null, lease_ate = null where round_id = any (v_rounds);
   insert into pg_temp._t42_emp (letra, slug) select l, 'zzt42' || v_tag || '-' || l from unnest(array['a','b','c','d','e','f','g']) l;
   insert into public.ob_cx_companies (company_slug, linkedin_url, name, industry, employee_count, hq_location, website)
   select slug, 'https://www.linkedin.com/company/' || slug, 'Empresa ' || upper(letra), 'Insurance', 500, 'Brazil',

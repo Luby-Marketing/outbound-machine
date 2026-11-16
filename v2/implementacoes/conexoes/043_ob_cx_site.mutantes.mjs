@@ -4,19 +4,22 @@
 // suite SEM mutacao primeiro (M0).
 //
 // Uso, de dentro de v2/implementacoes/conexoes:   node 043_ob_cx_site.mutantes.mjs
+//                     contra o leitor (9.0):     OB_CX_SITE_VIA=leitor node 043_ob_cx_site.mutantes.mjs
 // Sai com codigo 1 se algum mutante escapar ou nao se aplicar (o texto-alvo sumiu do codigo), ou se o M0 falhar.
+// 9.0: o alvo e o codigo do LEITOR, no plugin (a v12 + as bordas do modo local); os 4 mutantes cujo texto as bordas
+// tocaram foram reescritos sobre o texto novo (a mesma sabotagem) e os da 9.0 vem no fim.
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
-const SRC = "edge-functions/ob-cx-site/index.ts";
+const SRC = "../../../plugins/outbound-campaigns/skills/campanha-conexoes/leitor/ob-cx-site.ts";
 const original = readFileSync(SRC, "utf8");
 const SUITE = "043_ob_cx_site.unit.test.mjs";
 
 const MUTANTS = [
   ["sem a trava do header (falha fechada)",
-    'if (req.headers.get("x-li-secret") !== secret) return', "if (false) return"],
+    'if (req.headers.get(local ? "x-cx-site-local" : "x-li-secret") !== secret) return', "if (false) return"],
   ["data_collection deny volta na decisao da home (contra a decisao da dona)",
     "provider: { require_parameters: true },", 'provider: { require_parameters: true, data_collection: "deny" },'],
   ["sem require_parameters (a 3.3 testou a combinacao com json_schema strict)",
@@ -58,8 +61,8 @@ const MUTANTS = [
   ["simultaneidade ignorada (4 faixas sempre)",
     "await Promise.all(Array.from({ length: soPurga ? 1 : simultaneas }, () => faixa()));", "await Promise.all(Array.from({ length: 4 }, () => faixa()));"],
   ["kick ANTES de soltar o worker (o kick acharia o lease em voo)",
-    '      const rl = await rpc(c, "ob_cx_site_worker_release", { p_worker_id: worker, p_actor: ACTOR, p_dry_run: false });\n      if (rl.falha) kick = `release_${rl.falha.motivo}`;\n      else if (!soPurga) {\n        const k = await rpc(c, "ob_cx_site_kick", {});',
-    '      const k0 = await rpc(c, "ob_cx_site_kick", {});\n      const rl = await rpc(c, "ob_cx_site_worker_release", { p_worker_id: worker, p_actor: ACTOR, p_dry_run: false });\n      if (rl.falha) kick = `release_${rl.falha.motivo}`;\n      else if (!soPurga) {\n        const k = k0;'],
+    '      const rl = await rpc(c, "ob_cx_site_worker_release", { p_worker_id: worker, p_actor: ACTOR, p_dry_run: false });\n      if (rl.falha) kick = `release_${rl.falha.motivo}`;\n      else if (c.local) kick = "laco_do_leitor";\n      else if (!soPurga) {\n        const k = await rpc(c, "ob_cx_site_kick", {});',
+    '      const k0 = await rpc(c, "ob_cx_site_kick", {});\n      const rl = await rpc(c, "ob_cx_site_worker_release", { p_worker_id: worker, p_actor: ACTOR, p_dry_run: false });\n      if (rl.falha) kick = `release_${rl.falha.motivo}`;\n      else if (c.local) kick = "laco_do_leitor";\n      else if (!soPurga) {\n        const k = k0;'],
   ["um worker_id por claim (quebra o worker unico)",
     "const cl = await rpc(c, \"ob_cx_site_claim\", { p_worker_id: worker,", "const cl = await rpc(c, \"ob_cx_site_claim\", { p_worker_id: crypto.randomUUID(),"],
   ["concorrente pode ser potencial cliente (sem o ajuste)",
@@ -136,8 +139,8 @@ const MUTANTS = [
   ["M1: 502 sem o codigo do provedor vira fora_do_ar (o else antigo)",
     '    return { desfecho: "retentar", motivo: "crawl4ai_502" };', '    return { desfecho: "concluido", situacao: "fora_do_ar", motivo: "no_answer" };'],
   ["M2: 404 de parametros/politica/modelo volta a ser da empresa (IA_CONFIG so com chave e credito)",
-    'export const IA_CONFIG = new Set(["chave_recusada", "sem_credito", "parametros_nao_suportados", "politica_de_dados", "modelo_indisponivel"]);',
-    'export const IA_CONFIG = new Set(["chave_recusada", "sem_credito"]);'],
+    'export const IA_CONFIG = new Set(["chave_recusada", "sem_credito", "parametros_nao_suportados", "politica_de_dados", "modelo_indisponivel", ...CLAUDE_CONFIG]);',
+    'export const IA_CONFIG = new Set(["chave_recusada", "sem_credito", ...CLAUDE_CONFIG]);'],
   ["M2: a faixa que esperava a vez paga a leitura depois do disjuntor",
     '  // o disjuntor pode ter caido enquanto esta faixa esperava a vez\n  if (c.parado) return { kind: "parado", creditos: 0, ms: 0 };\n', ""],
   ["M3: rastreio que cai numa pagina interna e lido como esta (Fidelity)",
@@ -290,7 +293,35 @@ const MUTANTS = [
     "|blogs?|not[ií]cias?|news|imprensa|sala-de-imprensa|press|na-m[ií]dia|artigos|articles", ""],
   ["m5: www. x raiz sao sites diferentes (o deep de uma pagina so)",
     "    if (/^https?:$/.test(u.protocol) && semWww(u.hostname) === host) u = new URL(u.pathname + u.search, origem);\n", ""],
+  // ---------------------------------------------------------------- 9.0: as bordas do leitor local (casos 85-90)
+  ["9.0: o modo local nao localiza (as fontes e os motivos da nuvem vao ao banco)", "        if (c.local) localizar(s);\n", ""],
+  ["9.0: o leitor local manda creditos ao banco", "      const { creditos: _c, ...resto } = x;\n      return { ...resto, fonte:", "      const resto = x;\n      return { ...resto, fonte:"],
+  ["9.0: a IA local vai com o custo da nuvem (nao zera)", ', fonte: "claude_code_site_" + f.slice("openrouter_site_".length), cost_usd: 0, ...m };', ', fonte: "claude_code_site_" + f.slice("openrouter_site_".length), ...m };'],
+  ["9.0: o equivalente em API nao chega ao custo", '  if (typeof q === "number" && Number.isFinite(q) && q >= 0 && q <= 1000) t.equivalente_api_usd = q;', "  void q;"],
+  ["9.0: o codigo do claude e ignorado (vira a regra do OpenRouter)", "const mo = CLAUDE_CONFIG.includes(cod) || CLAUDE_PASSAGEIRO.includes(cod) ? cod : classifyOpenRouter", "const mo = false ? cod : classifyOpenRouter"],
+  ["9.0: a cota do claude nao para tudo (fora do disjuntor)", '"modelo_indisponivel", ...CLAUDE_CONFIG]);', '"modelo_indisponivel"]);'],
+  ["9.0: o codigo do servidor local e ignorado (vira a regra do crawl4ai Cloud)", "  if (lc) {\n", "  if (false) {\n"],
+  ["9.0: o codigo desconhecido do servidor local vira passageiro (falha aberta)", "LEITOR_CONFIG.includes(lc) || !LEITOR_PASSAGEIRO.includes(lc) ?", "LEITOR_CONFIG.includes(lc) ?"],
+  ["9.0: o destino interno do servidor vira configuracao", 'if (lc === "leitor_destino_interno") return', "if (false) return"],
+  ["9.0: o motivo crawl4ai_ do provedor fica no modo local", '.replace(/^crawl4ai_/, "leitor_")', ""],
+  ["9.0: o motivo openrouter_ da IA fica no modo local (o silencio do claude com o nome do OpenRouter)", '.replace(/^openrouter_(?!site_)/, "claude_")', ""],
+  ["9.0: a recusa da rede no robots vira falha de rede (o provedor tentaria)", 'return { erro: (e as { name?: string })?.name === "DestinoInterno" ? "destino_interno" : "robots_rede" };', 'return { erro: "robots_rede" };'],
+  ["9.0: a recusa da rede num salto vira falha de rede", 'erro: (e as { name?: string })?.name === "DestinoInterno" ? "destino_interno" : "rede", parada: null };', 'erro: "rede", parada: null };'],
+  ["9.0: o destino interno no robots vira inalcancavel (le-se de outra rede)", '    if (d.erro === "destino_interno") return { kind: "falha",', '    if (d.erro === "destino_interno") return { kind: "inalcancavel", motivo: d.erro }; if (false) return { kind: "falha",'],
+  ["9.0: o destino interno no deep vira concluido (o banco recusaria)", 'sai(rb.f.desfecho === "concluido" ? "falhou" : parar(c, rb.f).desfecho, rb.f.motivo)', "sai(parar(c, rb.f).desfecho, rb.f.motivo)"],
+  ["9.0: o modo local aceita o x-li-secret (o LI_PUSH_SECRET abriria o leitor)", 'const nomeSegredo = local ? "CX_SITE_LOCAL_SECRET" : "LI_PUSH_SECRET";', 'const nomeSegredo = "LI_PUSH_SECRET";'],
+  ["9.0: o modo local aceita poll sem rodada", '  if (local && roundId === null) return falhar(action, { motivo: "round_id_invalido" });\n', ""],
+  ["9.0: o modo local chama o kick", '      else if (c.local) kick = "laco_do_leitor";\n', ""],
+  ["9.0: o modo local purga pelo Storage (o do leitor recusa)", '      if (c.local) purga = "no_leitor";\n      else try', "      try"],
+  ["9.0: o modo local entrega a service role ao cliente", "createClient(sbUrl!, local ? secret : sbKey!, {", "createClient(sbUrl!, sbKey ?? secret, {"],
+  ["9.0: o modo local exige as chaves da nuvem", 'if (action === "poll" && !local) exigidos.push(', 'if (action === "poll") exigidos.push('],
 ];
+
+// 9.0: CONTRA O LEITOR, o roteador confere o IP de toda pagina pedida direto (rede.mjs) - o mutante que tira a mesma
+// conferencia do codigo da edge e NEUTRALIZADO por ela (defesa em profundidade): o resultado da empresa e o mesmo. Esses,
+// e so esses, nao contam como escape no modo leitor (e o placar os nomeia).
+const VIA = process.env.OB_CX_SITE_VIA === "leitor";
+const NEUTRALIZADOS_PELO_LEITOR = new Set(["m6: o salto da pagina para IP/localhost e seguido"]);
 
 // M0: a suite tem de passar SEM mutacao
 const m0 = spawnSync(process.execPath, [SUITE], { env: { ...process.env, OB_CX_SITE_SRC: SRC }, encoding: "utf8", timeout: 300000 });
@@ -307,9 +338,10 @@ MUTANTS.forEach(([name, from, to], i) => {
   const res = spawnSync(process.execPath, [SUITE], { env: { ...process.env, OB_CX_SITE_SRC: path }, encoding: "utf8", timeout: 300000 });
   const failed = (res.stdout.match(/^ {2}FAIL .*$/gm) ?? []).map((l) => l.slice(7, 70));
   const quebrou = res.status !== 0 && failed.length === 0;   // o mutante nem carrega: conta como pego, mas e dito
-  if (failed.length || quebrou) caught++;
+  const neutro = !failed.length && !quebrou && VIA && NEUTRALIZADOS_PELO_LEITOR.has(name);
+  if (failed.length || quebrou || neutro) caught++;
   else problems.push(`ESCAPOU: ${name}`);
-  console.log(`${failed.length || quebrou ? "PEGO   " : "ESCAPOU"}  ${name}  ->  ${quebrou ? "(nao carregou)" : failed.slice(0, 3).join(" | ")}`);
+  console.log(`${failed.length || quebrou ? "PEGO   " : neutro ? "NEUTRO " : "ESCAPOU"}  ${name}  ->  ${quebrou ? "(nao carregou)" : neutro ? "(o roteador do leitor recusa o IP)" : failed.slice(0, 3).join(" | ")}`);
 });
 console.log(`\n${caught} de ${MUTANTS.length} mutantes pegos`);
 if (problems.length) { console.log(problems.join("\n")); process.exit(1); }
