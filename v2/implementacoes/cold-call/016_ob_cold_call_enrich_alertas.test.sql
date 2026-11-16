@@ -4,6 +4,21 @@
 -- Colar o arquivo inteiro numa unica chamada de execute_sql. Tudo e' desfeito no fim
 -- (excecao proposital 'CA_ROLLBACK'); a ultima linha prova que nao sobrou nada.
 -- Os casos sao linhas de teste ('zz-ca-...') nas tabelas da feature e em cron.job_run_details.
+--
+-- *** REGISTRO HISTORICO desde 16/11/2026 - NAO esperar 20/20 se rodar hoje ***
+-- Esta suite descreve a 014/017. Rodada hoje, ela FALHA por desenho em quatro casos, e nao por defeito:
+--   * casos 2, 10 e 19: esperam a chave cold_call_enrich:pendente_48h (qualquer pending de 48 h a 7 dias),
+--     que a 022 (tarefa 8.0, D42) trocou por cold_call_enrich:pedido_sem_retorno (pedido inteiro sem
+--     retorno ha mais de 2 h) e a 024 completou com cold_call_enrich:fecho_omitidos_parado;
+--   * caso 11: compara o corpo de ob_engine_alerts() sem o ramo 19 com o md5 da engajamento/033
+--     (684c0890...); o motor mudou esse corpo em 06/11 (prd-alertas-acionaveis), e o mesmo recorte hoje
+--     da' ce037b36... - sem relacao com o cold call.
+-- O ramo 1, o 1b e o checagem_falhou de hoje sao provados pela 023_ob_cold_call_pedido_sem_retorno.test.sql.
+-- Os outros casos (ramos 2 e 3, ob_cold_call_enrich_start, log_run, permissoes) continuam descrevendo o
+-- comportamento vivo: os ramos 2 e 3 sao byte a byte os da 017 (md5 do trecho 6d312256... na 023).
+-- Nao foi reescrita de proposito: os casos de hoje estao na 023, e esta suite tem DELETE, que o
+-- execute_sql do MCP recusa - uma versao reescrita nao poderia ser rodada daqui, e uma suite verde que
+-- nunca rodou seria pior que uma marcada como historica.
 -- =============================================================================
 create temp table if not exists _ca_base as
 select (select count(*) from ob_cold_call_phone_enrich) n_ctl, (select count(*) from ob_cold_call_enrich_runs) n_runs,
@@ -34,7 +49,7 @@ begin
     chaves := (select coalesce(string_agg(alert_key, ',' order by alert_key), '') from ob_cold_call_enrich_alerts());
     res := res || pg_temp.ca(1, 'sem nenhuma condicao: nenhuma linha', chaves, '');
 
-    -- 1) pendente ha mais de 48 h
+    -- 1) pendente ha mais de 48 h  [HISTORICO: regra da 017; desde a 022 a chave e' pedido_sem_retorno - ver a 023]
     insert into ob_cold_call_phone_enrich (pk, apollo_person_id, status, attempted_at)
     values ('zz-ca-1', 'zz-ca-ap-1', 'pending', now() - interval '49 hours'),
            ('zz-ca-2', 'zz-ca-ap-2', 'pending', now() - interval '47 hours'),
@@ -92,6 +107,7 @@ begin
     delete from ob_cold_call_enrich_runs where at > now() - interval '2 hours' and not dry_run;
 
     -- ramo 19 de ob_engine_alerts(): as linhas da feature aparecem no alerta do motor
+    -- [HISTORICO: o caso 10 espera pendente_48h (022) e o 11 o corpo do motor de antes de 06/11]
     -- neste ponto: pendente de 49 h e cron sem execucao (as duas reais que sobraram nao sao ambas erro)
     res := res || pg_temp.ca(10, 'ob_engine_alerts() traz as condicoes abertas da feature',
       (select string_agg(alert_key, ',' order by alert_key) from ob_engine_alerts() where alert_key like 'cold_call_enrich:%'),
@@ -131,6 +147,7 @@ begin
     -- a checagem que falha nao derruba o alerta do motor (tabela some dentro da subtransacao)
     alter table ob_cold_call_enrich_runs rename to zz_ca_runs_fora;
     -- a condicao que ja tinha aberto antes da falha (pendente 48 h) continua na saida, junto do aviso
+    -- [HISTORICO: o caso 19 espera pendente_48h; a mesma prova com as chaves de hoje e' o caso 27 da 023]
     res := res || pg_temp.ca(19, 'checagem que falha devolve checagem_falhou e ob_engine_alerts() segue respondendo',
       (select string_agg(alert_key, ',' order by alert_key) from ob_cold_call_enrich_alerts()) || '|' ||
       (select (count(*) > 0)::text from ob_engine_alerts() where alert_key = 'cold_call_enrich:checagem_falhou'),

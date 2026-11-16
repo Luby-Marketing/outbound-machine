@@ -9,6 +9,7 @@
 - [x] 5.0 Publicação e validação de ponta a ponta — [05_task.md](05_task.md) *(14/10/2026; review tratado; 5.6 aprovada pelo dono e merge feito em 14/10, PR #12; fica a primeira instalação pelo GitHub)*
 - [x] 6.0 Lista mais completa e régua à vista (pedido do dono depois da 5.0) — [06_task.md](06_task.md) *(14/10/2026; o M1 do review virou a migração `020` no bugfix do QA, D37)*
 - [x] 7.0 O que o Apollo já trouxe, na lista (pedido do dono depois do merge) — [07_task.md](07_task.md) *(14/10/2026: migração `021`, plugin 0.6.1 com 23 colunas, `setor_empresa` e `funcionarios_empresa` em faixa; D39, D40, D41; sem commit)*
+- [x] 8.0 Alerta por pedido sem retorno e fecho de quem o Apollo omitiu (pedido do dono, 16/11) — [08_task.md](08_task.md) *(16/11/2026: migração `022`, suíte `023` 20/20, cron `ob_cold_call_enrich_omitidos`, 11 pendentes fechados; D42; review tratado com a migração `024` e a `023` em 27/27; sem commit)*
 
 ## Ordem e dependências
 

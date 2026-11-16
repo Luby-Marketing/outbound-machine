@@ -5,7 +5,7 @@ Guia para o Claude Code **nesta pasta**. As regras do repo inteiro estão no
 
 ## O que esta pasta é
 
-O **plano** da feature `/cold-call` e o **espelho do que foi aplicado no banco** pelas tarefas 1.0, 4.0, 6.0 e 7.0: a fila de ligação do
+O **plano** da feature `/cold-call` e o **espelho do que foi aplicado no banco** pelas tarefas 1.0, 4.0, 6.0, 7.0 e 8.0: a fila de ligação do
 comercial, montada a partir do **engajamento real** com as campanhas (abertura e clique de verdade nos
 últimos 30 dias), da pessoa mais quente para a mais fria.
 
@@ -16,7 +16,7 @@ comercial, montada a partir do **engajamento real** com as campanhas (abertura e
 | Caminho | O que é |
 |---|---|
 | [`README.md`](README.md) | **O registro vivo** — objetos no banco, md5 por migração, contratos, suíte, desempenho, rollback |
-| `001`…`004`, `006`, `007`…`021` `.sql` | As migrações aplicadas, idênticas ao texto aplicado (os `.test.sql`, o `008` e o `011` não são migração). **O corpo vigente da view é o da `021`** e o da RPC de registro, o da `006`; as anteriores ficam como registro histórico. O mapa exato de "qual migração vale para cada objeto" está no [`README.md`](README.md) |
+| `001`…`004`, `006`, `007`…`024` `.sql` | As migrações aplicadas, idênticas ao texto aplicado (os `.test.sql`, o `008`, o `011` e os `*_rollback_*` não são migração). **O corpo vigente da view é o da `021`** e o da RPC de registro, o da `006`; as anteriores ficam como registro histórico. O mapa exato de "qual migração vale para cada objeto" está no [`README.md`](README.md) |
 | `005_ob_cold_call_fila.test.sql` | A suíte — 4 blocos, colados um a um em `execute_sql`. **Não é migração** |
 
 ## Estado no banco (conferido em 2026-10-13; repo × banco reconferido por inteiro em 2026-10-14, tarefa 5.0)
@@ -25,7 +25,7 @@ comercial, montada a partir do **engajamento real** com as campanhas (abertura e
 |---|---|
 | `ob_cold_call_queue` | **view** (`security_invoker`) — a fila; única leitura da skill |
 | `ob_cold_call_deliveries` | tabela — cada lista entregue; base do "novo/antigo"; só inserção |
-| `ob_cold_call_phone_enrich` | tabela — controle do enriquecimento de telefone (tarefa 4.0); escrita só por `ob_cold_call_phone_apply` |
+| `ob_cold_call_phone_enrich` | tabela — controle do enriquecimento de telefone (tarefa 4.0); escrita por `ob_cold_call_phone_apply` e, desde a `022`, por `ob_cold_call_enrich_fecha_omitidos` (só `pending` → `not_found` / `apollo_omitiu`) |
 | `ob_clean_phone(p_phone text)` | função imutável |
 | `ob_cold_call_register_delivery(p_pks text[], p_batch text, p_formato text, p_por text, p_dry_run boolean)` | RPC (`security invoker`) — **única escrita** da skill, `dry_run` verdadeiro por padrão |
 
@@ -46,6 +46,8 @@ das colunas de pontuação antes e depois). Por fim, a `_020` (14/10, bugfix do 
 empresa": site e LinkedIn da empresa só vêm do cadastro (`targets`) quando ele é a mesma empresa do lead, e o
 domínio do e-mail corporativo vem antes do cadastro. Só essas duas colunas mudaram (régua provada de novo). E a `_021` (14/10, tarefa 7.0, D40/D41) acrescentou **no fim** `company_industry` e `company_headcount` (setor e funcionários da empresa), com a mesma trava, que viram as colunas 22 e 23 da planilha (`setor_empresa`, `funcionarios_empresa` em faixa); as 35 anteriores provadas iguais.
 
+**Desde 16/11/2026, a tarefa 8.0 (D42, migração `_022`):** o ramo 1 de `ob_cold_call_enrich_alerts()` virou `cold_call_enrich:pedido_sem_retorno` (pedido ao Apollo **inteiro** sem retorno há mais de 2 h; a chave `pendente_48h` saiu), e a função `ob_cold_call_enrich_fecha_omitidos(p_dry_run)` com o cron `ob_cold_call_enrich_omitidos` (jobid 147, `41 * * * *`, só SQL, sem crédito) fecha como `not_found` / `apollo_omitiu` quem o Apollo deixou de fora de um pedido que voltou. A `_024` (tratamento do review) acrescentou o vigia do próprio fecho (`cold_call_enrich:fecho_omitidos_parado`, pendente há mais de 3 h num pedido que voltou) e exige que a prova de retorno tenha `error_reason` nulo (fecho à mão grava motivo). `ob_engine_alerts()` não mudou. Parar o fecho: `select cron.unschedule('ob_cold_call_enrich_omitidos');`. Detalhe na seção "Tarefa 8.0" do [`README.md`](README.md).
+
 ⚠️ **Não confunda com a view legada `cold_call_queue`** (sem o prefixo `ob_`), de 2026-07-08
 (`create_cold_call_queue_view`, `cold_call_queue_opens_criterion_and_country`). É outra coisa, anterior a
 esta feature, e o aviso de `SECURITY DEFINER` do advisor é **dela** — não dos objetos novos.
@@ -60,7 +62,7 @@ arranjo que a regra going-forward do [`../../README.md`](../../README.md) proíb
 |---|---|
 | [`regra-cold-call-sinais-engajamento.md`](regra-cold-call-sinais-engajamento.md) | **A régua** — quem entra na fila, pontuação, exclusões e a consulta de referência. Fonte de verdade do domínio |
 | [`fluxo-cold-call-queue.md`](fluxo-cold-call-queue.md) | Contexto da fila legada `cold_call_queue`, que esta feature substitui |
-| [`tasks/prd-cold-call/`](tasks/prd-cold-call/) | `prd.md`, `techspec.md`, `contexto-e-decisoes.md` (decisões D1–D41 + fatos medidos), `tasks.md`, `01_task.md`…`07_task.md` e os reviews. **Comece por `contexto-e-decisoes.md`** |
+| [`tasks/prd-cold-call/`](tasks/prd-cold-call/) | `prd.md`, `techspec.md`, `contexto-e-decisoes.md` (decisões D1–D42 + fatos medidos), `tasks.md`, `01_task.md`…`08_task.md` e os reviews. **Comece por `contexto-e-decisoes.md`** |
 | `tasks/prd-cold-call/03_testes/` | Testes do painel, **só com dados fictícios** (ler o `README.md` de lá) |
 | `create_*.md`, `execute_*.md` | Os prompts do pipeline (PRD → TechSpec → Tasks → execução → review/QA → bugfix) |
 | [`../../../.claude/agents/task-reviewer.md`](../../../.claude/agents/task-reviewer.md) | Agente de review, na raiz do repo (o Claude Code só acha agentes ali). Pressupõe TypeScript + `git diff` + testes: para esta feature, revise SQL, edges e `SKILL.md` |
@@ -69,7 +71,7 @@ arranjo que a regra going-forward do [`../../README.md`](../../README.md) proíb
 conferência de negócio do dono pendente; a 6.0 — régua no início, planilha com 21 colunas, cargo e LinkedIn
 pelo cadastro — veio de um pedido do dono depois da 5.0). O QA de 14/10 reprovou a 0.6.0 por cinco bugs, todos
 corrigidos no mesmo dia ([`bugs.md`](tasks/prd-cold-call/bugs.md); migração `020`, D37 e D38). A 5.6 foi aprovada
-pelo dono em 14/10. A 7.0 (setor e funcionários da empresa na lista, D40/D41: migração `021`, plugin 0.6.1 com 23 colunas) foi executada em 14/10, **sem commit**. Próximos passos: publicar a 0.6.1 quando o dono pedir; alguém do time instalar pelo GitHub (a 0.6.0 está na `main` desde 14/10, PR #12) e
+pelo dono em 14/10. A 7.0 (setor e funcionários da empresa na lista, D40/D41: migração `021`, plugin 0.6.1 com 23 colunas) foi executada em 14/10, **sem commit**. A 8.0 (alerta por pedido sem retorno e fecho dos omitidos, D42: migração `022`) foi executada em 16/11, sem commit, sem mudança no plugin. Próximos passos: publicar a 0.6.1 quando o dono pedir; alguém do time instalar pelo GitHub (a 0.6.0 está na `main` desde 14/10, PR #12) e
 gerar uma lista; conferir a primeira execução agendada da busca de telefone (15/10); e, se quiser, mudar o
 tratamento da cópia da lista que o Claude Code guarda no histórico da sessão (hoje a skill avisa e não
 mexe). Depois disso, o que sobra é a fase 2 do PRD.
