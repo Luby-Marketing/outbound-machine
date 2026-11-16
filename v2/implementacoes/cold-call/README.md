@@ -1,8 +1,8 @@
 # Cold call — fila por engajamento (`ob_cold_call_*`)
 
-Espelho do que foi aplicado no Supabase `nearsmart` (`pbvjsixlqnuzcnqahbxu`) pelas **tarefas 1.0, 4.0, 6.0 e 7.0** da feature `/cold-call` (a view mudou depois nas migrações `018` a `021`; ver as seções de cada uma, no fim). O plano (PRD, TechSpec, tarefas, review) mora em [`tasks/prd-cold-call/`](tasks/prd-cold-call/) desde 14/10 (antes, num workspace sem git). A régua de pontuação é [`regra-cold-call-sinais-engajamento.md`](regra-cold-call-sinais-engajamento.md), nesta pasta, e **não foi alterada**.
+Espelho do que foi aplicado no Supabase `nearsmart` (`pbvjsixlqnuzcnqahbxu`) pelas **tarefas 1.0, 4.0, 6.0, 7.0 e 8.0** da feature `/cold-call` (a view mudou depois nas migrações `018` a `021`; o alerta e o fecho dos omitidos na `022`; ver as seções de cada uma, no fim). O plano (PRD, TechSpec, tarefas, review) mora em [`tasks/prd-cold-call/`](tasks/prd-cold-call/) desde 14/10 (antes, num workspace sem git). A régua de pontuação é [`regra-cold-call-sinais-engajamento.md`](regra-cold-call-sinais-engajamento.md), nesta pasta, e **não foi alterada**.
 
-Estado em 13/10/2026 (tarefa 1.0): view, duas tabelas, uma função e uma RPC no ar. **Desde 14/10/2026 (tarefa 4.0)**, o enriquecimento de telefone também: duas edges, cinco funções, uma tabela de execuções, um cron diário e um ramo no alerta do motor — ver [Tarefa 4.0](#tarefa-40--enriquecimento-de-telefone-14102026). **Em 14/10/2026 (tarefa 5.0)** tudo isto foi conferido contra o que está no ar — ver [Tarefa 5.0](#tarefa-50--o-repositório-contra-o-que-está-no-ar-14102026), no fim.
+Estado em 13/10/2026 (tarefa 1.0): view, duas tabelas, uma função e uma RPC no ar. **Desde 14/10/2026 (tarefa 4.0)**, o enriquecimento de telefone também: duas edges, cinco funções, uma tabela de execuções, um cron diário e um ramo no alerta do motor — ver [Tarefa 4.0](#tarefa-40--enriquecimento-de-telefone-14102026). **Em 14/10/2026 (tarefa 5.0)** tudo isto foi conferido contra o que está no ar — ver [Tarefa 5.0](#tarefa-50--o-repositório-contra-o-que-está-no-ar-14102026), no fim. **Em 16/11/2026 (tarefa 8.0, D42)** o alerta de telefone pendente passou a olhar o pedido inteiro, e quem o Apollo omite de um pedido que voltou passou a fechar sozinho — ver [Tarefa 8.0](#tarefa-80--pedido-sem-retorno-e-omitidos-16112026), no fim.
 
 ## O que está no banco
 
@@ -147,6 +147,7 @@ cron ob_cold_call_enrich_daily (seg-sex 13:17 UTC)
 Apollo ──(webhook, segundos depois)──► edge ob-cold-call-phone-webhook/<token>
         └─ ob_cold_call_phone_apply evento 'webhook' ──► people.phones (so se vazio) ou reserva
 ob-engine-alert (*/15) ── ob_engine_alerts() ramo 19 ── ob_cold_call_enrich_alerts()
+cron ob_cold_call_enrich_omitidos (41 * * * *) ── ob_cold_call_enrich_fecha_omitidos(false)   <- 022: pending -> not_found/apollo_omitiu
 ```
 
 ### Objetos
@@ -154,12 +155,14 @@ ob-engine-alert (*/15) ── ob_engine_alerts() ramo 19 ── ob_cold_call_enr
 | Objeto | Tipo | Para quê |
 |---|---|---|
 | `ob_cold_call_enrich_candidates(p_limit, p_retry_days)` | RPC leitura (`stable`, `security definer`, `statement_timeout = 60s`) | Quem da fila está sem telefone, sem tentativa em aberto e fora do prazo de nova tentativa; `acao` = `religar` (pessoa já existe com telefone, custo zero), `religar_e_apollo`, `apollo`. `p_limit` conta só quem vai ao Apollo. |
-| `ob_cold_call_phone_apply(p_rows, p_dry_run)` | RPC escrita (`security definer`) | **Único escritor** de `ob_cold_call_phone_enrich` e de `people.phones` nesta feature. Eventos `tentativa` e `webhook`. Escolhe o melhor número; nunca sobrescreve; sem `people`, guarda na reserva. Nunca devolve telefone. |
+| `ob_cold_call_phone_apply(p_rows, p_dry_run)` | RPC escrita (`security definer`) | **Único escritor** de `people.phones` nesta feature e de `ob_cold_call_phone_enrich` — **com uma exceção desde a `022`**: `ob_cold_call_enrich_fecha_omitidos`, só na troca `pending` → `not_found` (ver abaixo). Eventos `tentativa` e `webhook`. Escolhe o melhor número; nunca sobrescreve; sem `people`, guarda na reserva. Nunca devolve telefone. |
 | `ob_cold_call_webhook_token()` | função (`security definer`) | Lê o Vault `OB_COLD_CALL_WEBHOOK_TOKEN`. Nulo = não configurado; erro = transitório. |
 | `ob_cold_call_enrich_runs` | tabela | Uma linha por execução da edge de disparo (só contagens e motivo). RLS ligada, sem policies. |
 | `ob_cold_call_enrich_start(p_dry_run)` | função (`security definer`, 017) | Abre a execução (`em_andamento`), recusa uma segunda execução **real** com outra aberta há menos de 5 min e devolve os créditos de pior caso já usados hoje (dia de Brasília) em execuções reais. |
 | `ob_cold_call_enrich_log_run(p)` | função (`security definer`) | Fecha a execução aberta (com `id`) ou grava uma linha avulsa. |
-| `ob_cold_call_enrich_alerts()` | função (`stable`, nunca lança) | Três condições de alerta: telefone pendente há mais de 48 h; duas execuções reais seguidas com erro; cron rodou 2+ vezes sem execução registrada. |
+| `ob_cold_call_enrich_alerts()` | função (`stable`, nunca lança) | Quatro condições de alerta: **pedido ao Apollo inteiro sem retorno há mais de 2 h** (`cold_call_enrich:pedido_sem_retorno`, desde a `022`; até ela, `pendente_48h`: qualquer linha pendente de 48 h a 7 dias); **pendente há mais de 3 h num pedido que já voltou**, que o fecho devia ter fechado (`cold_call_enrich:fecho_omitidos_parado`, ramo 1b, desde a `024`); duas execuções reais seguidas com erro; cron rodou 2+ vezes sem execução registrada. |
+| `ob_cold_call_enrich_fecha_omitidos(p_dry_run)` | função de escrita (`security definer`, 022; prova de retorno da 024) | Fecha como `not_found` / `error_reason = 'apollo_omitiu'` a linha `pending` há mais de 1 h cujo pedido (`apollo_request_id`) teve outra linha resolvida **pelo retorno** (`found`/`not_found` com `error_reason` nulo, desde a `024`) — o Apollo devolveu o pedido e deixou a pessoa de fora. **Fecho à mão deve gravar um `error_reason`** (ex.: `fechado_a_mao`): assim ele não vira prova de retorno. `attempted_at`, `attempts` e `credits_est` intactos. `dry_run` verdadeiro por padrão; devolve só contagens; só `service_role`. **Segundo escritor** de `ob_cold_call_phone_enrich`. |
+| `ob_cold_call_enrich_omitidos` | cron (jobid 147, 022) | `41 * * * *` (todo dia), `select public.ob_cold_call_enrich_fecha_omitidos(false)`. Só SQL: sem `pg_net`, sem crédito. |
 | `ob_engine_alerts()` | função **do motor**, emendada | Ganhou o ramo 19 (`union all` com a função acima). O resto do corpo é byte a byte o da `engajamento/033` (prova no teste 11 da `016`). |
 | `ob_cold_call_phone_enrich.apollo_request_id` | coluna nova | Identificador do pedido no Apollo, para a consulta `webhook_result` (ver pendências). |
 | `ob_cold_call_phone_enrich.phone_dnc` | coluna nova (017; 018 só grava quando o número do Apollo é o que entra na lista) | `true` = o número escolhido está na lista de não-ligar do Apollo (`dnc_status_cd = 'found'`); `false` = não está; nulo = não se sabe (número de outra origem, `people_ja_tinha` ou tentativa anterior à 017). |
@@ -185,10 +188,12 @@ Cada arquivo é idêntico ao texto aplicado (md5 do texto sem espaços, conferid
 | `019_ob_cold_call_lista_completa_campos.sql` | `ob_cold_call_019_lista_completa_campos` | 20261014181158 | `9ef80d927000e140f56fe1fa9be95080` |
 | `020_ob_cold_call_site_mesma_empresa.sql` | `ob_cold_call_020_site_mesma_empresa` | 20261014204006 | `86207ec6384fe9f3beeab2e311c144fa` |
 | `021_ob_cold_call_setor_funcionarios.sql` | `ob_cold_call_021_setor_funcionarios` | 20261015014134 | `bb9c4e3ca050cdd68f36e023c471057b` |
+| `022_ob_cold_call_pedido_sem_retorno.sql` | `ob_cold_call_022_pedido_sem_retorno` | 20261116132625 | `056f934ef86d7c7f0fd140df4a02d76c` (`md5(statements[1])` = md5 do arquivo = `264d6afad160da831bf748d0b4330589`, 10.684 bytes, LF) |
+| `024_ob_cold_call_vigia_fecho_omitidos.sql` | `ob_cold_call_024_vigia_fecho_omitidos` | 20261116140212 | `7a64842e283de67554cac68eeb24659b` (`md5(statements[1])` = md5 do arquivo = `e9b53139c340e18ede4941f346972810`, 12.177 bytes, LF) |
 
-**Corpo vigente (desde a `021`):** `ob_cold_call_queue` = `021` (ver [Migração 021](#migração-021-14102026)); `ob_cold_call_phone_apply` = `018`; `ob_cold_call_enrich_candidates`, `ob_cold_call_enrich_log_run` e `ob_cold_call_enrich_alerts` = `017`; `ob_cold_call_webhook_token` = `007`; `ob_cold_call_enrich_start` = `017`. `ob_engine_alerts()` tem md5 do corpo `e3d4dba64da9901519fe4bf9e8af90ee` (só o comentário mudou na `017`); para desfazer o ramo 19: `014_rollback_ob_engine_alerts.sql` (confere os dois md5 antes de mexer; provado por leitura em 14/10).
+**Corpo vigente (desde a `024`):** `ob_cold_call_queue` = `021` (ver [Migração 021](#migração-021-14102026)); `ob_cold_call_phone_apply` = `018`; `ob_cold_call_enrich_alerts` e `ob_cold_call_enrich_fecha_omitidos` = `024` (md5 do `prosrc` `84da0f99…` e `0bfb6be7…`; na `022`, `d6f3b404…` e `8db3644f…`); `ob_cold_call_enrich_candidates` e `ob_cold_call_enrich_log_run` = `017`; `ob_cold_call_webhook_token` = `007`; `ob_cold_call_enrich_start` = `017`. `ob_engine_alerts()` tem md5 do corpo `e3d4dba64da9901519fe4bf9e8af90ee` (só o comentário mudou na `017`; desde 06/11 o motor o levou a `85efb7fe…`, com o ramo 19 intacto, e a `022` **não** o tocou — provado na `023`); para desfazer o ramo 19: `014_rollback_ob_engine_alerts.sql` (confere os dois md5 antes de mexer; provado por leitura em 14/10).
 
-Não são migração: `008_edges.unit.test.mjs`, `009_ob_cold_call_enrich.test.sql`, `011_ob_cold_call_enrich_acompanhamento.sql` (consultas), `016_ob_cold_call_enrich_alertas.test.sql`.
+Não são migração: `008_edges.unit.test.mjs`, `009_ob_cold_call_enrich.test.sql`, `011_ob_cold_call_enrich_acompanhamento.sql` (consultas), `016_ob_cold_call_enrich_alertas.test.sql`, `023_ob_cold_call_pedido_sem_retorno.test.sql`, `022_rollback_ob_cold_call_pedido_sem_retorno.sql` e `024_rollback_ob_cold_call_vigia_fecho_omitidos.sql` (não aplicados; cada um com guarda md5 que aborta se o corpo vivo não for o esperado).
 
 | Edge | Versão no ar | md5 do `index.ts` local |
 |---|---|---|
@@ -207,7 +212,7 @@ Não são migração: `008_edges.unit.test.mjs`, `009_ob_cold_call_enrich.test.s
 
 1. **O segredo do webhook vai no caminho da URL e aparece nos logs de acesso da plataforma** (`function_edge_logs`, a URL inteira). É consequência do desenho da TechSpec (o Apollo não manda header). Quem lê esses logs já tem acesso ao banco; mesmo assim, ao consultar logs, nunca imprimir a URL inteira. Se vazar, trocar o valor no Vault (`vault.update_secret`) — nada mais precisa mudar.
 2. **O PostgREST corta toda RPC em 8 s** (papel `authenticator`). A leitura da fila varia de ~1 s a ~13 s, e por isso `ob_cold_call_enrich_candidates` tem `statement_timeout = 60s` na própria definição, que o PostgREST aplica (db-hoisted-tx-settings). **Depois de mudar configuração de função, rodar `notify pgrst, 'reload schema'`** — sem isso a simulação falhou mais uma vez.
-3. **`pending` bloqueia nova tentativa por `p_retry_days` (90 dias; a edge recusa menos de 7).** Uma pessoa cujo webhook não chega fica 90 dias sem nova busca; o alerta de 48 h avisa (janela de 48 h a 7 dias, para o caso antigo não esconder um novo). Erro volta em 7 dias. Quem já tem telefone nunca é candidato.
+3. **`pending` bloqueia nova tentativa por `p_retry_days` (90 dias; a edge recusa menos de 7).** Uma pessoa cujo webhook não chega fica 90 dias sem nova busca. **Desde a `022` (D42):** se o pedido dela voltou para as outras (o Apollo a omitiu), ela vira `not_found` / `apollo_omitiu` depois de 1 h — e continua bloqueada pelos mesmos 90 dias, contados do mesmo `attempted_at` (`not_found` e `pending` caem no mesmo prazo em `ob_cold_call_enrich_candidates`); se o pedido inteiro não voltou, abre o alerta `pedido_sem_retorno` depois de 2 h (até 7 dias, para o caso antigo não esconder um novo). Erro volta em 7 dias. Quem já tem telefone nunca é candidato.
 3a. **Em voo.** Antes de cada chamada ao Apollo o bloco é marcado `error`/`apollo_em_voo`; a resposta troca a marca. Sem resposta (tempo, 5xx, rede, 401, a edge morta), a pessoa espera 7 dias em vez de ser cobrada de novo no dia seguinte — inclusive num 429, em que o Apollo certamente não cobrou. A marca e a tentativa que a fecha contam como uma tentativa só.
 3b. **Uma execução real por vez e teto diário.** `ob_cold_call_enrich_start` recusa (409) uma segunda execução real enquanto houver outra aberta há menos de 5 min; o teto da execução é o menor entre `max_credits` e o que sobra de `teto_diario` (450 por padrão, soma de pior caso das execuções reais do dia). Um lote extra autorizado pelo dono precisa de `teto_diario` explícito no corpo.
 3c. **Ordem por bloco:** a tentativa é gravada **antes** de criar a pessoa (`ob_enrich_apply`): o webhook chega em segundos e procura pelo id do Apollo. Se chegar antes de a pessoa existir, o número vai para a reserva.
@@ -222,7 +227,8 @@ Não são migração: `008_edges.unit.test.mjs`, `009_ob_cold_call_enrich.test.s
 |---|---|---|
 | `008_edges.unit.test.mjs` (`node 008_edges.unit.test.mjs`) | As duas edges com dependências injetadas: 405/401/400/403/409/503/500/202, corpo inválido, reentrega, pessoa desconhecida, teto por execução e diário, em voo, ordem tentativa → `ob_enrich_apply`, transitório × configuração × contrato, tempo, religação, registro de execução, `request_id` de 64 bits, logs e respostas sem telefone/e-mail/token/texto do banco | **49 de 49** (v3) |
 | `009_ob_cold_call_enrich.test.sql` (arquivo inteiro numa chamada) | As duas RPCs sobre pessoas reais da fila, tudo desfeito: ordem, limite, prazos, `dry_run`, reserva, `people.phones` sem sobrescrever, reentrega, melhor número, não-ligar (inclusive celular marcado × direto limpo), em voo, `found` por religação (caso montado com pessoa `ZZ-TESTE`), entradas inválidas, permissões | **41 linhas OK** (40 casos + rollback provado por md5 de `people`/`ob_leads`), rodado do arquivo depois da `017` |
-| `016_ob_cold_call_enrich_alertas.test.sql` | As três condições, os limites (47 h × 49 h × 8 dias; 30 min; cron desligado), execução morta, `ob_cold_call_enrich_start` (trava, créditos do dia, simulação livre), `log_run` por id, `checagem_falhou` sem derrubar o motor, o ramo 19, o corpo antigo intacto | **20 linhas OK** (19 casos + rollback), rodado do arquivo depois da `017` |
+| `016_ob_cold_call_enrich_alertas.test.sql` | As três condições, os limites (47 h × 49 h × 8 dias; 30 min; cron desligado), execução morta, `ob_cold_call_enrich_start` (trava, créditos do dia, simulação livre), `log_run` por id, `checagem_falhou` sem derrubar o motor, o ramo 19, o corpo antigo intacto | **20 linhas OK** (19 casos + rollback), rodado do arquivo depois da `017`. **Registro histórico desde a `022`, marcado no próprio arquivo:** os casos 2, 10 e 19 esperam a chave `pendente_48h` e o 11 o corpo do motor de antes de 06/11 (hoje o recorte dá `ce037b36…`); rodada hoje, ela falha nesses quatro por desenho. Não foi reescrita: tem `DELETE`, que o `execute_sql` do MCP recusa. O ramo 1, o 1b e o `checagem_falhou` de hoje são provados pela `023` |
+| `023_ob_cold_call_pedido_sem_retorno.test.sql` (um bloco; termina sempre em erro proposital com o placar) | Ramo 1 novo (pedido inteiro, 2 h, 7 dias, linha sem `apollo_request_id`, fecho anterior não vale como retorno), o texto, a chave no `ob_engine_alerts()`; o fecho em simulação (padrão e nulo), real, idempotente, só o omitido de mais de 1 h, `attempted_at`/`attempts`/`credits_est` intactos; webhook atrasado = `ja_resolvido`; corpos (ramos 2 e 3 = `017` por md5 do trecho), atributos, permissões, cron, nenhum outro cron no minuto 41; `ob_engine_alerts`, `ob_alert_motivo`, `ob_cold_call_phone_apply`, `ob_cold_call_enrich_candidates` intocados | **20 de 20** em 16/11 sobre a `022` (md5 `6a3ab1d2…`); **27 de 27** em 16/11 sobre a `024`, com os casos 21–27 (pedido de uma pessoa, vigia do fecho, G com 3 linhas, fecho à mão com motivo, `checagem_falhou`), rodado do arquivo (md5 do texto executado, calculado pelo Postgres, `c2217a79…` = md5 do arquivo) — ver [Tarefa 8.0](#tarefa-80--pedido-sem-retorno-e-omitidos-16112026) |
 
 **Integração (produção), v1 da edge:** simulação pela edge = contagens iguais às da RPC (258 sem telefone, 20 de graça, 30 religados, 50 ao Apollo, teto 450), zero escrita; webhook simulado com linha `zz-teste-4.6` (202 gravado, 202 desconhecido, 400 inválido, 401 token errado/ausente, reentrega sem mudança; linha removida); **piloto** de 2 pessoas (2 casadas, telefone nas duas em ~20 s; o Apollo cobrou 2 celulares, um deles saiu como número escolhido); **primeiro lote** de 50 (50 casadas, 43 celulares cobrados, 46 retornos por webhook, 3 sem número, 4 pendentes).
 
@@ -243,13 +249,16 @@ Não são migração: `008_edges.unit.test.mjs`, `009_ob_cold_call_enrich.test.s
 
 ### Pendências (para o dono ou para a 5.0)
 
-1. ~~**4 pessoas pendentes do lote**~~ — **resolvida em 14/10: o dono decidiu desistir.** As 4 foram fechadas como `not_found` (65 found, 7 not_found, 0 pending): o alerta de 48 h não abre por elas e, como todo `not_found`, voltam a ser elegíveis em 90 dias. Registro do problema: o Apollo não as mandou no webhook (cobrou o celular de ~2 delas). *(Antes da decisão, o alerta de 48 h abriria em ~16/10 e fecharia sozinho em ~21/10; fechadas como `not_found`, elas não o abrem.)* O id guardado é o `phone_enrichment.request_id` (24 hex), e a consulta `GET webhook_result/{id}` o recusa como inválido — ela pede o `request_id` de nível superior (inteiro de 64 bits). A edge v2 passou a guardar o de nível superior quando vier e a registrar os **nomes** dos campos da resposta (`apollo_resposta_formato`); a execução de amanhã diz se ele vem. Se vier, falta uma rotina de consulta para os pendentes; se não vier, as 4 ficam pendentes até o alerta de 48 h e voltam em 90 dias.
+1. ~~**4 pessoas pendentes do lote**~~ — **resolvida em 14/10: o dono decidiu desistir.** **Generalizada em 16/11 (D42, `022`):** todo omitido de um pedido que voltou é fechado assim sozinho, pelo cron `ob_cold_call_enrich_omitidos`; os 11 pendentes de 16/11 (8 pedidos, de 15/10 a 13/11) foram fechados na primeira execução. As 4 foram fechadas como `not_found` (65 found, 7 not_found, 0 pending): o alerta de 48 h não abre por elas e, como todo `not_found`, voltam a ser elegíveis em 90 dias. Registro do problema: o Apollo não as mandou no webhook (cobrou o celular de ~2 delas). *(Antes da decisão, o alerta de 48 h abriria em ~16/10 e fecharia sozinho em ~21/10; fechadas como `not_found`, elas não o abrem.)* O id guardado é o `phone_enrichment.request_id` (24 hex), e a consulta `GET webhook_result/{id}` o recusa como inválido — ela pede o `request_id` de nível superior (inteiro de 64 bits). A edge v2 passou a guardar o de nível superior quando vier e a registrar os **nomes** dos campos da resposta (`apollo_resposta_formato`); a execução de amanhã diz se ele vem. Se vier, falta uma rotina de consulta para os pendentes; se não vier, as 4 ficam pendentes até o alerta de 48 h e voltam em 90 dias.
 2. ~~**Número na lista de não-ligar**~~ — **resolvida em 14/10: o dono decidiu mostrar.** Migração `018` (coluna `phone_dnc` na view) e skill `lista-cold-call` (aviso na coluna `atencao` e contagem no resumo). As colunas da planilha não mudaram (19), então os testes do painel não precisam ser refeitos.
-3. **Pendente parado 90 dias**: reduzir o prazo de nova tentativa para pendentes custa créditos de novo — decisão do dono.
+3. **Pendente parado 90 dias**: reduzir o prazo de nova tentativa para pendentes custa créditos de novo — decisão do dono. **Desde a `022` (D42):** o omitido de um pedido que voltou sai de `pending` sozinho em ~1 h (vira `not_found` / `apollo_omitiu`; a lista diz "a busca não encontrou" em vez de "busca em andamento"), mas o prazo de nova tentativa continua 90 dias. O pedido inteiro sem retorno continua `pending` (o alerta `pedido_sem_retorno` avisa de 2 h a 7 dias) e também espera 90 dias. Reduzir qualquer dos dois segue com o dono.
 
 ### Rollback (tarefa 4.0)
 
 ```sql
+-- 024 primeiro: rodar 024_rollback_ob_cold_call_vigia_fecho_omitidos.sql (volta os dois corpos a 022)
+-- 022 depois: rodar 022_rollback_ob_cold_call_pedido_sem_retorno.sql (tira o cron ob_cold_call_enrich_omitidos,
+--      apaga ob_cold_call_enrich_fecha_omitidos e volta ob_cold_call_enrich_alerts ao corpo da 017)
 select cron.unschedule('ob_cold_call_enrich_daily');
 -- ob_engine_alerts(): rodar 014_rollback_ob_engine_alerts.sql (volta ao corpo 684c0890..., engajamento/033)
 drop function public.ob_cold_call_enrich_start(boolean);
@@ -452,3 +461,75 @@ commit;
 ```
 
 O `revoke` é obrigatório (recriada, a view recebe o `pg_default_acl` do schema `public`). Conferir depois: `md5(pg_get_viewdef('public.ob_cold_call_queue'::regclass, true))` = `4847ce0814c189fdd3a449e3b77810e2`; `reloptions` e `relacl` como acima; 35 colunas. Nenhuma view depende desta; as duas RPCs que a leem são plpgsql e leem por nome. E voltar a asserção 111 da suíte para as 35 colunas (ou tirá-la).
+
+## Tarefa 8.0 — pedido sem retorno e omitidos (16/11/2026)
+
+**Por quê.** O alerta `cold_call_enrich:pendente_48h` (ramo 1 da `017`) abria sempre que **qualquer** linha de `ob_cold_call_phone_enrich` ficava `pending` de 48 h a 7 dias, e dizia que o webhook "não recebeu o retorno". Mas o webhook estava saudável: o Apollo às vezes **omite** uma pessoa do retorno e devolve as outras do mesmo pedido. Em 16/11: 11 pendentes em 385 pessoas pedidas com `apollo_request_id`, em 8 pedidos, **nenhum** pedido inteiro sem retorno. O alerta aberto em 15/11 vinha de um pedido de 13/11 com 8 linhas e 1 pendente. Decisão do dono em 16/11 (D42); registro completo em [`tasks/prd-cold-call/08_task.md`](tasks/prd-cold-call/08_task.md).
+
+**O que mudou** (migração [`022_ob_cold_call_pedido_sem_retorno.sql`](022_ob_cold_call_pedido_sem_retorno.sql)):
+
+| Objeto | Antes | Desde a `022` |
+|---|---|---|
+| `ob_cold_call_enrich_alerts()` ramo 1 | `pendente_48h`: qualquer linha `pending` de 48 h a 7 dias | `pedido_sem_retorno`: um pedido (`apollo_request_id`) com **todas** as linhas `pending` há mais de 2 h e menos de 7 dias; linha `pending` sem `apollo_request_id` conta como pedido próprio. Texto: o Apollo não devolveu nenhum retorno do pedido, o webhook pode ter parado. Severidade `warn`, como antes |
+| ramos 2 e 3, tratamento de erro | — | byte a byte os da `017` (md5 do trecho `6d312256…` nos dois corpos); o `declare` ganhou `v_p` |
+| `ob_cold_call_enrich_fecha_omitidos(p_dry_run)` | — | nova: `pending` há mais de 1 h num pedido em que outra linha está `found`/`not_found` (que não seja um fecho dela mesma) → `not_found`, `resolved_at = now()`, `error_reason = 'apollo_omitiu'` |
+| cron `ob_cold_call_enrich_omitidos` | — | jobid 147, `41 * * * *`, chamada real |
+| `ob_engine_alerts()` | `85efb7fe…` | **o mesmo** (`85efb7fe…`): chama a função acima pelo ramo 19, mesma assinatura |
+
+**Os limites.** 2 h e 1 h foram escolhidos pelos tempos medidos nas 374 linhas com `apollo_request_id` já resolvidas pelo retorno (das 385 pedidas; 14/10 a 13/11), de `attempted_at` a `resolved_at`: mediana 9 s, p90 89 s, **máximo 4,7 min** (284 s). 1 h é ~12 vezes o pior caso visto; 2 h dá ao alerta folga sobre o fecho e avisa no mesmo dia da execução das 13:17 UTC (entre 15:17 e 15:30 UTC). **Para refazer a medida, exclua `error_reason = 'apollo_omitiu'`** (e qualquer linha com motivo): nessas, `resolved_at` é a hora do fecho, não do retorno — sem o filtro o máximo sobe para 780 h. A consulta pronta é a §5 da `011`.
+
+**Por que a chave mudou** (em vez de manter `pendente_48h`): o significado mudou, e o nome "48h" ficaria errado. Efeito no estado: `pendente_48h` deixou de ser emitida e o cron 38 a fechou às **13:30:03 UTC de 16/11** (`ob_alert_log`: `recover`, classe `resolvido`, postado no Discord). O motivo postado veio de `ob_alert_motivo` (função do motor, **não** alterada): "O retorno do Apollo chegou para os pedidos pendentes." — **impreciso**: os pedidos saíram de `pending` pelo fecho dos omitidos, não por retorno. Para `pedido_sem_retorno`, `ob_alert_motivo` não tem ramo e cai no genérico ⚪ "A condição deixou de aparecer, sem prova de solução." Um ramo próprio no `ob_alert_motivo` é mudança no motor: fica como proposta (ver `08_task.md`). Se o fecho tivesse rodado depois das 13:30, o motivo seria "Encerrado sem prova de solução: ainda há pedido de telefone pendente…" — por isso a `022` foi aplicada às 13:26 e o fecho real rodou às 13:26:35.
+
+**Segundo escritor.** `ob_cold_call_phone_apply` continua o único escritor de `people.phones` e de tudo o mais em `ob_cold_call_phone_enrich`, mas não servia para o fecho: o evento `tentativa` grava `attempted_at = now()`, soma `attempts` (fora do caso "em voo") e regrava `apollo_request_id` com o que a edge manda (nulo fora do `pending`) — mudaria o prazo de nova tentativa e apagaria a prova do pedido. `ob_cold_call_enrich_fecha_omitidos` só faz `pending` → `not_found` e só mexe em `status`, `resolved_at` e `error_reason`.
+
+**Riscos registrados.**
+
+- **Retorno atrasado depois do fecho se perde.** O webhook (`ob_cold_call_phone_apply`, evento `webhook`) ignora linha que não está `pending` (`ja_resolvido`), e a edge responde 202, então o Apollo não reenvia. Margem: 1 h contra 4,7 min. Nenhum dos 11 pendentes de 16/11 tinha retorno (o mais novo, de 13/11, estava havia 3 dias). Se acontecer, a pessoa só ganha telefone na nova busca, em 90 dias.
+- **Corrida com o webhook.** O `UPDATE` reconfere `status = 'pending'` na linha que trava (o retorno que chegou antes ganha). Um retorno com várias pessoas e o fecho podem, em tese, travar linhas em ordens diferentes: o Postgres aborta um dos dois (o cron tenta de novo na hora seguinte). Não observado.
+- **Pedido inteiro sem retorno continua `pending`** e espera 90 dias (o alerta avisa de 2 h a 7 dias). Passados 7 dias, o alerta fecha sem o telefone ter chegado — como antes.
+
+### Números
+
+| | Antes (16/11, 13:2x UTC) | Depois (13:26:35) |
+|---|---|---|
+| `pending` | 11 (8 pedidos, de 15/10 01:27 a 13/11 13:17) | **0** |
+| `found` | 412 | 412 |
+| `not_found` | 15 | 15 + **11 `apollo_omitiu`** |
+| Alerta `cold_call_enrich:*` emitido por `ob_cold_call_enrich_alerts()` | `pendente_48h` | **nenhum** |
+
+Simulação (`fecha_omitidos(true)`, 13:26:31): `fechados` 11, `pedidos` 8, `mais_antigo_horas` 779, `pendentes_restantes` 0. Real (13:26:35): os mesmos números. Impressão digital das 11 linhas (`pk`, `attempted_at`, `attempts`, `credits_est`, `apollo_request_id`, `apollo_person_id`): `78ecf3e8…` antes e depois — só `status`, `resolved_at` e `error_reason` mudaram.
+
+### Provas
+
+| Prova | Resultado |
+|---|---|
+| Corpo vivo antes = `017` | `md5(prosrc)` de `ob_cold_call_enrich_alerts` = `ecc63749bd083bd4ea25751e7dde4cae` = corpo do arquivo `017` |
+| Ensaio antes de aplicar | um `do` executou o texto da `022` e o da `023` e terminou em erro proposital: md5 dos dois textos calculado pelo Postgres = md5 dos arquivos (`264d6afa…`, e a `023` na versão do momento); depois do ensaio, nenhuma função nova, nenhum cron novo, nenhuma linha `zz-teste-`. A primeira rodada acusou a asserção 16 (`"char" \|\| text`) e a segunda a 02 (tamanho do trecho esperado): defeitos da suíte, corrigidos |
+| Migração aplicada | versão `20261116132625`, um statement, `md5(statements[1])` = md5 do arquivo = `264d6afad160da831bf748d0b4330589` (10.684 bytes, LF) |
+| Corpos depois | `ob_cold_call_enrich_alerts` `d6f3b40491e723c92e683c48947790dc`; `ob_cold_call_enrich_fecha_omitidos` `8db3644f60293185e3a8ab8ef55e1373`; `ob_engine_alerts` `85efb7fe788471b59bcbeeb408e77154` (igual a antes); `ob_alert_motivo` `87741e39…`, `ob_cold_call_phone_apply` `69303fa5…`, `ob_cold_call_enrich_candidates` `ae187638…` (iguais) |
+| Suíte `023`, do arquivo, depois de aplicar | **20 de 20**; md5 do texto executado (Postgres) = md5 do arquivo = `6a3ab1d2262a87f97ca685e2f37fec7a` |
+| Rollback, ensaiado e desfeito | o trecho do `022_rollback_…` entre o `begin` e o `commit` (md5 `5ea32943…` = o do arquivo, sem a quebra final) executado num `do` que termina em erro: `ob_cold_call_enrich_alerts` voltou a `ecc63749…`, função nova e cron sumiram, `ob_engine_alerts` `85efb7fe…`; nada ficou |
+
+### Rollback (não executado)
+
+[`022_rollback_ob_cold_call_pedido_sem_retorno.sql`](022_rollback_ob_cold_call_pedido_sem_retorno.sql): tira o cron, apaga a função de fecho e recria o corpo da `017` (confere antes que o vivo é `d6f3b404…`). As 11 linhas fechadas ficam fechadas; reabri-las faria `pendente_48h` voltar a abrir por elas (o `update` está no arquivo, comentado, para o dono decidir).
+
+### Tratamento do review (migração 024, 16/11/2026)
+
+O review ([`tasks/prd-cold-call/08_task_review.md`](tasks/prd-cold-call/08_task_review.md)) aprovou com observações; o tratamento está em `08_task.md`, seção "Tratamento do review". No banco, só a migração [`024_ob_cold_call_vigia_fecho_omitidos.sql`](024_ob_cold_call_vigia_fecho_omitidos.sql) (versão `20261116140212`):
+
+| Objeto | `022` | `024` |
+|---|---|---|
+| `ob_cold_call_enrich_alerts()` | ramos 1, 2, 3 (`d6f3b404…`) | **+ ramo 1b** `cold_call_enrich:fecho_omitidos_parado` (`warn`): `pending` há mais de 3 h num pedido em que outra linha já saiu de `pending`. Corpo `84da0f99c5a299ea235a74bb2fe3ea16`; o trecho até o ramo 1b (`f6c6a0d3…`) e o dos ramos 2/3 (`6d312256…`) são os da `022`/`017` |
+| `ob_cold_call_enrich_fecha_omitidos()` | prova = irmã `found`/`not_found` que não seja `apollo_omitiu` (`8db3644f…`) | prova = irmã `found`/`not_found` **com `error_reason` nulo** (`0bfb6be72f33d3ebdb336eef286504a9`) |
+| cron, permissões, `ob_engine_alerts`, `ob_alert_motivo`, `ob_cold_call_phone_apply` | — | **iguais** (md5 conferidos na `023`) |
+
+- **Por que 3 h no vigia:** o cron roda de hora em hora (minuto 41) e só fecha depois de 1 h, então o omitido sai entre 1 h e 2 h depois do pedido. Com 3 h, ao menos uma rodada falhou ou não fechou. O vigia aceita qualquer irmã resolvida (inclusive um fecho), então também acusa a linha que o fecho, de propósito, não toca.
+- **Por que `error_reason` nulo como prova de retorno:** numa linha com `apollo_request_id`, só o webhook resolve deixando `error_reason` nulo (`ob_cold_call_phone_apply` zera o campo); o fecho grava `apollo_omitiu`. Em 16/11, as 381 provas tinham `error_reason` nulo e 0 tinham outro motivo: nada muda hoje. Daqui em diante, **um fecho à mão tem de gravar um `error_reason`** (ex.: `fechado_a_mao`) para não ser tomado como retorno do Apollo.
+- **Risco residual (M1, cenário 1):** um erro **nosso** numa linha do webhook (`ob_cold_call_phone_apply` engole a exceção por linha, a edge responde 202 e o Apollo não reenvia) deixa a linha `pending`; uma hora depois o fecho a rotula `apollo_omitiu`. Variante: o deadlock raro entre o fecho e um retorno atrasado que chegue no minuto 41, se a vítima for o webhook (m5). Distinguir exige que a `phone_apply` ou a edge deixem marca na linha — mudança em função que produção chama, decisão do dono (D3 do review). Até lá, a §1 da `011` mostra `apollo_omitiu_24h` e `taxa_omissao_pct` (2,8% em 16/11): uma alta é o sinal.
+- **Decisões que ficam (D4, D5):** um pedido de **uma** pessoa só, omitida, é indistinguível de webhook parado e abre `pedido_sem_retorno` (caso 21 da `023`); o limiar de 2 h fica (25× o pior retorno visto, avisa no mesmo dia). Não foram mudados.
+- **Não feito, para o dono:** D1 (ramo próprio no `ob_alert_motivo`), D2 (aviso no Discord sobre o 🟢 de 13:30), D3 (rótulo neutro e reabrir no retorno atrasado), D6 (pedido inteiro pendente 90 dias).
+
+**Provas.** Ensaio antes de aplicar: a `024` e a `023` num `do` desfeito, md5 dos dois textos calculado pelo Postgres = arquivos (`e9b53139…`, `c2217a79…`), **27/27** (em `postgres_logs` 14:01:28 UTC); nada ficou. Aplicada: `md5(statements[1])` = `e9b53139c340e18ede4941f346972810` (12.177 bytes, LF). Suíte do arquivo depois de aplicar: **27/27**, md5 `c2217a79…` (`postgres_logs` 14:03:43). Rollback ensaiado e desfeito (`postgres_logs` 14:04:52): com a `024` no ar, o `022_rollback` aborta pela guarda; o `024_rollback` volta os corpos a `d6f3b404…`/`8db3644f…` (permissões iguais); em seguida o `022_rollback` volta a `ecc63749…`, sem função de fecho e sem cron; `ob_engine_alerts` `85efb7fe…` o tempo todo (md5 dos trechos executados = arquivos, `578a6335…` e `6d0806f6…`). Simulação do fecho na produção depois de aplicar: 0 a fechar; `ob_cold_call_enrich_alerts()` sem nenhuma linha.
+
+**Rollback (não executado):** primeiro [`024_rollback_ob_cold_call_vigia_fecho_omitidos.sql`](024_rollback_ob_cold_call_vigia_fecho_omitidos.sql) (guarda: corpos `84da0f99…`/`0bfb6be7…`), depois, se for desfazer tudo, o `022_rollback_…` (guarda: `d6f3b404…`/`8db3644f…`; aborta se a `024` ainda estiver no ar).
