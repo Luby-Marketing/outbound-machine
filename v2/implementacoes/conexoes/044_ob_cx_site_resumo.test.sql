@@ -25,7 +25,7 @@ declare
   -- o sem_tempo sem custo; o resto do corpo e a v5 da 044c; desde o review da 5.0, a v8 da 045d) e o has_work o da 045
   -- (as homes que faltam); o prompt = arquivo 044
   c_md5 constant text[] := array[
-    'ob_cx_site_apply:2ae5fdf1fdbf3abf65ac3056eb15c391', 'ob_cx_site_url_de_equipe:8f3a51c0d8f5a249735ee888c79e1e04',
+    'ob_cx_site_apply:64311daef783955e251e78bbc5b2a407', 'ob_cx_site_url_de_equipe:8f3a51c0d8f5a249735ee888c79e1e04',
     'ob_cx_site_prefixo:3da204236777934a5a7b6849f33f2313', 'ob_cx_site_chave:e050fed6735369eafe8976dc6c355bfd',
     'ob_cx_site_resumo_erro:772163cd6e83513cbb4e8e03b8eb57fd', 'ob_cx_site_resumo_ok:1b60c74f47f51283c7e6512e7b619237',
     'ob_cx_site_purga_lista:11bd2fb9e6357815efa7fa1010ca990c', 'ob_cx_site_kick:f6c63aa2887b2f017cd7c94faf43fa87',
@@ -203,7 +203,7 @@ begin
   update public.ob_cx_rounds set phase = 'enriquecendo' where id = any (v_rounds);
   insert into public.ob_cx_events (round_id, phase, event_type, actor, data)
   select r, 'enriquecendo', 'enriquecimento_autorizado', 'suite-044', '{}'::jsonb from unnest(v_rounds) r;
-  update public.ob_cx_site_worker set worker_id = null, lease_ate = null where id = 1;
+  update public.ob_cx_site_worker set worker_id = null, lease_ate = null where round_id = any (v_rounds);
   insert into pg_temp._t44_emp (letra, slug) select l, 'zzt44' || v_tag || '-' || l from unnest(array['a','b','c','d','e','f','g','i','j']) l;
   insert into pg_temp._t44_emp (letra, slug) values ('h', 'zzt44' || v_tag || '-cr%c3%a9dito');
   insert into public.ob_cx_companies (company_slug, linkedin_url, name, industry, employee_count, hq_location, website)
@@ -433,17 +433,18 @@ begin
 
   -- ============================ 12 o kick so para purgar (M2 do review da 4.0) ============================
   v_caso := '12 kick v3 (M2): SEM trabalho e com Markdown a purgar, chama a edge com {action: poll, purga: true} (a chamada '
-         || 'e desfeita com a suite); nada a purgar = sem_trabalho; lease valido = worker_em_voo; a claim com p_rounds VAZIO '
-         || '(o modo purga da edge) so toma o lease, mesmo com trabalho na fila';
-  update public.ob_cx_site_worker set worker_id = null, lease_ate = null where id = 1;
+         || 'e desfeita com a suite); nada a purgar = sem_trabalho; lease valido = worker_em_voo; 9.0: a claim com p_rounds VAZIO '
+         || '(o modo purga da edge da nuvem) e RECUSADA (rodada_obrigatoria: o lease e da rodada) e nao toma lease nenhum - a purga '
+         || 'do leitor local e a acao purga da edge fina, sem lease';
+  update public.ob_cx_site_worker set worker_id = null, lease_ate = null where round_id = any (v_rounds);
   insert into public.ob_cx_site_jobs (round_id, company_slug, etapa) values (v_r1, pg_temp._t44_s('j'), 'home');
   if not public.ob_cx_site_has_work(v_rounds) then raise exception 'FALHOU % (a fixture tem trabalho)', v_caso; end if;
-  v_j := public.ob_cx_site_claim(v_worker, 1, 420, '{}'::uuid[], 'suite-044', false);
-  if (v_j ->> 'entregues')::int <> 0 or jsonb_array_length(v_j -> 'itens') <> 0 or (v_j ->> 'worker_ocupado')::boolean
-     or not exists (select 1 from public.ob_cx_site_worker where id = 1 and worker_id = v_worker and lease_ate > now())
+  v_got := pg_temp._t44_try(format('select public.ob_cx_site_claim(%L::uuid, 1, 420, ''{}''::uuid[], ''suite-044'', false)', v_worker));
+  if v_got not like '22023|rodada_obrigatoria:%'
+     or exists (select 1 from public.ob_cx_site_worker where worker_id = v_worker)
      or not exists (select 1 from public.ob_cx_site_jobs where round_id = v_r1 and company_slug = pg_temp._t44_s('j')
                       and status = 'pendente' and claim_id is null) then
-    raise exception 'FALHOU % (claim vazia): %', v_caso, v_j;
+    raise exception 'FALHOU % (claim vazia): %', v_caso, v_got;
   end if;
   perform public.ob_cx_site_worker_release(v_worker, 'suite-044', false);
   -- o kick: COPIAS do corpo vivo com so o has_work trocado por "sem trabalho" (a fila viva nao decide) e, na 2a, a lista
@@ -464,11 +465,12 @@ begin
      or (select count(*) from net.http_request_queue) <> v_n then
     raise exception 'FALHOU % (nada a purgar)', v_caso;
   end if;
-  update public.ob_cx_site_worker set worker_id = v_worker, lease_ate = now() + interval '1 minute' where id = 1;
+  insert into public.ob_cx_site_worker (round_id, worker_id, lease_ate) values (v_r1, v_worker, now() + interval '1 minute')
+  on conflict (round_id) do update set worker_id = excluded.worker_id, lease_ate = excluded.lease_ate;
   if pg_temp._t44_kick() <> '{"chamado": false, "motivo": "worker_em_voo"}'::jsonb then
     raise exception 'FALHOU % (lease valido)', v_caso;
   end if;
-  update public.ob_cx_site_worker set worker_id = null, lease_ate = null where id = 1;
+  update public.ob_cx_site_worker set worker_id = null, lease_ate = null where round_id = any (v_rounds);
   v_got := pg_temp._t44_try(format('select pg_temp._t44_kick(%L)', 't040-ausente-' || v_tag || '-nao-existe'));
   if v_got not like '22023|secret_ausente:%' then raise exception 'FALHOU % (ausente): %', v_caso, v_got; end if;
   v_j := pg_temp._t44_kick();

@@ -109,4 +109,4 @@ decisão de custo da dona). Sem cron (é da 5.0); a rodada `6457647e` foi encerr
   [`INTEGRACAO-site-4-0.md`](INTEGRACAO-site-4-0.md), [`04_task_review.md`](04_task_review.md)
 - **Alterados:** `043_ob_cx_site.unit.test.mjs`, `043_ob_cx_site.mutantes.mjs`, `040_ob_cx_site.test.sql`,
   `042_ob_cx_site_decisao.test.sql`, `../../README.md` (CX-116–CX-126, Dívidas), `techspec.md`, e os contratos para as
-  próximas em `05_task.md`, `06_task.md`, `07_task.md`, `09_task.md`
+  próximas em `05_task.md`, `06_task.md`, `07_task.md`, `09_task.md` (hoje `13_task.md`)

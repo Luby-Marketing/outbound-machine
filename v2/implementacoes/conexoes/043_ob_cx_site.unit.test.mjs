@@ -17,8 +17,20 @@
 // 5.0, o achado da integracao (81; edge v11): o deep sem tempo para a faixa.
 // Review M3 da 5.0 (82-84; edge v12): o sem_tempo de quem nao caberia nem com o poll inteiro vai `sem_tempo_no_inicio`
 // (o banco conta e recua, 045d) e a faixa segue; o de quem so chegou tarde (81, 56, 70, 75, 77) continua `sem_tempo`.
+// 9.0 (revisao de 26/10, o leitor local): o codigo mora no plugin (plugins/.../campanha-conexoes/leitor/ob-cx-site.ts =
+// a v12 + as bordas do modo local; a v12 publicada fica em edge-functions/ob-cx-site/v12-nuvem.ts). Dois modos:
+//   - do ARQUIVO (padrao): o carregador desta suite, como sempre;
+//   - CONTRA O LEITOR (OB_CX_SITE_VIA=leitor): o codigo carregado pelo CARREGADOR do leitor (carregar.mjs) e a rede passando
+//     pelo ROTEADOR do leitor (rede.mjs): o crawl4ai vai ao endereco do servidor local (127.0.0.1, com o cabecalho proprio e
+//     sem a chave da nuvem - a nuvem nunca e chamada), as paginas passam pela conferencia do IP (um DNS falso que diz
+//     "publico"). A IA e o banco ficam nas falsas desta suite: o adaptador do claude -p e o cliente da edge fina mudam o
+//     contrato por desenho (o 402 do OpenRouter nao existe no claude; o kick vira o laco) e tem a suite propria (058).
+//   Os casos 85-90 provam as bordas do modo local (OB_CX_SITE_LOCAL=1): o segredo e o header proprios, a rodada
+//   obrigatoria, as fontes locais (US$ 0, sem creditos, com o equivalente em API), os codigos leitor_* e claude_* e o destino
+//   interno que a rede do leitor recusa.
 //
 // Rodar:  node 043_ob_cx_site.unit.test.mjs          (OB_CX_SITE_SRC=<arquivo> roda contra um mutante)
+//         OB_CX_SITE_VIA=leitor node 043_ob_cx_site.unit.test.mjs   (contra o leitor)
 // =============================================================================
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,7 +38,11 @@ import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = process.env.OB_CX_SITE_SRC ?? join(HERE, "edge-functions", "ob-cx-site", "index.ts");
+// 9.0: o codigo do leitor, no plugin (a edge publicada virou o stub 410)
+const LEITOR = join(HERE, "..", "..", "..", "plugins", "outbound-campaigns", "skills", "campanha-conexoes", "leitor");
+const SRC = process.env.OB_CX_SITE_SRC ?? join(LEITOR, "ob-cx-site.ts");
+const VIA = process.env.OB_CX_SITE_VIA === "leitor";
+const SERVIDOR_FALSO = "127.0.0.1:18765";
 
 // ── 1. Deno global ------------------------------------------------------------
 const ENV_PADRAO = {
@@ -42,12 +58,22 @@ globalThis.Deno = { env: { get: (k) => ENV.get(k) }, serve: () => {} };
 // ── 2. carregar a edge --------------------------------------------------------
 let clientsCriados = 0;
 let opcoesDoCliente = null;
-globalThis.__createClient = (_u, _k, opts) => { clientsCriados++; opcoesDoCliente = opts ?? null; return globalThis.__sb; };
-const shimmed = readFileSync(SRC, "utf8").replace(/^import \{ createClient \}.*$/m, "const createClient = globalThis.__createClient;");
-if (shimmed.includes("esm.sh")) throw new Error("harness: import remoto nao foi substituido");
-const tmp = join(mkdtempSync(join(tmpdir(), "cx-site-")), "index.ts");
-writeFileSync(tmp, shimmed);
-const edge = await import(pathToFileURL(tmp).href);
+let chaveDoCliente = null;
+globalThis.__createClient = (_u, k, opts) => { clientsCriados++; chaveDoCliente = k; opcoesDoCliente = opts ?? null; return globalThis.__sb; };
+let edge, rede = null, destinoLeitor = null;
+if (VIA) {
+  // 9.0: o carregador e o roteador DO LEITOR
+  const { carregarEdge } = await import(pathToFileURL(join(LEITOR, "carregar.mjs")).href);
+  rede = await import(pathToFileURL(join(LEITOR, "rede.mjs")).href);
+  destinoLeitor = await import(pathToFileURL(join(LEITOR, "destino.mjs")).href);
+  edge = await carregarEdge({ src: SRC, env: (k) => ENV.get(k), criarCliente: globalThis.__createClient, pasta: mkdtempSync(join(tmpdir(), "cx-site-leitor-")) });
+} else {
+  const shimmed = readFileSync(SRC, "utf8").replace(/^import \{ createClient \}.*$/m, "const createClient = globalThis.__createClient;");
+  if (shimmed.includes("esm.sh")) throw new Error("harness: import remoto nao foi substituido");
+  const tmp = join(mkdtempSync(join(tmpdir(), "cx-site-")), "index.ts");
+  writeFileSync(tmp, shimmed);
+  edge = await import(pathToFileURL(tmp).href);
+}
 
 // ── 3. mini-runner, relogio falso e logs --------------------------------------
 let pass = 0;
@@ -207,7 +233,14 @@ function makeNet({ sites = {}, c4 = () => c4ok(), ia = () => iaOk(), lote = null
     const method = init.method ?? "GET";
     const reg = { host: u.hostname, path: u.pathname, url: u.href, method, headers: init.headers ?? {}, body: init.body ? tryJson(init.body) : null, t: agora, redirect: init.redirect };
     net.reqs.push(reg);
-    if (u.hostname === "api.crawl4ai.com") {
+    // 9.0, contra o leitor: o crawl4ai e o servidor local (127.0.0.1) - a nuvem nunca; o cabecalho proprio, sem a chave
+    if (VIA && u.hostname === "api.crawl4ai.com") throw new Error("o leitor chamou o crawl4ai Cloud");
+    if (VIA && u.host === SERVIDOR_FALSO) {
+      if (reg.headers["X-Ob-Cx-Leitor"] !== "1" || Object.keys(reg.headers).some((k) => k.toLowerCase() === "authorization")) throw new Error("servidor local sem o cabecalho do leitor, ou com a chave da nuvem");
+      reg.host = "api.crawl4ai.com";   // a ponta do crawl4ai (as asercoes contam por ela)
+      reg.endereco = u.host;
+    }
+    if (reg.host === "api.crawl4ai.com") {
       if (method === "POST" && u.pathname === "/scrape/batch" && lote) {
         const r = lote(reg.body, reg);
         if (r.linhas) return new Response(ndjson(r.linhas, r.dur ?? 0), { status: 200, headers: { "content-type": "application/x-ndjson", ...(r.headers ?? {}) } });
@@ -229,6 +262,13 @@ function makeNet({ sites = {}, c4 = () => c4ok(), ia = () => iaOk(), lote = null
     if (!s) throw new Error("edge chamou host fora do contrato: " + u.hostname);
     return resp(s(method, u, reg));
   };
+  if (VIA) {
+    // o roteador do leitor na frente da rede falsa: o crawl4ai pelo servidor local, as paginas pela conferencia do IP (o DNS
+    // falso diz "publico"; o socket preso e a 058 que prova), a IA passando direto para a falsa desta suite
+    const base = globalThis.fetch;
+    rede.instalarRotas({ servidor: "http://" + SERVIDOR_FALSO, fetchBase: base, adaptador: (init) => base(rede.OPENROUTER, init),
+      destino: destinoLeitor.criarDestino({ resolver: async () => ["93.184.216.34"] }), transporte: (u, init) => base(u.href, init) });
+  }
   return net;
 }
 const de = (net, host) => net.reqs.filter((r) => r.host === host);
@@ -360,7 +400,7 @@ await t("09 lido com decisao: o pedido ao jev (json_schema strict, require_param
   eq(de(net, "www.empresa.com.br").map((x) => [x.method, x.path, x.redirect]), [["GET", "/robots.txt", "manual"], ["GET", "/", "manual"]]);
   // crawl4ai
   const c4 = de(net, "api.crawl4ai.com");
-  eq(c4.length, 1); eq(c4[0].body, { url: URL0, format: "md" }); eq(c4[0].headers.Authorization, "Bearer c4-SEGREDO");
+  eq(c4.length, 1); eq(c4[0].body, { url: URL0, format: "md" }); eq(c4[0].headers.Authorization, VIA ? undefined : "Bearer c4-SEGREDO");
   ok(!c4[0].url.includes("c4-SEGREDO"), "chave fora da URL");
   // OpenRouter
   const ia = de(net, "openrouter.ai");
@@ -852,7 +892,7 @@ await t("39 deep de ponta a ponta: robots, a home com os links, o lote do nivel 
   eq(c4.map((x) => x.path), ["/scrape", "/scrape/batch"]);
   eq(c4[0].body, { url: URL0, format: "md", parse: { links: true } });
   eq(c4[1].body, { urls: [H + "/servicos", H + "/sobre"], format: "md", parse: { links: true } });
-  eq(c4[1].headers.Authorization, "Bearer c4-SEGREDO");
+  eq(c4[1].headers.Authorization, VIA ? undefined : "Bearer c4-SEGREDO");
   // o resumo: Sonnet de prompt_configs, data_collection deny + require_parameters, SEM temperature (mesmo com a do banco)
   const ia = de(net, "openrouter.ai");
   eq(ia.length, 1);
@@ -1552,6 +1592,115 @@ await t("84 review M3: a HOME 1a do poll que gasta 80 s no robots.txt (5 redirec
   eq([res, custo, de(net, "api.crawl4ai.com").length, de(net, "openrouter.ai").length, r.body.retentar],
      [{ desfecho: "retentar", motivo: "sem_tempo_no_inicio" }, [], 0, 0, 1]);
   ok(r.body.ms > 62_000, "o proprio job passou de PRAZO_MS - IA_MIN_MS - CHAMADA_MIN_MS: " + r.body.ms);
+});
+
+// ── 9.0: o modo local (OB_CX_SITE_LOCAL=1) ----------------------------------------
+// o ambiente do leitor: o segredo da edge fina; o LI_PUSH_SECRET e a service role ESTAO aqui so para provar que nao servem
+const ENV_LOCAL = { OB_CX_SITE_LOCAL: "1", CX_SITE_LOCAL_SECRET: "segredo-local", LI_PUSH_SECRET: "s3cr3t",
+  SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "k-service" };
+const comoLocal = () => { ENV = new Map(Object.entries(ENV_LOCAL)); };
+const HL = { "x-cx-site-local": "segredo-local" };
+const USO_LOCAL = { cost: 0, prompt_tokens: 3100, completion_tokens: 900, equivalente_api_usd: 0.0512 };
+const c4local = (markdown = PAGINA) => ({ status: 200, headers: { "x-c4-cost": "0" }, body: { ok: true, markdown } });
+const iaLocal = (dados = DADOS_OK(), uso = USO_LOCAL) => ({ status: 200, body: { model: "claude-sonnet-5-5",
+  choices: [{ message: { content: JSON.stringify(dados) }, finish_reason: "stop" }], usage: uso } });
+async function umLocal(url, { sites, c4 = () => c4local(), ia = () => iaLocal(), lote, extra = {}, etapa, db: dbOpts } = {}) {
+  comoLocal();
+  const it = etapa === "deep" ? deepItem(extra) : item(url, extra);
+  const db = makeDb({ itens: [it], ...(dbOpts ?? {}) });
+  const net = makeNet({ sites: sites ?? { "www.empresa.com.br": site() }, c4, ia, lote });
+  const r = await run({ action: "poll", round_id: ROUND }, HL);
+  const ap = db.applies.find((a) => a.p_job_id === it.job_id);
+  return { r, db, net, it, ap, res: ap?.p_resultado, custo: ap?.p_custo ?? [] };
+}
+
+await t("85 9.0 modo local: as fontes do leitor (local_* sem creditos, claude_code_site_* com US$ 0 e o equivalente em API), o resultado igual ao da nuvem, a claim de UMA rodada e o fim do poll SEM purga e SEM kick (o laco do leitor faz os dois)", async () => {
+  const { r, db, res, custo } = await umLocal(URL0);
+  eq([r.status, r.body.ok, r.body.lidos, r.body.kick, r.body.purga, r.body.reinvocar, r.body.custo], [200, true, 1, "laco_do_leitor", "no_leitor", false, { creditos: 0, usd: 0 }]);
+  eq([res.desfecho, res.situacao, res.modelo, res.aprofundar], ["concluido", "lido", "claude-sonnet-5-5", true]);
+  eq(custo.map((x) => [x.fonte, "creditos" in x, x.cost_usd ?? null, x.equivalente_api_usd ?? null, x.modelo ?? null, x.tokens_entrada ?? null]),
+     [["local_scrape", false, null, null, null, null], ["claude_code_site_home", false, 0, 0.0512, "claude-sonnet-5-5", 3100]]);
+  eq([calls(db, "ob_cx_site_kick").length, calls(db, "ob_cx_site_purga_lista").length, calls(db, "ob_cx_site_worker_release").length, db.uploads.length, db.removes.length], [0, 0, 1, 0, 0]);
+  eq(calls(db, "ob_cx_site_claim")[0].args.p_rounds, [ROUND]);
+  eq(chaveDoCliente, "segredo-local", "o cliente recebe o segredo da edge fina, nunca a service role");
+});
+
+await t("86 9.0 modo local, o deep: local_scrape e local_batch sem creditos, claude_code_site_deep com US$ 0 e o equivalente; o upload recusado pelo cliente do leitor = o resumo vale SEM storage_prefix (markdown_falhou, provisorio ate a 10.0)", async () => {
+  const x = await umLocal(URL0, { etapa: "deep",
+    c4: () => ({ ...homeComLinks(["/servicos", "/sobre"]), headers: { "x-c4-cost": "0" } }),
+    lote: (b) => ({ linhas: [...b.urls.map((u) => linha(new URL(u).pathname, null, "0")), fimLote(b.urls.length, 0)] }),
+    ia: () => iaLocal(RESUMO_OK(), { ...USO_LOCAL, equivalente_api_usd: 0.081 }),
+    db: { upload: () => ({ message: "upload_recusado_no_leitor" }) } });
+  eq([x.r.body.aprofundados, x.r.body.markdown_falhou, x.res.desfecho, "storage_prefix" in x.res, x.res.modelo], [1, 1, "concluido", false, "claude-sonnet-5-5"]);
+  eq(x.custo.map((c) => [c.fonte, "creditos" in c, c.cost_usd ?? null, c.equivalente_api_usd ?? null]),
+     [["local_scrape", false, null, null], ["local_batch", false, null, null], ["claude_code_site_deep", false, 0, 0.081]]);
+});
+
+await t("87 9.0 modo local, falha fechada: sem CX_SITE_LOCAL_SECRET = secret_ausente (nomeado); o x-li-secret com o LI_PUSH_SECRET NAO abre; o poll sem round_id e recusado - tudo antes do banco e da rede; e a service role e as chaves da nuvem nao sao exigidas", async () => {
+  comoLocal(); ENV.delete("CX_SITE_LOCAL_SECRET");
+  makeDb(); let net = makeNet();
+  let r = await run({ action: "poll", round_id: ROUND }, HL);
+  eq([r.status, r.body.motivo, r.body.detalhe], [500, "secret_ausente", { segredo: "CX_SITE_LOCAL_SECRET" }]);
+  comoLocal();
+  r = await run({ action: "poll", round_id: ROUND }, { "x-li-secret": "s3cr3t" });
+  eq([r.status, r.body.motivo], [401, "nao_autorizado"], "o LI_PUSH_SECRET nao abre o leitor");
+  r = await run({ action: "poll", round_id: ROUND }, { "x-cx-site-local": "outro" });
+  eq([r.status, r.body.motivo], [401, "nao_autorizado"]);
+  r = await run({ action: "poll" }, HL);
+  eq([r.status, r.body.motivo], [400, "round_id_invalido"]);
+  eq([net.reqs.length, clientsCriados], [0, 0]);
+  comoLocal(); ENV.delete("SUPABASE_SERVICE_ROLE_KEY");
+  makeDb({ itens: [] }); net = makeNet();
+  r = await run({ action: "poll", round_id: ROUND }, HL);
+  eq([r.status, r.body.ok, clientsCriados, chaveDoCliente], [200, true, 1, "segredo-local"]);
+});
+
+await t("88 9.0 os codigos do servidor local: navegador quebrado, versao errada, servidor fora, pedido invalido e codigo DESCONHECIDO = CONFIGURACAO (para tudo, sem chamar a IA, com o que fazer); leitor_site_429 = passageiro (retentar, nunca bloqueado); leitor_destino_interno = fora_do_ar/destino_interno", async () => {
+  for (const cod of ["leitor_navegador_quebrado", "leitor_versao_errada", "leitor_servidor_fora", "leitor_pedido_invalido", "leitor_desconhecido_novo"]) {
+    const x = await umLocal(URL0, { c4: () => ({ status: 503, body: { ok: false, error: cod } }) });
+    eq([x.res, x.r.body.ok, x.r.body.parou_por, de(x.net, "openrouter.ai").length], [{ desfecho: "configuracao", motivo: cod }, false, cod, 0], cod);
+    ok(x.r.body.o_que_fazer, "o que fazer: " + cod);
+    eq(x.custo.map((c) => [c.fonte, c.motivo]), [["local_scrape", cod]]);
+  }
+  let x = await umLocal(URL0, { c4: () => ({ status: 429, body: { ok: false, error: "leitor_site_429" } }) });
+  eq([x.res, x.r.body.ok, x.r.body.retentar, x.r.body.parou_por], [{ desfecho: "retentar", motivo: "leitor_site_429" }, true, 1, null]);
+  x = await umLocal(URL0, { c4: () => ({ status: 403, body: { ok: false, error: "leitor_destino_interno" } }) });
+  eq([x.res.desfecho, x.res.situacao, x.res.motivo, de(x.net, "openrouter.ai").length], ["concluido", "fora_do_ar", "destino_interno", 0]);
+  // o motivo do provedor no modo local vira do leitor (o servidor caiu no meio: rede)
+  x = await umLocal(URL0, { c4: () => new Error("ECONNRESET") });
+  eq(x.res, { desfecho: "retentar", motivo: "leitor_rede" });
+});
+
+await t("89 9.0 os codigos do adaptador do claude -p: cota esgotada, sem login, ausente, saida ilegivel = CONFIGURACAO (o disjuntor: sem a 2a chamada, US$ 0); erro da API e silencio = passageiros; no modo local o silencio custa US$ 0 (nunca o teto estimado); codigo fora da lista segue a regra de hoje", async () => {
+  for (const cod of ["claude_cota_esgotada", "claude_sem_login", "claude_ausente", "claude_saida_ilegivel"]) {
+    const x = await umLocal(URL0, { ia: () => ({ status: 402, body: { error: { code: cod, message: cod } } }) });
+    eq([x.res, x.r.body.parou_por, de(x.net, "openrouter.ai").length], [{ desfecho: "configuracao", motivo: cod }, cod, 1], cod);
+    eq(x.custo.filter((c) => c.fonte === "claude_code_site_home").map((c) => [c.cost_usd, c.ok, c.motivo]), [[0, false, cod]]);
+    ok(x.r.body.o_que_fazer, "o que fazer: " + cod);
+  }
+  let x = await umLocal(URL0, { ia: () => ({ status: 503, body: { error: { code: "claude_erro_api", message: "x" } } }) });
+  eq([x.res, x.r.body.ok], [{ desfecho: "retentar", motivo: "claude_erro_api" }, true]);
+  x = await umLocal(URL0, { ia: () => "timeout" });
+  eq([x.res, x.custo.find((c) => c.fonte === "claude_code_site_home")?.cost_usd], [{ desfecho: "retentar", motivo: "claude_sem_resposta" }, 0]);
+  x = await umLocal(URL0, { ia: () => ({ status: 402, body: { error: { code: "claude_inventado", message: "x" } } }) });
+  eq([x.res, x.r.body.parou_por], [{ desfecho: "configuracao", motivo: "claude_sem_credito" }, "claude_sem_credito"]);
+});
+
+await t("90 9.0 a rede do leitor recusa o IP (Recusa, name DestinoInterno): no robots da origem = fora_do_ar/destino_interno SEM chamar o crawl4ai; num salto do endereco = o mesmo; no deep = falhou/destino_interno; a falha de rede comum NAO vira destino interno", async () => {
+  const recusa = () => Object.assign(new Error("destino_interno"), { name: "DestinoInterno" });
+  let x = await umLocal(URL0, { sites: { "www.empresa.com.br": () => recusa() } });
+  eq([x.res.desfecho, x.res.situacao, x.res.motivo, de(x.net, "api.crawl4ai.com").length, de(x.net, "openrouter.ai").length], ["concluido", "fora_do_ar", "destino_interno", 0, 0]);
+  x = await umLocal("https://a.com.br/", { sites: {
+    "a.com.br": (m, u) => u.pathname === "/robots.txt" ? { status: 404 } : { status: 302, headers: { location: "https://b.com.br/" } },
+    "b.com.br": () => recusa() } });
+  eq([x.res.situacao, x.res.motivo, de(x.net, "api.crawl4ai.com").length], ["fora_do_ar", "destino_interno", 0]);
+  // o DNS que muda entre o robots (publico) e o GET da pagina (interno): a recusa no GET do salto tambem fecha a empresa
+  x = await umLocal(URL0, { sites: { "www.empresa.com.br": (m, u) => u.pathname === "/robots.txt" ? { status: 404 } : recusa() } });
+  eq([x.res.situacao, x.res.motivo, de(x.net, "api.crawl4ai.com").length, de(x.net, "openrouter.ai").length], ["fora_do_ar", "destino_interno", 0, 0]);
+  x = await umLocal(URL0, { etapa: "deep", sites: { "www.empresa.com.br": () => recusa() } });
+  eq(x.res, { desfecho: "falhou", motivo: "destino_interno" });
+  x = await umLocal(URL0, { sites: { "www.empresa.com.br": (m, u) => u.pathname === "/robots.txt" ? { status: 404 } : new Error("ECONNRESET") } });
+  eq([x.res.situacao, x.res.motivo ?? null], ["lido", null]);
 });
 
 console.log(`\n${pass} de ${pass + fails.length} ok`);

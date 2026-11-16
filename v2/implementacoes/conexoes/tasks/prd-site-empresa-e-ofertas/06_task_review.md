@@ -202,7 +202,7 @@ portões humanos. Mas o M1 e o M2 precisam de correção antes da 9.0 (rede inte
 | `020`/`027` unit + mutantes (41/41, 36/36; 54/54, 59/59) | ✅ OK | 0 (faltam os casos novos do M2, naturais: são lacunas de código) |
 | `018`/`040`/`044` (ajustes) | ✅ OK | 0 |
 | `INTEGRACAO-site-6-0.md` | ⚠️ Problemas | 2 (M3: a escolha; m4: números e a omissão das 2 reprovações) |
-| `README.md` (CX-143…CX-153, Dívidas), `INDEX.md`, `conexoes/CLAUDE.md`, `techspec.md`, `tasks.md`, `07`–`09_task.md` | ⚠️ Problemas | 1 (M3: a herança da 9.0 não diz como medir para decidir) |
+| `README.md` (CX-143…CX-153, Dívidas), `INDEX.md`, `conexoes/CLAUDE.md`, `techspec.md`, `tasks.md`, `07`–`09_task.md` (a 9.0 de então é hoje a `13_task.md`) | ⚠️ Problemas | 1 (M3: a herança da 9.0 não diz como medir para decidir) |
 
 ## Problemas Encontrados
 
@@ -376,13 +376,13 @@ amostra, a M-a tem n = 3, e na redação da `038` as três versões passariam.**
    rótulos e metas, mas não a regra de escolha ("vale a que fechar as metas"). O registro em si é honesto (17:40:41, antes da 1ª
    nota, às 17:56:25).
 
-A `09_task.md` herda "a nota varia de uma medida para outra", e isso conta. Mas o README (CX-145), a `048e` e o registro
+A `09_task.md` (hoje `13_task.md`) herda "a nota varia de uma medida para outra", e isso conta. Mas o README (CX-145), a `048e` e o registro
 apresentam a v3 como "a que fechou as quatro metas", o que, com esses números, é um empate.
 
 *Correção sugerida.*
 
 - **Texto.** A `048e`, o CX-145 e o registro dizem "v3 provisória; empate técnico com a v5 dentro do ruído medido".
-- **Herança da 9.0 (`09_task.md`).** Antes de disparar, gravar a regra de escolha. Medir os candidatos (a v3 e a versão com
+- **Herança da 9.0 (`09_task.md`, hoje `13_task.md`).** Antes de disparar, gravar a regra de escolha. Medir os candidatos (a v3 e a versão com
   setor/porte determinísticos do M1) em **gente fora das 40**, com **2 amostras por pessoa**, e publicar a variação dentro da
   mesma pessoa. A conta: ~0,07 por 37 pessoas por amostra, então ~US$ 0,30 para 2 candidatos × 2 amostras × ~40 pessoas.
 - **A M-a volta a dizer de que lado está.** Ou "setor" (a `038`) ou "setor e porte" (a techspec), mas escrito antes e com n
@@ -590,7 +590,7 @@ A 8.0 deve medir antes do deploy e ter a pasta da CLI pronta se passar (decisão
 
    Medir de novo com as 4 mensagens da amostra (US$ ~0,10).
 3. **M3:** reescrever a justificativa da escolha (empate, v3 provisória) na `048e` (comentário), no CX-145 e no registro; e o
-   desenho de medida na `09_task.md`.
+   desenho de medida na `09_task.md` (hoje `13_task.md`).
 4. **m2:** os prompts nos eventos de lote, ou o congelamento na rodada; o prefixo por uso; os md5 dos vigentes na `049`.
 5. **m1:** decisão da dona sobre o teto por faixa; caso de M-b com sinal na 9.0.
 6. **m3, m5, m6:** projeção explícita no SQL; decidir "gancho" × "trecho do site"; barreira de código na justificativa.
@@ -648,7 +648,7 @@ byte a byte (`get_edge_function` salvo em arquivo e comparado em Python). Coube 
 |---|---|---|
 | **M1** — o porte pela faixa que só encosta no mínimo; a contagem escondida | `ob_cx_porte_alcanca(faixa, contagem, mínimo)` — a regra da coordenação, **isolada numa função** (com a contagem, o número decide; só a faixa: piso ≥ mínimo `sim`, topo < mínimo `nao`, a que encosta/atravessa `nao_da_para_saber`, neutro; sem dado `nao_da_para_saber`) — e `ob_cx_porte_minimo` (o do mercado; sem mercado, o menor). A pessoa ganha `porte_minimo` e `porte_alcanca`; a **nota v6** (da v3) lê o código e não interpreta faixa | `049` caso 13 (as faixas e contagens da tabela do M1 em fixture); **remedida** nas mesmas 37: os 6 do M1 foram de 72–89 para **40–48**; nenhum dos 10 com `nao` ≥ 70; M-a 3/3, M-b 14/14, 0 sem nota |
 | **M2** — paráfrase do fato e fato de 2021 aprovados na 3ª tentativa | (1) o redator **não recebe o `fato`** (o SQL já não o manda — `051` — e a edge usa `paraCopy`); (2) a **URL fora do lastro** (só o trecho) nas duas barreiras e no que os modelos veem; (3) **juiz estruturado** (`afirmacoes_empresa: [{afirmacao, trecho}]`, juiz v3) com o trecho conferido pela edge (`juiz_trecho_sem_lastro`); (4) a **3ª tentativa sem os ganchos**; (5) **`fato_datado`** (ano passado + palavra de novidade) na barreira e no texto do redator v3 | `020` 30 (X4), `027` 34 invertido, 36 (X1), 37, 39, 40, 41; mutantes; **remedida da copy**: 3 de 4 escritas, todas com lastro em UM trecho; a `3d97a40a` saiu **sem copy** (3× `termo_sem_lastro`) em vez de com o fato de 2021 |
-| **M3** — v3 × v5 dentro do ruído | registrado como **EMPATE** no `INTEGRACAO-site-6-0.md`, no README (CX-145) e no cabeçalho da `052` (o arquivo da `048e` não foi editado: o md5 dele é a prova de que é o aplicado); a `09_task.md` herda o desenho da medida (regra escrita antes, gente fora das 40, 2 amostras por pessoa, variação dentro da pessoa publicada, a M-a com a redação decidida) | os três textos; `09_task.md` |
+| **M3** — v3 × v5 dentro do ruído | registrado como **EMPATE** no `INTEGRACAO-site-6-0.md`, no README (CX-145) e no cabeçalho da `052` (o arquivo da `048e` não foi editado: o md5 dele é a prova de que é o aplicado); a `09_task.md` (hoje `13_task.md`) herda o desenho da medida (regra escrita antes, gente fora das 40, 2 amostras por pessoa, variação dentro da pessoa publicada, a M-a com a redação decidida) | os três textos; `09_task.md` (hoje `13_task.md`) |
 | **m1** — sinal pode levar acima de 70 quem está em faixa de falta de dado ou de um lado só | **registrado, sem código** — ponto aberto para a dona decidir na 9.0 com os números; a 9.0 herda um caso de M-b com sinal | `INTEGRACAO` (pergunta 4), README (Dívidas); na remedida, a `4d0f7c01` ficou em 48 |
 | **m2** — o ponteiro sem registro, sem amarração ao uso, texto vigente sem md5, `immutable` | (a) a edge manda `prompts` em cada resultado e os applies gravam os distintos no evento do lote (`ob_cx_prompts_do_lote`); (b) o id tem o **prefixo do uso** na edge; (c) a `049` prende o md5 do **texto** de cada vigente e confere prefixo e `stable`; (d) o ponteiro é `stable` | `049` 11 e 15; `020` 32–33; `027` 42; **ao vivo**: os 4 eventos `pontuacao_lote` da `46d046ef` com `[{score: ob_cx_score_v6, score_juiz: ob_cx_score_juiz_v2}]` |
 | **m3** — objetos crus ao redator | `ob_cx_site_da_pessoa` projeta as chaves (lista fechada = a do `paraLastro`); `ob_cx_provas` para evidências e ganchos | `049` caso 14 (o CHECK de hoje já recusa chave estranha; a projeção segura quando o esquema crescer) |

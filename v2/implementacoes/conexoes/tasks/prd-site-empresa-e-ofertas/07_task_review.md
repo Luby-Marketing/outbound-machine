@@ -424,7 +424,7 @@ prefixo `ob_cx_` mudou.
 | `021` (Node, contra o `index.ts` = v6 publicada) | — | — | **26/26**; mutantes **36/36** (1 novo) |
 | `028` (Node) | — | — | **13/13**; mutantes **18/18** (1 novo) |
 
-**O que a 8.0/9.0 herdam** — registrado nas seções "Herdado do review da 7.0" da [`08_task.md`](08_task.md) e da [`09_task.md`](09_task.md):
+**O que a 8.0/9.0 herdam** — registrado nas seções "Herdado do review da 7.0" da [`08_task.md`](08_task.md) e da [`09_task.md`](09_task.md) (hoje [`13_task.md`](13_task.md)):
 o Porte em `colunas_so_leitura` (a skill não trata como ajuste nem como erro), a frase da oferta desta análise, a confiança do concorrente
 só no Motivo, nenhuma migration de texto com efeito na meta, os dois ramos ainda não vistos em dado real, o cuidado de LGPD da ida e volta e
 a dívida aceita do bom alvo × versão. **Não foi feito:** a alternativa do M1 que mexeria nos applies vivos (`ro_diff` só em
