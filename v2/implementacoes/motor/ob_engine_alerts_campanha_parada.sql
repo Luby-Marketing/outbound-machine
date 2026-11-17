@@ -1,6 +1,9 @@
 -- =============================================================================
 -- ob_engine_alerts  |  ESPELHO VIVO do detector de saude do motor ob_*
---   17 condicoes. Ultima mudanca: tarefa 6.0 de prd-alertas-acionaveis - alertas_06_sonda_respostas
+--   17 condicoes. Ultima mudanca: alertas_13_ramo8_pendente_desde (17/11 18:47 UTC, migracao 20261117184737): o
+--   relogio do ramo 8 (campaign_stale) ganhou o piso "desde quando o pendente mais antigo do tipo esta pendente"
+--   (ob_motor_pendentes_por_tipo_desde); so o trecho $r8b$ trocado pelo $r8c$. Antes: tarefa 6.0 de
+--   prd-alertas-acionaveis - alertas_06_sonda_respostas
 --   (06/11 21:08 UTC): sairam os ramos 6 (webhook_silent:email_inbound) e 9 (resend_down), que liam o
 --   warmup_log parado desde 28/09; a sonda de respostas de e-mail foi para a fonte email
 --   (ob_email_health_alerts, chave email_respostas_mudas). Antes: tarefa 5.0 - alertas_05 (ramos 5, 8 e 14,
@@ -14,12 +17,14 @@
 --    (16 `\n  union all\n` = 17 ramos) e o md5 contra o banco antes de confiar.
 --
 -- file = DB: o CORPO abaixo (entre os marcadores) e byte-a-byte o `prosrc` vivo.
---    md5 do corpo: 85efb7fe788471b59bcbeeb408e77154 (39.519 caracteres)
+--    md5 do corpo: 95932fce92c9a1451dd9ed998cc3263b (40.197 caracteres)
 --    historico do corpo: b1671827 (14 cond.) -> b8a9f22c (032) -> 684c0890 (033, 18 cond.)
 --      -> e3d4dba6 (cold-call/014, ramo 19) -> 640a430e (alertas_05, ramos 5/8/14)
 --      -> 4274e8ef (alertas_05b, ramos 8 e 14: relogio e retencao por tipo de envio, review A1)
 --      -> 85efb7fe (alertas_06, sem os ramos 6 e 9: as 17 pecas restantes com o md5 de antes; reinserir os
 --         trechos $r6$/$r9$ de alertas_06_sonda_respostas.sql nas posicoes 6 e 9 devolve 4274e8ef).
+--      -> 95932fce (alertas_13, ramo 8 com piso "pendente desde"; trocar o $r8c$ pelo $r8b$ de
+--         alertas_13_ramo8_pendente_desde.sql devolve 85efb7fe - conferido no arquivo e no banco em 17/11).
 --    Os comentarios numerados dos ramos NAO foram renumerados (mudaria o md5 das pecas): a lista pula do 5
 --    para o 7 e do 8 para o 10. Rollback da 6.0: motor/alertas_06_rollback.sql.
 --    A 05b troca os trechos $r8a$/$r14a$ (os da 05) pelos $r8b$/$r14b$; prova reversa = 640a430e e as 16
@@ -156,10 +161,13 @@ as $function$
   -- 8) Campanha ativa sem envio por UMA JANELA de envio, POR TIPO de envio pendente - NOTIFICA
   --    Tarefa 5.0 de prd-alertas-acionaveis (RF-16, RF-17, RF-19), com o ajuste A1 do review (06/11):
   --    a) campanha 'active';
-  --    b) para cada TIPO com envio pendente (ob_motor_pendentes_por_tipo: e-mail, convite, mensagem/inmail,
+  --    b) para cada TIPO com envio pendente (ob_motor_pendentes_por_tipo_desde: e-mail, convite, mensagem/inmail,
   --       visita, curtida, comentario; fora as esperas legitimas do ob_tick), o relogio e o ultimo envio DAQUELE
   --       tipo (eventos de ob_motor_tipos_envio em ob_activities), com piso no desde do status 'active'
-  --       (ob_campaign_status_visto, que o reconcile v2 atualiza antes do detector);
+  --       (ob_campaign_status_visto, que o reconcile v2 atualiza antes do detector) e - alertas_13, 17/11 - piso
+  --       em desde quando o pendente MAIS ANTIGO daquele tipo esta pendente (aceite, fim da espera, carga, passo
+  --       anterior; nunca um reagendamento). Sem este piso, a campanha que passava semanas sem nada daquele tipo
+  --       abria no minuto em que o primeiro item vencia (Networking Rodrigo, 16/11 23:15 e 17/11 17:30);
   --    c) abre quando ALGUM tipo pendente passou >= ob_motor_limite_sem_envio(janela) horas de envio sem envio
   --       proprio (ob_motor_horas_envio_canal: e-mail na janela da campanha, LinkedIn na janela do mercado da
   --       conta; x dias UTC do tick). Um envio de OUTRO tipo nao zera o relogio: era o que fechava o laco de
@@ -174,14 +182,18 @@ as $function$
   join lateral (
     select string_agg(x.rotulo || ' (' || x.n || ' pendente(s), ' || floor(x.horas)::int
                         || 'h de janela de envio sem enviar, limite ' || trim_scale(x.limite) || 'h, '
-                        || case when x.ultimo is not null and x.ultimo >= coalesce(sv.desde, '-infinity'::timestamptz)
+                        || case when x.desde is not null and x.relogio = x.desde
+                                     and x.desde is distinct from x.ultimo
+                                     and x.desde is distinct from sv.desde
+                                then 'pendente desde '
+                                when x.ultimo is not null and x.ultimo >= coalesce(sv.desde, '-infinity'::timestamptz)
                                 then 'último em ' else 'ativa desde ' end
                         || to_char(x.relogio at time zone 'UTC', 'DD/MM HH24:MI') || ' UTC)',
                       '; ' order by x.ordem) as parados
       from (
-        select tp.rotulo, tp.ordem, p.n, u.ultimo, r.relogio, h.horas,
+        select tp.rotulo, tp.ordem, p.n, p.desde, u.ultimo, r.relogio, h.horas,
                public.ob_motor_limite_sem_envio(h.janela) as limite
-          from public.ob_motor_pendentes_por_tipo(c.id) p
+          from public.ob_motor_pendentes_por_tipo_desde(c.id) p
           join public.ob_motor_tipos_envio() tp on tp.familia = p.familia
           cross join lateral (
             select max(a.created_at) as ultimo
@@ -189,7 +201,7 @@ as $function$
              where a.campaign_id = c.id
                and a.event_type = any (tp.eventos)
           ) u
-          cross join lateral (select coalesce(greatest(u.ultimo, sv.desde), c.created_at) as relogio) r
+          cross join lateral (select coalesce(greatest(u.ultimo, sv.desde, p.desde), c.created_at) as relogio) r
           cross join lateral public.ob_motor_horas_envio_canal(c.id, tp.canal, r.relogio, now()) h
       ) x
      where x.horas >= x.limite
