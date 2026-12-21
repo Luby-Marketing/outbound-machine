@@ -19,6 +19,11 @@
 // validou o texto). Sao defesa em profundidade: um refactor futuro que leve a previa a um POST ou a
 // uma escrita bate nelas antes de sair. As travas que o fluxo ALCANCA (cache e li_outbox) tem
 // mutante abaixo.
+//
+// EQUIVALENTES REGISTRADOS DO BUGFIX invalid_recipient (#188, review M1): (1) trocar a guarda
+// `tried.some((r) => r.status === "failed")` por `true` so faz a consulta extra em todo preparo - o
+// resultado e o mesmo, porque sem `failed` nao ha linha com o `noop`; (2) tirar o `.eq("status",
+// "failed")` da consulta pelo mesmo motivo: so a transicao failed grava `noop=invalid_recipient`.
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -75,6 +80,35 @@ const MUTANTS = [
   ["contagem do 422 sem filtrar a classe (mutante D do review)",
     '.eq("payload->>engagement_id", row.id).eq("payload->>classe", "422_desconhecido")',
     '.eq("payload->>engagement_id", row.id)'],
+  // 2026-12-21 (bugfix invalid_recipient): 422 errors/invalid_recipient e do LEAD, nunca da conta.
+  ["invalid_recipient volta a ser 422 desconhecido (adia e trava as visitas da conta no dia)",
+    'if (leadFailure) return { ...base, origin: "lead", motive: leadFailure };',
+    ""],
+  ["classificador do lead aceita qualquer status com o type",
+    'if (status === 422 && type === "errors/invalid_recipient") return "invalid_recipient";',
+    'if (type === "errors/invalid_recipient") return "invalid_recipient";'],
+  ["invalid_recipient lido como falha de POST (reconcile e watch dariam o post por sumido)",
+    'if (status === 404 && type === "errors/resource_not_found") return "resource_not_found";',
+    'if (status === 404 && type === "errors/resource_not_found") return "resource_not_found";\n  if (status === 422 && type === "errors/invalid_recipient") return "invalid_recipient";'],
+  ["origem lead sem ramo proprio: cai no adiamento por conta",
+    'if (err.origin === "lead") {\n    // Perfil inalcancavel',
+    'if (false) {\n    // Perfil inalcancavel'],
+  ["visita com perfil inalcancavel vira failed (com noop) em vez de pulo",
+    '    if (row.action === "visit") return settle(exec, "skipped", profileNotFoundPatch(result));\n    return settle(exec, "failed", {\n      ...profileNotFoundPatch(result),',
+    '    return settle(exec, "failed", {\n      ...profileNotFoundPatch(result),'],
+  ["curtida/comentario com perfil inalcancavel sem noop (entra na taxa do alerta)",
+    "payload: { noop: err.motive, http: result.status, type: result.data?.type ?? null },",
+    "payload: { http: result.status, type: result.data?.type ?? null },"],
+  ["preparo: perfil inalcancavel na leitura vira no-op (preparo de novo para sempre)",
+    'if (err.origin === "post" || err.origin === "lead"\n',
+    'if (err.origin === "post"\n'],
+  // Review M1 do bugfix: o preparo encerra o passo de curtida/comentario que ja levou invalid_recipient.
+  ["review M1: preparo ignora a linha failed com noop invalid_recipient (outro post, IA e outra vaga do dia)",
+    'if (tried.some((r) => r.status === "failed") && await stepHasUnreachableLead(ctx, enrollmentId, stepId)) {',
+    "if (false) {"],
+  ["review M1: qualquer failed do passo encerra como perfil inalcancavel",
+    '.eq("payload->>noop", "invalid_recipient").limit(1)',
+    ".limit(1)"],
   ["timeout depois do POST vira requeue",
     'if (phase === "write" && row.action === "comment") {',
     "if (false) {"],

@@ -39,7 +39,7 @@ const STATUS_SQL_SUITE = join(HERE, "031_ob_li_engagement_status.test.sql");
 const UPDATE_BODIES = process.argv.includes("--atualizar-corpos");
 
 // Guarda de contagem (#48): placar que sai do que rodou esconde teste que sumiu.
-const ESPERADAS = 183;
+const ESPERADAS = 191;
 
 // ── 1. relogio fixo e Deno ---------------------------------------------------
 const clock = { now: Date.parse("2026-09-16T15:00:00.000Z") };
@@ -1696,6 +1696,101 @@ await t("112b visita com 4xx de type desconhecido duas vezes: requeue com trava 
   await callEdge({ action: "visit", engagement_id: q.id });
   eq([row(db, q.id).status, row(db, q.id).reason], ["failed", "li_engage:422_desconhecido"]);
   capture("visit_4xx_desconhecido_duas_vezes", q, calls, { status: "failed", eventos: ["li_engage_deferred", "li_engage_failed"], classe: "422_desconhecido", trava: true });
+});
+
+// 2026-12-21: o corpo REAL que a Unipile devolveu a visita em 11/12 e 15/12 (conta Y8rp...). Era
+// 422_desconhecido: adiava, travava as visitas da conta no dia e abria li_engage_error.
+const INVALID_RECIPIENT = { status: 422, type: "errors/invalid_recipient", title: "Recipient cannot be reached", detail: "Make sure that the recipient ID is valid and that the corresponding profile is not locked." };
+
+await t("112c 422 invalid_recipient e do LEAD: origem lead, sem classe de adiamento e sem grito; nao e falha de post", async () => {
+  const e = edge.classifyEngageError(422, INVALID_RECIPIENT);
+  eq([e.origin, e.deferClass, e.shout, e.motive], ["lead", null, false, "invalid_recipient"]);
+  eq(edge.classifyLeadFailure(422, INVALID_RECIPIENT), "invalid_recipient");
+  eq(edge.classifyLeadFailure(400, INVALID_RECIPIENT), null, "so o 422 com esse type");
+  eq(edge.classifyLeadFailure(422, { type: "errors/nunca_visto" }), null);
+  eq(edge.classifyPostFailure(422, INVALID_RECIPIENT), null, "reconcile e watch nao podem ler destinatario como post sumido");
+  eq(edge.classifyLiError(422, INVALID_RECIPIENT), "unknown", "a copia do classifyLiError nao mudou");
+});
+
+await t("112d visita com 422 invalid_recipient: skipped na 1a, sem li_engage_deferred, sem trava do dia, sem grito", async () => {
+  const q = queuedRow("visit");
+  const r = await run({ seed: seedDb({ engagements: [q] }), fetchCfg: { unipile: router({ profile: reply(422, INVALID_RECIPIENT) }) }, body: { action: "visit", engagement_id: q.id } });
+  const x = row(r.db, q.id);
+  eq([r.status, r.json.ok, x.status, x.family, x.reason], [200, true, "skipped", "nao_avaliavel", "li_engage:perfil_nao_encontrado"]);
+  eq([x.payload.http, x.payload.type], [422, "errors/invalid_recipient"]);
+  eq(transitions(r.calls), ["in_flight", "skipped"]);
+  eq(ledgerCalls(r.calls).some((a) => a.p_patch?.adiamento), false, "nenhum adiamento");
+  eq(r.db.ob_activities.map((a) => a.event_type), [], "nem li_engage_deferred nem li_engage_failed");
+  eq(r.db.li_sender_engagement_usage, [], "a cota do dia da visita nao foi esgotada");
+  eq(r.seen.unipile.length, 1, "uma chamada so: nao tenta de novo");
+  eq(LOGS.filter((l) => l.level === "error").length, 0, "nao grita");
+});
+
+await t("112e 422 de type desconhecido DE VERDADE na visita continua adiando com trava (decisao 5 intacta)", async () => {
+  const q = queuedRow("visit");
+  const r = await run({ seed: seedDb({ engagements: [q] }), fetchCfg: { unipile: router({ profile: reply(422, { ...INVALID_RECIPIENT, type: "errors/invalid_recipient_x" }) }) }, body: { action: "visit", engagement_id: q.id } });
+  eq([row(r.db, q.id).status, ledgerCalls(r.calls).at(-1).p_patch.adiamento.classe], ["queued", "422_desconhecido"]);
+  eq(r.db.ob_activities.map((a) => a.event_type), ["li_engage_deferred"]);
+  eq(r.db.li_sender_engagement_usage.map((u) => [u.action, u.reserved_count]), [["visit", 30]]);
+});
+
+await t("112f curtida e comentario com 422 invalid_recipient: failed com noop na 1a (fora da taxa do alerta), sem adiamento", async () => {
+  for (const [action, cfg] of [["like", { reaction: reply(422, INVALID_RECIPIENT) }], ["comment", { commentPost: reply(422, INVALID_RECIPIENT) }]]) {
+    const q = queuedRow(action);
+    const r = await run({ seed: seedDb({ engagements: [q] }), fetchCfg: { unipile: router(cfg) }, body: { action, engagement_id: q.id } });
+    const x = row(r.db, q.id);
+    eq([x.status, x.family, x.reason, x.payload.noop, x.payload.type], ["failed", "nao_avaliavel", "li_engage:perfil_nao_encontrado", "invalid_recipient", "errors/invalid_recipient"], action);
+    eq(ledgerCalls(r.calls).some((a) => a.p_patch?.adiamento), false, `${action}: nenhum adiamento`);
+    eq(r.db.ob_activities.map((a) => a.event_type), ["li_engage_failed"], action);
+    eq(r.db.li_sender_engagement_usage, [], `${action}: sem trava do dia`);
+  }
+});
+
+await t("112g preparo: lookup do perfil com 422 invalid_recipient pula o passo (antes: no-op e preparo de novo para sempre)", async () => {
+  const seed = seedDb({ outbox: { provider_id: null } });
+  const r = await run({ seed, fetchCfg: { unipile: router({ profile: reply(422, INVALID_RECIPIENT) }), llm: LLM_OK }, body: prepareBody(STEP_COMMENT) });
+  eq(r.db.ob_li_engagements.map((x) => [x.status, x.family, x.reason]), [["skipped", "nao_avaliavel", "li_engage:perfil_nao_encontrado"]]);
+  eq([r.seen.llm.length, r.db.ob_activities.length], [0, 0]);
+});
+
+await t("112h review m4: preparo com provider_id ja gravado e a LISTAGEM de posts com 422 invalid_recipient pula o passo", async () => {
+  const r = await run({ fetchCfg: { unipile: router({ postPages: [reply(422, INVALID_RECIPIENT)] }), llm: LLM_OK }, body: prepareBody(STEP_LIKE) });
+  eq(r.seen.unipile.map((c) => c.path), [`/users/${LEAD_PROVIDER}/posts`], "sem lookup: o provider_id veio do li_outbox");
+  eq(r.db.ob_li_engagements.map((x) => [x.status, x.family, x.reason]), [["skipped", "nao_avaliavel", "li_engage:perfil_nao_encontrado"]]);
+  eq([r.seen.llm.length, r.db.ob_activities.length], [0, 0]);
+});
+
+await t("112i review M1: curtida/comentario com 422 invalid_recipient e a leitura seguinte em 200: o preparo pula o passo sem ler, sem IA e sem novo post", async () => {
+  for (const [action, step, cfg] of [["like", STEP_LIKE, { reaction: reply(422, INVALID_RECIPIENT) }], ["comment", STEP_COMMENT, { commentPost: reply(422, INVALID_RECIPIENT) }]]) {
+    const q = queuedRow(action);
+    const { sb, db, calls } = makeDb(seedDb({ engagements: [q] }));
+    globalThis.__sb = sb;
+    installFetch({ unipile: router(cfg) });
+    await callEdge({ action, engagement_id: q.id });
+    eq([row(db, q.id).status, row(db, q.id).payload.noop], ["failed", "invalid_recipient"], action);
+    const rpcBefore = calls.rpc.length;
+    const seen = installFetch({ unipile: router({ posts: [rawPost({ n: "2", parsed_datetime: ago(2) })] }), llm: LLM_OK });
+    const out = await callEdge(prepareBody(step));
+    eq([out.status, out.json.status, out.json.reason], [200, "skipped", "li_engage:perfil_nao_encontrado"], action);
+    eq([seen.unipile.length, seen.llm.length], [0, 0], `${action}: nada lido do LinkedIn, nenhuma IA`);
+    const fresh = db.ob_li_engagements.filter((x) => x.id !== q.id);
+    eq(fresh.map((x) => [x.status, x.family, x.reason, x.payload.origem]), [["skipped", "nao_avaliavel", "li_engage:perfil_nao_encontrado", "invalid_recipient"]], action);
+    eq(calls.rpc.slice(rpcBefore).map((c) => c.name), ["ob_li_record_engagement"], `${action}: so o registro do pulo, nenhuma reserva`);
+    eq(db.li_sender_engagement_usage, [], `${action}: nenhuma vaga do dia`);
+  }
+});
+
+await t("112j a parada do M1 e so do invalid_recipient: outra falha de post no passo (invalid_post) segue para o proximo post", async () => {
+  const q = queuedRow("like");
+  const { sb, db } = makeDb(seedDb({ engagements: [q] }));
+  globalThis.__sb = sb;
+  installFetch({ unipile: router({ reaction: reply(422, { type: "errors/invalid_post", title: "Post cannot be found" }) }) });
+  await callEdge({ action: "like", engagement_id: q.id });
+  eq([row(db, q.id).status, row(db, q.id).payload.noop], ["failed", "invalid_post"]);
+  const seen = installFetch({ unipile: router({ posts: [rawPost({ n: "2", parsed_datetime: ago(2) })] }), llm: LLM_OK });
+  const out = await callEdge(prepareBody(STEP_LIKE));
+  eq(out.json.status, "ready");
+  ok(seen.unipile.length > 0, "listou os posts");
 });
 
 await t("113 curtida preparada com descarte da triagem do v1 e depois ready no segundo post", async () => {
