@@ -62,6 +62,13 @@
 // =============================================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+// v22 (21/12/2026) — tarefa 13.0 de prd-alertas-acionaveis, etapa B2 (13.4): callLlm passa a REGISTRAR cada chamada ao
+// OpenRouter em ob_ia_chamadas (bloco "IA registro" abaixo). Barreira, erros e decisoes nao mudam (toda falha continua
+// BarrierUnavailableError). ref_id = a matricula do prepare; o preview (somente leitura, RF-42) nao registra nada.
+// Rollback: index.v21.rollback.ts (o publicado ate 21/12).
+const EDGE_IA = "ob-li-engage";
+
+
 // --- limites ------------------------------------------------------------------
 const HTTP_TIMEOUT_MS = 20000;
 const LLM_TIMEOUT_MS = 30000;
@@ -734,6 +741,7 @@ type RunContext = {
   prompts: Map<string, LlmConfig>;
   action: string;
   readOnly: boolean;
+  iaRef?: string | null;   // v22: ref_id do registro de IA (a matricula do prepare)
 };
 
 type StepContext = {
@@ -808,7 +816,10 @@ async function unipileRequest(
 
 async function callLlm(ctx: RunContext, cfg: LlmConfig, vars: Record<string, string>, maxTokens: number): Promise<string> {
   const key = Deno.env.get("OPENROUTER_API_KEY");
-  if (!key) throw new BarrierUnavailableError("OPENROUTER_API_KEY ausente");
+  if (!key) {
+    if (!ctx.readOnly) registrarChamadaIA(ctx.sb, EDGE_IA, cfg.promptId, cfg.model, registroSemChamadaIA("secret_ausente"), null, ctx.iaRef ?? null);
+    throw new BarrierUnavailableError("OPENROUTER_API_KEY ausente");
+  }
   ctx.calls.llm++;
   let r: Response;
   try {
@@ -834,15 +845,29 @@ async function callLlm(ctx: RunContext, cfg: LlmConfig, vars: Record<string, str
   } catch (e) {
     // Timeout e rede sao transitorios: barreira indisponivel, nada gravado, e a 5.0
     // prepara de novo. So o NOME do erro sai.
+    if (!ctx.readOnly) registrarChamadaIA(ctx.sb, EDGE_IA, cfg.promptId, cfg.model, registroDaExcecaoIA(e), maxTokens, ctx.iaRef ?? null);
     throw new BarrierUnavailableError(`OpenRouter sem resposta (${cfg.promptId}): ${(e as Error)?.name ?? "erro"}`);
   }
-  if (!r.ok) throw new BarrierUnavailableError(`OpenRouter ${r.status} (${cfg.promptId})`);
+  if (!r.ok) {
+    // v22: le o corpo de erro (ja chegou; o timeout acima ainda vale) so para o registro, e lanca o MESMO erro de antes
+    if (!ctx.readOnly) {
+      let erroTexto = "";
+      try { erroTexto = await r.text(); } catch { erroTexto = ""; }
+      registrarRespostaIA(ctx.sb, EDGE_IA, cfg.promptId, cfg.model, r.status, erroTexto, r, maxTokens, ctx.iaRef ?? null);
+    }
+    throw new BarrierUnavailableError(`OpenRouter ${r.status} (${cfg.promptId})`);
+  }
+  // v22: r.text() + JSON.parse no lugar de r.json() (a mesma falha, se o corpo nao for JSON), para o registro ler o corpo
   let data: any;
+  let texto = "";
   try {
-    data = await r.json();
+    texto = await r.text();
+    data = JSON.parse(texto);
   } catch {
+    if (!ctx.readOnly) registrarRespostaIA(ctx.sb, EDGE_IA, cfg.promptId, cfg.model, r.status, texto, r, maxTokens, ctx.iaRef ?? null);
     throw new BarrierUnavailableError(`OpenRouter ${r.status} com corpo que nao e JSON (${cfg.promptId})`);
   }
+  if (!ctx.readOnly) registrarRespostaIA(ctx.sb, EDGE_IA, cfg.promptId, cfg.model, r.status, texto, r, maxTokens, ctx.iaRef ?? null);
   const choice = data?.choices?.[0];
   const content = String(choice?.message?.content ?? "");
   if (!content) {
@@ -1938,6 +1963,7 @@ type PrepareRun = {
 };
 
 async function handlePrepare(ctx: RunContext, enrollmentId: string, stepId: string): Promise<Response> {
+  ctx.iaRef = enrollmentId;
   const loaded = await loadStepContext(ctx, enrollmentId, stepId);
   if ("httpStatus" in loaded) return reply(ctx, { ok: false, action: "prepare", error: loaded.error }, loaded.httpStatus);
   if (loaded.action === "visit") return reply(ctx, { ok: false, action: "prepare", error: "visita_nao_tem_preparo" }, 409);
@@ -2532,5 +2558,163 @@ async function previewReadEnd(res: Response): Promise<PreviewLeadEnd> {
   if (res.status >= 500) return { kind: "parar", motivo: "erro_de_configuracao", http: body.http ?? null, erro: body.error ?? null };
   return { kind: "sem_exemplo", motivo: String(body.noop ?? body.error ?? "leitura_indisponivel") };
 }
+
+// ── IA registro: cada chamada ao OpenRouter em ob_ia_chamadas (tarefa 13.0 de prd-alertas-acionaveis, 13.4) ── inicio
+// Bloco IDENTICO em ob-eng-scan-posts, ob-li-engage e ob-cx-ai. O harness (fase2/edge-functions/openrouter-falhas-b2.harness.mjs)
+// recorta daqui ate "── IA registro: fim", confere que os tres batem e que classificarOpenRouter e os RE_* sao byte a byte
+// os do bloco comum da gen-li-copy/gen-email-copy (uma regra so para os avisos openrouter_*, que leem este registro).
+// SO REGISTRA: a classificacao e o comportamento da edge nao mudam. O codigo gravado e o da RPC ob_ia_chamada_registrar
+// (ob_ia_natureza), tirado da resposta crua: o HTTP (o do corpo, se vier), error.code, metadata.limit_source, Retry-After,
+// finish_reason e usage. message/metadata de texto sao lidos so para decidir e descartados; nada de prompt, post, perfil,
+// resposta ou dado de pessoa vai ao registro nem ao log (LGPD). acao = id do prompt; ref_id = o id da pessoa na fila (uuid).
+// Nao atrasa nem quebra a edge: a RPC sai sem await (EdgeRuntime.waitUntil segura o worker ate ela voltar); erro do supabase-js
+// ({data, error}, ele nao lanca) ou excecao viram uma linha de log so com codigos.
+const IA_TRANSITORIOS = new Set(["orcamento_em_voo", "limite_de_requisicoes", "provedor_fora", "tempo_esgotado", "falha_de_rede", "resposta_sem_campo"]);
+
+export function naturezaIA(codigo: string): string {
+  if (codigo === "ok") return "ok";
+  return IA_TRANSITORIOS.has(codigo) ? "transitorio" : "configuracao";
+}
+
+const RE_TOKEN = /^[A-Za-z0-9_.:-]{1,60}$/;
+function tokenOuNulo(v: unknown): string | null {
+  return typeof v === "string" && RE_TOKEN.test(v) ? v : null;
+}
+function inteiroOuNulo(v: unknown): number | null {
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null;
+}
+
+// Sinais lidos (so para decidir, nunca gravados): message, code/type em texto, e a presenca de reasons/flagged_input/patterns.
+const RE_CONTEUDO = /moderat|flagged|guardrail|polic|refus|block|injection|content|safety|violat|\[reasons\]/i;
+const RE_CONTA_403 = /api.?key|\bkey\b|credential|unauthori[sz]ed|permission|forbidden|revoked|disabled|deactivat|not allowed to use|management/i;
+const RE_POLITICA = /data.?(policy|collection)|privacy|zdr/i;
+const RE_PARAMETRO = /parameter|structured|response.?format|json.?schema|not a valid model|invalid model|model.{0,40}(not found|does not exist|not supported)|no endpoints found/i;
+
+export function classificarOpenRouter(status: number, erro: any, temRetryAfter: boolean): string {
+  const ls = typeof erro?.metadata?.limit_source === "string" ? erro.metadata.limit_source : null;
+  const sinal = [erro?.message, erro?.code, erro?.type, erro?.metadata?.reason].filter((x) => typeof x === "string").join(" ");
+  const meta = erro?.metadata && typeof erro.metadata === "object" ? erro.metadata : {};
+  const deConteudo = "reasons" in meta || "flagged_input" in meta || "patterns" in meta || RE_CONTEUDO.test(sinal);
+  if (status === 401) return "chave_recusada";
+  if (status === 402) {
+    if (ls === "openrouter_key_limit") return "limite_da_chave";
+    if (ls === "openrouter_in_flight_budget" && temRetryAfter) return "orcamento_em_voo";
+    return "sem_credito";
+  }
+  if (status === 403) {
+    if (ls === "openrouter_key_limit") return "limite_da_chave";
+    if (ls) return "orcamento";
+    if (deConteudo) return "pedido_recusado";            // texto de UMA pessoa: soma, nao freia
+    if (RE_CONTA_403.test(sinal)) return "chave_recusada";
+    return "pedido_recusado";                            // 403 sem sinal: na duvida soma (review M1)
+  }
+  if ((status === 400 || status === 404) && (RE_POLITICA.test(sinal) || RE_PARAMETRO.test(sinal))) return "modelo_indisponivel";
+  if (status === 404) return "modelo_indisponivel";
+  if (status === 408) return "tempo_esgotado";
+  if (status === 429) return "limite_de_requisicoes";
+  if (status === 503 && /routing requirements|no available model provider/i.test(sinal)) return "modelo_indisponivel";
+  if (status >= 500) return "provedor_fora";
+  if (status >= 400) return "pedido_recusado";
+  return "provedor_fora";
+}
+
+export type RegistroIA = {
+  codigo: string; http: number | null; limit_source: string | null; retry_after_s: number | null;
+  tokens_in: number | null; tokens_out: number | null; custo: number | null;
+};
+
+export function registroSemChamadaIA(codigo: string): RegistroIA {
+  return { codigo, http: null, limit_source: null, retry_after_s: null, tokens_in: null, tokens_out: null, custo: null };
+}
+
+// fetch que lancou: timeout (o AbortSignal.timeout da edge) ou rede. So o NOME do erro e lido.
+export function registroDaExcecaoIA(e: unknown): RegistroIA {
+  const nome = (e as { name?: string })?.name ?? "";
+  return registroSemChamadaIA(nome === "TimeoutError" || nome === "AbortError" ? "tempo_esgotado" : "falha_de_rede");
+}
+
+// A mesma leitura do chamarOpenRouter do bloco comum, sobre o corpo que a edge ja leu (o texto, ou o objeto se ela usou
+// r.json()): erro no topo ou em choices[0].error (mesmo com HTTP 200), finish_reason error/length e conteudo vazio. Conteudo
+// nao vazio = ok (o que a edge faz depois com ele - parse, barreira, juiz - e dela).
+export function registroDaRespostaIA(status: number, corpoOuTexto: unknown, retryAfter: string | null): RegistroIA {
+  const r = registroSemChamadaIA("ok");
+  r.http = status;
+  const ra = typeof retryAfter === "string" ? retryAfter.trim() : "";
+  r.retry_after_s = /^\d{1,6}$/.test(ra) ? Number(ra) : null;
+  let corpo: any = corpoOuTexto;
+  if (typeof corpoOuTexto === "string") {
+    try { corpo = JSON.parse(corpoOuTexto); } catch (_e) { corpo = null; } // nunca logar o erro do parse: o V8 cita a entrada
+  }
+  corpo = corpo && typeof corpo === "object" ? corpo : null;
+  const escolha = Array.isArray(corpo?.choices) ? corpo.choices[0] : null;
+  const fr = tokenOuNulo(escolha?.finish_reason);
+  const u = corpo?.usage;
+  r.tokens_in = inteiroOuNulo(u?.prompt_tokens);
+  r.tokens_out = inteiroOuNulo(u?.completion_tokens);
+  r.custo = typeof u?.cost === "number" && Number.isFinite(u.cost) && u.cost >= 0 ? u.cost : null;
+  const erro = corpo?.error ?? (escolha?.error && typeof escolha.error === "object" ? escolha.error : null);
+  if (status < 200 || status > 299 || erro) {
+    const codigoNoCorpo = Number(erro?.code);
+    const efetivo = Number.isInteger(codigoNoCorpo) && codigoNoCorpo >= 100 && codigoNoCorpo <= 599 ? codigoNoCorpo : status;
+    r.http = efetivo;
+    const ls = erro?.metadata?.limit_source;
+    r.limit_source = typeof ls === "string" && /^[a-z][a-z0-9_]{0,59}$/.test(ls) ? ls : null;
+    r.codigo = classificarOpenRouter(efetivo, erro, ra !== "");
+    return r;
+  }
+  if (fr === "error") { r.codigo = "provedor_fora"; return r; }
+  if (fr === "length") { r.codigo = "resposta_sem_campo"; return r; }
+  const content = escolha?.message?.content;
+  if (typeof content !== "string" || !content.trim()) r.codigo = "resposta_sem_campo";
+  return r;
+}
+
+const RE_IA_ACAO = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/;
+const RE_IA_MODELO = /^[A-Za-z0-9][A-Za-z0-9._:/@~+-]{0,119}$/;
+const RE_IA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Dispara e NAO espera: devolve a promessa (so para teste); quem chama ignora. Nunca lanca, nunca rejeita.
+export function registrarChamadaIA(sb: any, edge: string, acao: unknown, modelo: unknown, reg: RegistroIA, maxTokens: number | null, refId: unknown): Promise<void> {
+  const log = (erro: string) => console.error(`${edge} passo=registro_ia codigo=${reg.codigo} erro=${erro}`);
+  let pendente: Promise<void>;
+  try {
+    const p: Record<string, unknown> = { edge, codigo: reg.codigo, natureza: naturezaIA(reg.codigo) };
+    if (typeof acao === "string" && RE_IA_ACAO.test(acao)) p.acao = acao;
+    if (typeof modelo === "string" && RE_IA_MODELO.test(modelo)) p.modelo = modelo;
+    if (reg.http !== null) p.http = reg.http;
+    if (reg.limit_source) p.limit_source = reg.limit_source;
+    if (reg.retry_after_s !== null) p.retry_after_s = reg.retry_after_s;
+    if (reg.tokens_in !== null) p.tokens_in = reg.tokens_in;
+    if (reg.tokens_out !== null) p.tokens_out = reg.tokens_out;
+    if (reg.custo !== null) p.custo = reg.custo;
+    if (typeof maxTokens === "number" && Number.isInteger(maxTokens) && maxTokens > 0) p.max_tokens = maxTokens;
+    if (typeof refId === "string" && RE_IA_UUID.test(refId)) p.ref_id = refId;
+    pendente = Promise.resolve(sb.rpc("ob_ia_chamada_registrar", { p })).then(
+      (res: any) => { if (res?.error) log(tokenOuNulo(res.error.code) ?? "?"); },
+      () => log("excecao"),
+    );
+  } catch (_e) {
+    log("excecao");
+    pendente = Promise.resolve();
+  }
+  try {
+    const rt = (globalThis as any).EdgeRuntime;
+    if (rt && typeof rt.waitUntil === "function") rt.waitUntil(pendente);
+  } catch (_e) { /* sem waitUntil a promessa segue sozinha */ }
+  return pendente;
+}
+// Atalho que tambem nunca lanca: le a resposta que a edge ja leu (status, corpo/texto, Retry-After do Response) e registra.
+export function registrarRespostaIA(sb: any, edge: string, acao: unknown, modelo: unknown, status: number, corpoOuTexto: unknown, resp: unknown, maxTokens: number | null, refId: unknown): Promise<void> {
+  let reg: RegistroIA;
+  try {
+    let ra: string | null = null;
+    try { const v = (resp as any)?.headers?.get?.("retry-after"); ra = typeof v === "string" ? v : null; } catch (_e) { ra = null; }
+    reg = registroDaRespostaIA(status, corpoOuTexto, ra);
+  } catch (_e) {
+    reg = registroSemChamadaIA("resposta_sem_campo");
+  }
+  return registrarChamadaIA(sb, edge, acao, modelo, reg, maxTokens, refId);
+}
+// ── IA registro: fim
 
 Deno.serve(handler);

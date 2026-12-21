@@ -206,10 +206,16 @@ Both channels are in production against real prospects.
   `enabled=false` since 2026-09-28; re-create with `v2/implementacoes/motor/alertas_06c_rollback.sql`; its alert cron 37
   was removed on 2026-11-06).
 - **Health alerts** (since 2026-11-06, `motor/tasks/prd-alertas-acionaveis/`): one pipeline, cron 38 → edge
-  `ob-engine-alert` → two sources, `engine` (`ob_engine_alerts()`, 17 branches) and `email`
+  `ob-engine-alert` → two sources, `engine` (`ob_engine_alerts()`, 18 branches) and `email`
   (`ob_email_health_alerts()`: Resend-account bounce, per-campaign bounce by category, reply probe), plus the
   daily digest (cron 80) and the 10-min email hygiene (cron 127, dead-domain suppression). **Bounce never pauses
   a campaign any more** — the old `ob_bounce_guard*` crons are gone; a red alert is the request for a decision.
+  Since 2026-12-21 18:20 UTC (task 13.0, `alertas_14`–`14e`) `engine` has branch **20) OPENROUTER**
+  (`ob_openrouter_alerts()`: `openrouter_saldo` by days of spend with a US$ 5 floor, `openrouter_config:<code>` on the first
+  config failure — no credit, key, model — and `openrouter_sonda_parada`), fed by `ob_ia_chamadas` (every OpenRouter call
+  of the six engine edges, codes only, no lead text) and the hourly balance probe (cron 150 → edge `ob-ia-saldo` →
+  `ob_ia_saldo`); since the same day an account-side failure **no longer sends the person to `error`** (K13.2: `gen-li-copy` does
+  not count the attempt, `gen-email-copy` gives it back, 15-min brake) — the step waits and resumes when credit returns.
   ⚠️ `email_events` (what the bounce alerts read) is fed by an **external client** (`axios`,
   `rpc/ingest_email_event_v1`, Karime's own system), not by our `resend-webhook`; if it stops, the bounce alerts go
   blind **and** the hygiene (`ob_email_higiene_eventos_v2`) stops suppressing dead domains and alerting on spam

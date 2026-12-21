@@ -60,6 +60,16 @@
 // =============================================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+// v20 (21/12/2026) — tarefa 13.0 de prd-alertas-acionaveis, etapa B2 (13.4): a triagem passa a REGISTRAR cada chamada ao
+// OpenRouter em ob_ia_chamadas (bloco "IA registro" abaixo). A decisao nao muda: toda falha do LLM continua transitoria
+// (nada gravado, a proxima varredura tenta de novo). ref_id = ob_eng_targets.id; acao = eng-screen-post-v1.
+// Rollback: ob-eng-scan-posts.v19.rollback.ts (o publicado ate 21/12).
+// v21 (21/12/2026) — review B2, MI1: o log e o erro da triagem ilegivel nao citam mais a resposta do modelo (SyntaxError
+// vira "json_invalido"). Rollback: ob-eng-scan-posts.v20.rollback.ts.
+const EDGE_IA = "ob-eng-scan-posts";
+const SCREEN_MAX_TOKENS = 300;
+
+
 // --- limites de leitura -------------------------------------------------------
 // Listar posts consome quota de LEITURA da conta Unipile — a mesma conta que
 // manda convite de verdade em campanha ao vivo. O teto real e o next_poll_at
@@ -688,7 +698,7 @@ export async function handler(req: Request): Promise<Response> {
 
       let verdict: { safe: boolean; screen_reason: string | null; post_summary: string | null };
       try {
-        verdict = await screenPost(screen, p.text);
+        verdict = await screenPost(screen, p.text, sb, target_id);
         out.llm_calls++;
       } catch (e) {
         // >>> A DISTINCAO QUE O CLAUDE.md MANDA FAZER
@@ -699,8 +709,10 @@ export async function handler(req: Request): Promise<Response> {
         // dois bugs do poller IMAP. Nao grava nada: a proxima varredura tenta de
         // novo. E, ate la, o post nao vira candidato — falhar fechado.
         out.llm_errors++;
+        // v21 (review B2, MI1): o SyntaxError do JSON.parse/r.json() (V8) cita um TRECHO da resposta, que pode citar o
+        // post de um terceiro: sai so "json_invalido". As outras mensagens daqui sao frases fixas e podem sair.
         console.warn("ob-eng-scan-posts: triagem falhou (transitoria)", JSON.stringify({
-          routine_id, target_id, post_id: pid, error: String(e) }));
+          routine_id, target_id, post_id: pid, error: e instanceof SyntaxError ? "json_invalido" : String(e) }));
         continue;
       }
 
@@ -845,10 +857,15 @@ async function loadScreenPrompt(sb: any): Promise<{ prompt: string; model: strin
   };
 }
 
-async function screenPost(cfg: { prompt: string; model: string; temperature: number }, text: string) {
+async function screenPost(cfg: { prompt: string; model: string; temperature: number }, text: string, sb: any, refId: string) {
   const okey = Deno.env.get("OPENROUTER_API_KEY");
-  if (!okey) throw new Error("OPENROUTER_API_KEY ausente");
-  const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+  if (!okey) {
+    registrarChamadaIA(sb, EDGE_IA, SCREEN_PROMPT_ID, cfg.model, registroSemChamadaIA("secret_ausente"), null, refId);
+    throw new Error("OPENROUTER_API_KEY ausente");
+  }
+  let r: Response;
+  try {
+  r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${okey}`,
@@ -859,7 +876,7 @@ async function screenPost(cfg: { prompt: string; model: string; temperature: num
     body: JSON.stringify({
       model: cfg.model,
       temperature: cfg.temperature,
-      max_tokens: 300,
+      max_tokens: SCREEN_MAX_TOKENS,
       response_format: { type: "json_object" },
       // LGPD: publicacao de LinkedIn e dado pessoal de terceiro. "morre na edge"
       // so vale se o processador tambem nao guardar — data_collection:"deny" faz
@@ -869,21 +886,199 @@ async function screenPost(cfg: { prompt: string; model: string; temperature: num
     }),
     signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
   });
-  if (!r.ok) throw new Error(`OpenRouter ${r.status}`);
-  const data: any = await r.json();
+  } catch (e) {
+    registrarChamadaIA(sb, EDGE_IA, SCREEN_PROMPT_ID, cfg.model, registroDaExcecaoIA(e), SCREEN_MAX_TOKENS, refId);
+    throw e;
+  }
+  if (!r.ok) {
+    // v20: le o corpo de erro (ja chegou; o timeout acima ainda vale) so para o registro, e lanca o MESMO erro de antes
+    let erroCorpo: unknown = null;
+    try { erroCorpo = await r.json(); } catch (_e) { erroCorpo = null; }
+    registrarRespostaIA(sb, EDGE_IA, SCREEN_PROMPT_ID, cfg.model, r.status, erroCorpo, r, SCREEN_MAX_TOKENS, refId);
+    throw new Error(`OpenRouter ${r.status}`);
+  }
+  let data: any;
+  try {
+    data = await r.json();
+  } catch (e) {
+    registrarRespostaIA(sb, EDGE_IA, SCREEN_PROMPT_ID, cfg.model, r.status, null, r, SCREEN_MAX_TOKENS, refId);
+    throw e;   // o MESMO erro de antes (r.json() sem o try)
+  }
+  registrarRespostaIA(sb, EDGE_IA, SCREEN_PROMPT_ID, cfg.model, r.status, data, r, SCREEN_MAX_TOKENS, refId);
   const choice = data?.choices?.[0];
   const content = String(choice?.message?.content ?? "");
   try {
     return parseScreening(content);
   } catch (e) {
+    // v21 (review B2, MI1): o SyntaxError do JSON.parse cita um trecho da resposta (que pode citar o post): sai
+    // "json_invalido", como no callLlmJson do ob-li-engage. Os erros do parseScreening sao frases fixas (saem como antes).
+    const why = e instanceof SyntaxError ? "json_invalido" : String(e);
     // Diagnostico SEM o conteudo (LGPD): so a forma da resposta. Sem isso, um
     // "resposta do LLM sem JSON" nao diz se o modelo devolveu prosa, se estourou
     // o max_tokens em raciocinio, ou se o roteamento caiu num provedor que ignora
     // response_format. E o mesmo erro dos dois bugs do poller IMAP: falha sem
     // diagnostico vira dias de chute.
     throw new Error(`triagem ilegivel [finish=${choice?.finish_reason ?? "?"} chars=${content.length} `
-      + `choices=${data?.choices?.length ?? 0} provider=${data?.provider ?? "?"}]: ${String(e)}`);
+      + `choices=${data?.choices?.length ?? 0} provider=${data?.provider ?? "?"}]: ${why}`);
   }
 }
+
+// ── IA registro: cada chamada ao OpenRouter em ob_ia_chamadas (tarefa 13.0 de prd-alertas-acionaveis, 13.4) ── inicio
+// Bloco IDENTICO em ob-eng-scan-posts, ob-li-engage e ob-cx-ai. O harness (fase2/edge-functions/openrouter-falhas-b2.harness.mjs)
+// recorta daqui ate "── IA registro: fim", confere que os tres batem e que classificarOpenRouter e os RE_* sao byte a byte
+// os do bloco comum da gen-li-copy/gen-email-copy (uma regra so para os avisos openrouter_*, que leem este registro).
+// SO REGISTRA: a classificacao e o comportamento da edge nao mudam. O codigo gravado e o da RPC ob_ia_chamada_registrar
+// (ob_ia_natureza), tirado da resposta crua: o HTTP (o do corpo, se vier), error.code, metadata.limit_source, Retry-After,
+// finish_reason e usage. message/metadata de texto sao lidos so para decidir e descartados; nada de prompt, post, perfil,
+// resposta ou dado de pessoa vai ao registro nem ao log (LGPD). acao = id do prompt; ref_id = o id da pessoa na fila (uuid).
+// Nao atrasa nem quebra a edge: a RPC sai sem await (EdgeRuntime.waitUntil segura o worker ate ela voltar); erro do supabase-js
+// ({data, error}, ele nao lanca) ou excecao viram uma linha de log so com codigos.
+const IA_TRANSITORIOS = new Set(["orcamento_em_voo", "limite_de_requisicoes", "provedor_fora", "tempo_esgotado", "falha_de_rede", "resposta_sem_campo"]);
+
+export function naturezaIA(codigo: string): string {
+  if (codigo === "ok") return "ok";
+  return IA_TRANSITORIOS.has(codigo) ? "transitorio" : "configuracao";
+}
+
+const RE_TOKEN = /^[A-Za-z0-9_.:-]{1,60}$/;
+function tokenOuNulo(v: unknown): string | null {
+  return typeof v === "string" && RE_TOKEN.test(v) ? v : null;
+}
+function inteiroOuNulo(v: unknown): number | null {
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null;
+}
+
+// Sinais lidos (so para decidir, nunca gravados): message, code/type em texto, e a presenca de reasons/flagged_input/patterns.
+const RE_CONTEUDO = /moderat|flagged|guardrail|polic|refus|block|injection|content|safety|violat|\[reasons\]/i;
+const RE_CONTA_403 = /api.?key|\bkey\b|credential|unauthori[sz]ed|permission|forbidden|revoked|disabled|deactivat|not allowed to use|management/i;
+const RE_POLITICA = /data.?(policy|collection)|privacy|zdr/i;
+const RE_PARAMETRO = /parameter|structured|response.?format|json.?schema|not a valid model|invalid model|model.{0,40}(not found|does not exist|not supported)|no endpoints found/i;
+
+export function classificarOpenRouter(status: number, erro: any, temRetryAfter: boolean): string {
+  const ls = typeof erro?.metadata?.limit_source === "string" ? erro.metadata.limit_source : null;
+  const sinal = [erro?.message, erro?.code, erro?.type, erro?.metadata?.reason].filter((x) => typeof x === "string").join(" ");
+  const meta = erro?.metadata && typeof erro.metadata === "object" ? erro.metadata : {};
+  const deConteudo = "reasons" in meta || "flagged_input" in meta || "patterns" in meta || RE_CONTEUDO.test(sinal);
+  if (status === 401) return "chave_recusada";
+  if (status === 402) {
+    if (ls === "openrouter_key_limit") return "limite_da_chave";
+    if (ls === "openrouter_in_flight_budget" && temRetryAfter) return "orcamento_em_voo";
+    return "sem_credito";
+  }
+  if (status === 403) {
+    if (ls === "openrouter_key_limit") return "limite_da_chave";
+    if (ls) return "orcamento";
+    if (deConteudo) return "pedido_recusado";            // texto de UMA pessoa: soma, nao freia
+    if (RE_CONTA_403.test(sinal)) return "chave_recusada";
+    return "pedido_recusado";                            // 403 sem sinal: na duvida soma (review M1)
+  }
+  if ((status === 400 || status === 404) && (RE_POLITICA.test(sinal) || RE_PARAMETRO.test(sinal))) return "modelo_indisponivel";
+  if (status === 404) return "modelo_indisponivel";
+  if (status === 408) return "tempo_esgotado";
+  if (status === 429) return "limite_de_requisicoes";
+  if (status === 503 && /routing requirements|no available model provider/i.test(sinal)) return "modelo_indisponivel";
+  if (status >= 500) return "provedor_fora";
+  if (status >= 400) return "pedido_recusado";
+  return "provedor_fora";
+}
+
+export type RegistroIA = {
+  codigo: string; http: number | null; limit_source: string | null; retry_after_s: number | null;
+  tokens_in: number | null; tokens_out: number | null; custo: number | null;
+};
+
+export function registroSemChamadaIA(codigo: string): RegistroIA {
+  return { codigo, http: null, limit_source: null, retry_after_s: null, tokens_in: null, tokens_out: null, custo: null };
+}
+
+// fetch que lancou: timeout (o AbortSignal.timeout da edge) ou rede. So o NOME do erro e lido.
+export function registroDaExcecaoIA(e: unknown): RegistroIA {
+  const nome = (e as { name?: string })?.name ?? "";
+  return registroSemChamadaIA(nome === "TimeoutError" || nome === "AbortError" ? "tempo_esgotado" : "falha_de_rede");
+}
+
+// A mesma leitura do chamarOpenRouter do bloco comum, sobre o corpo que a edge ja leu (o texto, ou o objeto se ela usou
+// r.json()): erro no topo ou em choices[0].error (mesmo com HTTP 200), finish_reason error/length e conteudo vazio. Conteudo
+// nao vazio = ok (o que a edge faz depois com ele - parse, barreira, juiz - e dela).
+export function registroDaRespostaIA(status: number, corpoOuTexto: unknown, retryAfter: string | null): RegistroIA {
+  const r = registroSemChamadaIA("ok");
+  r.http = status;
+  const ra = typeof retryAfter === "string" ? retryAfter.trim() : "";
+  r.retry_after_s = /^\d{1,6}$/.test(ra) ? Number(ra) : null;
+  let corpo: any = corpoOuTexto;
+  if (typeof corpoOuTexto === "string") {
+    try { corpo = JSON.parse(corpoOuTexto); } catch (_e) { corpo = null; } // nunca logar o erro do parse: o V8 cita a entrada
+  }
+  corpo = corpo && typeof corpo === "object" ? corpo : null;
+  const escolha = Array.isArray(corpo?.choices) ? corpo.choices[0] : null;
+  const fr = tokenOuNulo(escolha?.finish_reason);
+  const u = corpo?.usage;
+  r.tokens_in = inteiroOuNulo(u?.prompt_tokens);
+  r.tokens_out = inteiroOuNulo(u?.completion_tokens);
+  r.custo = typeof u?.cost === "number" && Number.isFinite(u.cost) && u.cost >= 0 ? u.cost : null;
+  const erro = corpo?.error ?? (escolha?.error && typeof escolha.error === "object" ? escolha.error : null);
+  if (status < 200 || status > 299 || erro) {
+    const codigoNoCorpo = Number(erro?.code);
+    const efetivo = Number.isInteger(codigoNoCorpo) && codigoNoCorpo >= 100 && codigoNoCorpo <= 599 ? codigoNoCorpo : status;
+    r.http = efetivo;
+    const ls = erro?.metadata?.limit_source;
+    r.limit_source = typeof ls === "string" && /^[a-z][a-z0-9_]{0,59}$/.test(ls) ? ls : null;
+    r.codigo = classificarOpenRouter(efetivo, erro, ra !== "");
+    return r;
+  }
+  if (fr === "error") { r.codigo = "provedor_fora"; return r; }
+  if (fr === "length") { r.codigo = "resposta_sem_campo"; return r; }
+  const content = escolha?.message?.content;
+  if (typeof content !== "string" || !content.trim()) r.codigo = "resposta_sem_campo";
+  return r;
+}
+
+const RE_IA_ACAO = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/;
+const RE_IA_MODELO = /^[A-Za-z0-9][A-Za-z0-9._:/@~+-]{0,119}$/;
+const RE_IA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Dispara e NAO espera: devolve a promessa (so para teste); quem chama ignora. Nunca lanca, nunca rejeita.
+export function registrarChamadaIA(sb: any, edge: string, acao: unknown, modelo: unknown, reg: RegistroIA, maxTokens: number | null, refId: unknown): Promise<void> {
+  const log = (erro: string) => console.error(`${edge} passo=registro_ia codigo=${reg.codigo} erro=${erro}`);
+  let pendente: Promise<void>;
+  try {
+    const p: Record<string, unknown> = { edge, codigo: reg.codigo, natureza: naturezaIA(reg.codigo) };
+    if (typeof acao === "string" && RE_IA_ACAO.test(acao)) p.acao = acao;
+    if (typeof modelo === "string" && RE_IA_MODELO.test(modelo)) p.modelo = modelo;
+    if (reg.http !== null) p.http = reg.http;
+    if (reg.limit_source) p.limit_source = reg.limit_source;
+    if (reg.retry_after_s !== null) p.retry_after_s = reg.retry_after_s;
+    if (reg.tokens_in !== null) p.tokens_in = reg.tokens_in;
+    if (reg.tokens_out !== null) p.tokens_out = reg.tokens_out;
+    if (reg.custo !== null) p.custo = reg.custo;
+    if (typeof maxTokens === "number" && Number.isInteger(maxTokens) && maxTokens > 0) p.max_tokens = maxTokens;
+    if (typeof refId === "string" && RE_IA_UUID.test(refId)) p.ref_id = refId;
+    pendente = Promise.resolve(sb.rpc("ob_ia_chamada_registrar", { p })).then(
+      (res: any) => { if (res?.error) log(tokenOuNulo(res.error.code) ?? "?"); },
+      () => log("excecao"),
+    );
+  } catch (_e) {
+    log("excecao");
+    pendente = Promise.resolve();
+  }
+  try {
+    const rt = (globalThis as any).EdgeRuntime;
+    if (rt && typeof rt.waitUntil === "function") rt.waitUntil(pendente);
+  } catch (_e) { /* sem waitUntil a promessa segue sozinha */ }
+  return pendente;
+}
+// Atalho que tambem nunca lanca: le a resposta que a edge ja leu (status, corpo/texto, Retry-After do Response) e registra.
+export function registrarRespostaIA(sb: any, edge: string, acao: unknown, modelo: unknown, status: number, corpoOuTexto: unknown, resp: unknown, maxTokens: number | null, refId: unknown): Promise<void> {
+  let reg: RegistroIA;
+  try {
+    let ra: string | null = null;
+    try { const v = (resp as any)?.headers?.get?.("retry-after"); ra = typeof v === "string" ? v : null; } catch (_e) { ra = null; }
+    reg = registroDaRespostaIA(status, corpoOuTexto, ra);
+  } catch (_e) {
+    reg = registroSemChamadaIA("resposta_sem_campo");
+  }
+  return registrarChamadaIA(sb, edge, acao, modelo, reg, maxTokens, refId);
+}
+// ── IA registro: fim
 
 Deno.serve(handler);

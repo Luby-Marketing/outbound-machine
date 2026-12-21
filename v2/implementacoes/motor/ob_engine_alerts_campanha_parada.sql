@@ -1,6 +1,10 @@
 -- =============================================================================
 -- ob_engine_alerts  |  ESPELHO VIVO do detector de saude do motor ob_*
---   17 condicoes. Ultima mudanca: alertas_13_ramo8_pendente_desde (17/11 18:47 UTC, migracao 20261117184737): o
+--   18 pecas. Ultima mudanca: alertas_14c_openrouter_alertas (tarefa 13.0 de prd-alertas-acionaveis, 13.6; 21/12/2026,
+--   migracao 20261221182055): a peca "20) OPENROUTER" entrou ANTES do ramo 19 (cold call) e le
+--   ob_openrouter_alerts() (openrouter_saldo, openrouter_config:<codigo>, openrouter_sonda_parada); as 17 pecas de antes
+--   ficaram byte a byte (pecas 1-16 iguais, peca 18 = antiga 17). Antes: alertas_13_ramo8_pendente_desde (17/11 18:47
+--   UTC, migracao 20261117184737): o
 --   relogio do ramo 8 (campaign_stale) ganhou o piso "desde quando o pendente mais antigo do tipo esta pendente"
 --   (ob_motor_pendentes_por_tipo_desde); so o trecho $r8b$ trocado pelo $r8c$. Antes: tarefa 6.0 de
 --   prd-alertas-acionaveis - alertas_06_sonda_respostas
@@ -17,7 +21,7 @@
 --    (16 `\n  union all\n` = 17 ramos) e o md5 contra o banco antes de confiar.
 --
 -- file = DB: o CORPO abaixo (entre os marcadores) e byte-a-byte o `prosrc` vivo.
---    md5 do corpo: 95932fce92c9a1451dd9ed998cc3263b (40.197 caracteres)
+--    md5 do corpo: b6a79aace867cd33bf609561284f8f02 (40.612 caracteres; 18 pecas)
 --    historico do corpo: b1671827 (14 cond.) -> b8a9f22c (032) -> 684c0890 (033, 18 cond.)
 --      -> e3d4dba6 (cold-call/014, ramo 19) -> 640a430e (alertas_05, ramos 5/8/14)
 --      -> 4274e8ef (alertas_05b, ramos 8 e 14: relogio e retencao por tipo de envio, review A1)
@@ -25,6 +29,8 @@
 --         trechos $r6$/$r9$ de alertas_06_sonda_respostas.sql nas posicoes 6 e 9 devolve 4274e8ef).
 --      -> 95932fce (alertas_13, ramo 8 com piso "pendente desde"; trocar o $r8c$ pelo $r8b$ de
 --         alertas_13_ramo8_pendente_desde.sql devolve 85efb7fe - conferido no arquivo e no banco em 17/11).
+--      -> b6a79aac (alertas_14c, peca 20 do OpenRouter antes do ramo 19; tirar o trecho $p20$ de
+--         alertas_14c_openrouter_alertas_rollback.sql devolve 95932fce - conferido no arquivo e no banco em 21/12).
 --    Os comentarios numerados dos ramos NAO foram renumerados (mudaria o md5 das pecas): a lista pula do 5
 --    para o 7 e do 8 para o 10. Rollback da 6.0: motor/alertas_06_rollback.sql.
 --    A 05b troca os trechos $r8a$/$r14a$ (os da 05) pelos $r8b$/$r14b$; prova reversa = 640a430e e as 16
@@ -52,6 +58,11 @@
 --     17) li_comment_watch:<conta>       leitura das respostas parada - 4 sinais
 --     18) li_engage_sem_progresso:<camp> matricula em passo de curtir/comentar sem
 --                                        NENHUMA linha no ledger ha >3h, janela aberta
+--   OPENROUTER (20) ob_openrouter_alerts() (motor/alertas_14c_openrouter_alertas.sql) - no texto fica ANTES do 19:
+--     openrouter_saldo (🟡 < 7 dias de consumo; 🔴 < 2 dias ou < US$ 5), openrouter_config:<codigo> (🔴 na 1a falha
+--     de configuracao da conta/chave/modelo; pedido_recusado 🟡), openrouter_sonda_parada (🟡 3 h sem leitura boa).
+--     Regras ajustadas na alertas_14d (21/12, review B1) sem mudar este corpo: 🔴 pelo ritmo so com 3+ dias de
+--     leitura; openrouter_config aberta enquanto houver mensagem esperando; pedido_recusado a partir de 2 pessoas.
 --   COLD CALL (19) ob_cold_call_enrich_alerts() (cold-call/014) - nao tocar
 --
 -- TAREFA 5.0 (prd-alertas-acionaveis), o que mudou nos ramos 5, 8 e 14:
@@ -701,6 +712,11 @@ as $function$
                         where g.enrollment_id = en.id and g.step_id = en.current_step_id)
      group by c.id, c.name
   ) p
+  union all
+  -- =========================================================================
+  -- 20) OPENROUTER - saldo da conta, falha de configuracao da conta/chave/modelo e sonda de saldo parada - NOTIFICA
+  --     condicoes em ob_openrouter_alerts() (tarefa 13.0 de prd-alertas-acionaveis, 13.6), que nunca lanca
+  select o.alert_key, o.severity, o.title, o.detail, o.notify from public.ob_openrouter_alerts() o
   union all
   -- =========================================================================
   -- 19) COLD CALL - enriquecimento de telefone (pendente 48h, erro 2x, sem execucao) - NOTIFICA

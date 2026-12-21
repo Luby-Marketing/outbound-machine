@@ -1,0 +1,230 @@
+// v3/Unipile — gen-li-copy (step-aware) v29.
+//
+// v29 (24/08/2026) — TRAVA ANTI-FABRICACAO DO FECHO.
+// Problema medido na campanha Partner Network US: com profile_analysis ligado e SEM post
+// recente do prospect, o modelo inventava um fecho ("I noticed your recent post about X")
+// a partir do cargo e dos themes do digest, mesmo com o prompt proibindo explicitamente.
+// Numeros (gpt-4o-mini @0.6, casos sem post recente): prompt v4 fabricou 12 de 14;
+// prompt v5, com portao explicito e aviso de que themes nao sao posts, 6 de 17.
+// Trocar para gpt-4o zerou (0 de 12), mas o time optou por seguir no mini.
+// Nenhuma versao de PROMPT chegou a zero => o corte sai do modelo e vira regra de codigo.
+// ESCOPO ESTREITO: so age quando o toque REALMENTE rodou a analise de perfil E ela
+// AFIRMOU has_recent_post === false. Sem analise, ou com digest no formato antigo
+// (sem o campo), e' NO-OP. Ver o comentario na condicao antes de mexer nela.
+// NAO e' silencioso: o paragrafo descartado vai para li_outbox_steps.elementos_usados
+// (closing_stripped) e para a resposta HTTP.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+function j(o: unknown, status = 200): Response {
+  return new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
+}
+
+function parseLoose(raw: string): any {
+  const s = String(raw ?? "").replace(/```json|```/g, "").trim();
+  try { return JSON.parse(s); } catch (_e) { /* segue */ }
+  const start = s.indexOf("{");
+  if (start >= 0) {
+    let depth = 0, inStr = false, esc = false;
+    for (let k = start; k < s.length; k++) {
+      const ch = s[k];
+      if (inStr) {
+        if (esc) { esc = false; }
+        else if (ch.charCodeAt(0) === 92) { esc = true; }
+        else if (ch === '"') { inStr = false; }
+      } else if (ch === '"') { inStr = true; }
+      else if (ch === "{") { depth++; }
+      else if (ch === "}") { depth--; if (depth === 0) { try { return JSON.parse(s.slice(start, k + 1)); } catch (_e2) { break; } } }
+    }
+  }
+  return {};
+}
+
+// v29: o ULTIMO paragrafo parece um comentario sobre algo que a pessoa teria publicado?
+// Deliberadamente conservador: so casa quando o paragrafo ABRE com a forma tipica do fecho
+// fabricado, e nunca quando ele e' a frase de convite.
+const RE_COMENTARIO = /^(i\s+(noticed|saw|found|read|came across|enjoyed|loved)\b|your\s+(recent|post|insights?|article)\b|by the way\b|also,\s)/i;
+const RE_CONVITE = /(trade|exchange|share)\s+(some|a few)?\s*thoughts/i;
+
+function cortarFechoFabricado(texto: string): { corpo: string; cortado: string | null } {
+  const raw = String(texto ?? "").trimEnd();
+  const idx = Math.max(raw.lastIndexOf("\n\n"), raw.lastIndexOf("\n"));
+  if (idx <= 0) return { corpo: raw, cortado: null };           // paragrafo unico: nao mexe
+  const ultimo = raw.slice(idx).trim();
+  if (!ultimo || !RE_COMENTARIO.test(ultimo) || RE_CONVITE.test(ultimo)) {
+    return { corpo: raw, cortado: null };
+  }
+  const restante = raw.slice(0, idx).trimEnd();
+  if (!restante) return { corpo: raw, cortado: null };          // nunca devolve vazio
+  return { corpo: restante, cortado: ultimo };
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return j({ error: "method not allowed" }, 405);
+  const body = await req.json().catch(() => ({} as any));
+  if (!body.outbox_id) return j({ error: "outbox_id obrigatorio" }, 400);
+
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data: row } = await sb.from("li_outbox").select("*").eq("id", body.outbox_id).maybeSingle();
+  if (!row) return j({ error: "outbox_id nao encontrado" }, 404);
+  const stepNo = Number(body.step_no ?? row.current_step ?? 1);
+
+  try {
+    let market: string | null = null, campPv: string | null = null;
+    let inviteNoteMode = "none", genericNote: string | null = null;
+    if (row.campaign_id) {
+      const { data: c } = await sb.from("li_campaigns").select("prompt_version,market,invite_note_mode,generic_connection_note").eq("id", row.campaign_id).maybeSingle();
+      campPv = c?.prompt_version ?? null; market = c?.market ?? null;
+      inviteNoteMode = c?.invite_note_mode ?? "none"; genericNote = c?.generic_connection_note ?? null;
+    }
+    let action = "message", stepPv: string | null = null;
+    if (row.campaign_id) {
+      const { data: stp } = await sb.from("li_sequence_steps").select("action,prompt_version").eq("campaign_id", row.campaign_id).eq("step_no", stepNo).maybeSingle();
+      if (stp) { action = stp.action; stepPv = stp.prompt_version ?? null; }
+    }
+    if (!stepPv) {
+      const { data: os } = await sb.from("li_outbox_steps").select("action,prompt_version").eq("outbox_id", row.id).eq("step_no", stepNo).maybeSingle();
+      if (os) {
+        if (!row.campaign_id && os.action) action = os.action;
+        stepPv = os.prompt_version ?? stepPv;
+      }
+    }
+    const isInvite = action === "invite";
+    const version = stepPv ?? campPv ?? row.prompt_version ?? "li-offer-ai-v1";
+
+    const { data: pr } = await sb.from("prompts").select("id,prompt").eq("id", version).maybeSingle();
+    if (!pr) return j({ error: `prompt ${version} nao encontrado` }, 404);
+    const { data: cfg } = await sb.from("prompt_configs").select("*").eq("prompt_id", version).maybeSingle();
+    if (!cfg) return j({ error: `config do prompt ${version} nao encontrada (prompt_configs)` }, 404);
+
+    const vars: Record<string, string> = {};
+    let leadRow: any = {}, company: any = null;
+    const unipileProfile = (row.prompt_inputs as any)?.person ?? null;
+    const insights = (row.prompt_inputs as any)?.insights ?? null; // v28: digest da analise de perfil
+    if (row.person_id) {
+      const { data: p } = await sb.from("people").select("*").eq("id", row.person_id).maybeSingle();
+      if (p) {
+        if (p.company_id) {
+          const { data: t } = await sb.from("targets").select("name,industry,description,website_summary,target_audience,country,city").eq("id", p.company_id).maybeSingle();
+          company = t ?? null;
+        }
+        for (const [k, v] of Object.entries(p)) {
+          if (v !== null && (typeof v === "string" || typeof v === "number" || typeof v === "boolean")) vars[k] = String(v);
+        }
+        vars["company"] = company?.name ?? "";
+        if (vars["first_name"] != null) vars["firstName"] = vars["first_name"];
+        if (vars["last_name"] != null) vars["lastName"] = vars["last_name"];
+        if (vars["name"] != null) vars["fullName"] = vars["name"];
+        const { apollo_raw: _ignore, ...leadNoRaw } = p as any;
+        leadRow = leadNoRaw;
+      }
+    } else if (row.ob_enrollment_id) {
+      const { data: enr } = await sb.from("ob_enrollments").select("lead_id").eq("id", row.ob_enrollment_id).maybeSingle();
+      if (enr?.lead_id) {
+        const { data: l } = await sb.from("ob_leads").select("*").eq("id", enr.lead_id).maybeSingle();
+        if (l) {
+          const flat: Record<string, unknown> = {
+            first_name: l.first_name, last_name: l.last_name, email: l.email,
+            company: l.company, title: l.title, linkedin_url: l.linkedin_url,
+            ...(((l.variables as any) ?? {}) as Record<string, unknown>),
+          };
+          for (const [k, v] of Object.entries(flat)) {
+            if (v !== null && v !== undefined && (typeof v === "string" || typeof v === "number" || typeof v === "boolean")) vars[k] = String(v);
+          }
+          if (vars["first_name"] != null) vars["firstName"] = vars["first_name"];
+          if (vars["last_name"] != null) vars["lastName"] = vars["last_name"];
+          const full = [l.first_name, l.last_name].filter(Boolean).join(" ");
+          if (full) { vars["fullName"] = full; if (vars["name"] == null) vars["name"] = full; }
+          company = l.company ? { name: l.company } : null;
+          leadRow = flat;
+        }
+      }
+    }
+    const fill = (t: string | null) => (t ?? "").replace(/\{(\w+)\}/g, (_m, k) => vars[k] ?? "");
+    const language = row.language ?? (String(market).toLowerCase() === "br" ? "pt-BR" : "en-US");
+    const limit = isInvite ? (cfg.note_char_limit ?? 300) : (cfg.msg_char_limit ?? 500);
+    const temperature = (cfg.temperature ?? 0.7);
+
+    let bodyText = "", elementos: any = null, llmRaw: any = null, llmInput = "";
+
+    if (isInvite && inviteNoteMode === "none") {
+      bodyText = "";
+    } else if (isInvite && inviteNoteMode === "generic") {
+      bodyText = fill(genericNote);
+    } else if (cfg.mode === "template") {
+      bodyText = isInvite ? fill(cfg.template_note) : fill(cfg.template_message);
+    } else {
+      const okey = Deno.env.get("OPENROUTER_API_KEY");
+      if (!okey) return j({ error: "OPENROUTER_API_KEY ausente" }, 500);
+      let cvNotes: string | null = null;
+      if (leadRow.offer_candidate_id) {
+        const { data: oc } = await sb.from("offer_candidates").select("cv_notes").eq("id", leadRow.offer_candidate_id).maybeSingle();
+        cvNotes = oc?.cv_notes ?? null;
+      }
+      const personCtx = { ...leadRow, profile: unipileProfile, company };
+      const vagaCtx = { title: leadRow.offer_job_title, company: company?.name, industry: company?.industry, description: company?.description };
+      const cvCtx = { candidate: leadRow.offer_candidate_label, highlights: cvNotes, cv_url: leadRow.offer_cv_url };
+      llmInput = String(pr.prompt ?? "")
+        .replaceAll("{person}", JSON.stringify(personCtx))
+        .replaceAll("{lead}", JSON.stringify(personCtx))
+        .replaceAll("{vaga}", JSON.stringify(vagaCtx))
+        .replaceAll("{cv}", JSON.stringify(cvCtx))
+        .replaceAll("{company}", JSON.stringify(company ?? {}))
+        .replaceAll("{profile_insights}", JSON.stringify(insights ?? {})) // v28: digest da analise de perfil (no-op se o prompt nao citar)
+        .replaceAll("{language}", language)
+        .replaceAll("{note_limit}", String(cfg.note_char_limit))
+        .replaceAll("{msg_limit}", String(cfg.msg_char_limit))
+        .replaceAll("{char_limit}", String(limit));
+      const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${okey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: cfg.llm_model, temperature, messages: [{ role: "user", content: llmInput }] }),
+      });
+      llmRaw = await resp.json().catch(() => null);
+      const content = llmRaw?.choices?.[0]?.message?.content ?? "";
+      const parsed: any = parseLoose(content);
+      bodyText = isInvite ? (parsed.connection_note ?? "") : (parsed.first_message ?? parsed.message ?? "");
+      elementos = parsed.elementos_usados ?? null;
+      if (!bodyText) {
+        await sb.from("li_outbox_steps").update({ status: "failed", error_reason: "LLM sem campo util", llm_model: cfg.llm_model, llm_raw_output: llmRaw, updated_at: new Date().toISOString() }).eq("outbox_id", row.id).eq("step_no", stepNo);
+        await sb.from("li_outbox").update({ attempts: (row.attempts ?? 0) + 1, error_reason: "gen_copy: LLM sem saida util", locked_at: null }).eq("id", row.id);
+        return j({ error: "LLM sem saida util", sample: String(content).slice(0, 300) }, 422);
+      }
+    }
+
+    // ── v29: trava anti-fabricacao do fecho (ver cabecalho) ──
+    // ATENCAO na condicao: tem de ser `=== false`, NAO `!== true`.
+    // Digest no formato ANTIGO (anterior ao ob-profile-insights v3) nao tem has_recent_post.
+    // Com `!== true`, undefined passaria e a trava cortaria o fecho de campanhas que nunca
+    // pediram isso — havia 70 linhas assim na "IA Agentica - BR" e 1 na Talent Pool.
+    // Com `=== false`, so age quando a analise AFIRMOU que nao ha post recente.
+    let closingStripped: string | null = null;
+    if (cfg.mode === "ai" && !isInvite && insights && (insights as any).has_recent_post === false) {
+      const r = cortarFechoFabricado(bodyText);
+      bodyText = r.corpo;
+      closingStripped = r.cortado;
+    }
+
+    bodyText = String(bodyText).slice(0, limit);
+
+    await sb.from("li_outbox_steps").upsert({
+      outbox_id: row.id, step_no: stepNo, action, prompt_version: version,
+      status: "copy_ready", body_text: bodyText, char_count: bodyText.length,
+      llm_model: cfg.mode === "ai" ? cfg.llm_model : null,
+      llm_raw_output: cfg.mode === "ai" ? llmRaw : null,
+      elementos_usados: closingStripped ? { ...(elementos ?? {}), closing_stripped: closingStripped } : elementos,
+      prompt_inputs: { lead: leadRow, company, language, invite_note_mode: inviteNoteMode, action },
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "outbox_id,step_no" });
+
+    const mirror = isInvite
+      ? { connection_note: bodyText, char_count_note: bodyText.length }
+      : { first_message: bodyText, char_count_msg: bodyText.length };
+    await sb.from("li_outbox").update({ ...mirror, prompt_version: version, language, generated_at: new Date().toISOString(), locked_at: null }).eq("id", row.id);
+
+    return j({ ok: true, step_no: stepNo, action, mode: cfg.mode, version, temperature, body_text: bodyText, char_count: bodyText.length, closing_stripped: closingStripped });
+  } catch (e) {
+    await sb.from("li_outbox_steps").update({ status: "failed", error_reason: String(e), updated_at: new Date().toISOString() }).eq("outbox_id", row.id).eq("step_no", stepNo);
+    await sb.from("li_outbox").update({ error_reason: String(e), attempts: (row.attempts ?? 0) + 1, locked_at: null }).eq("id", row.id);
+    return j({ error: String(e) }, 500);
+  }
+});
