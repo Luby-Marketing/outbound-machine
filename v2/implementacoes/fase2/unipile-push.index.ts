@@ -36,6 +36,23 @@
 //   - lookup: resposta !ok (ex.: 422 perfil inacessivel) nao contava tentativa e gravava
 //     o corpo do ERRO em prompt_inputs.person. Agora so grava em sucesso e, em falha,
 //     aplica applyFailurePolicy -> attempts sobe e o backstop de 6 do ob_tick encerra.
+// v28 (21/12): 422 errors/invalid_recipient ("Recipient cannot be reached": id invalido ou perfil
+//   bloqueado) e do LEAD, nao da conta nem do envio. O classifyLiError dava `unknown` e o lead so
+//   saia pelo backstop de 6 do ob_tick, como li_max_attempts: 6 lookups seguidos em ~20 min
+//   (conta Y8rp..., 16/12 e 18/12), e no convite/mensagem cada nova tentativa reservaria outra ficha
+//   do balde da conta (ob_li_reserve_action). Agora, em lookup, invite e message/inmail:
+//   - 1a ocorrencia: caminho de hoje (attempts+1, nova tentativa no proximo ciclo), com a MARCA
+//     `<acao> 422 [invalid_recipient]` no error_reason da ficha;
+//   - 2a SEGUIDA (a ficha ja termina com a marca): encerra - li_outbox attempts=6 e a matricula vai
+//     a `error` com `li_<acao>_422_profile_unreachable` (o valor do lookup ja existia, gravado a mao
+//     na limpeza da Talent Pool de 11/11). Ver endUnreachableLead.
+//   - um SUCESSO entre as duas apaga a marca (clearLeadMark); outro erro a sobrescreve. Em ambos a
+//     contagem volta a zero. Por que a 2a e nao a 1a: 1 dos 26 lookups 422 desde a v27 resolveu no
+//     ciclo seguinte (Talent Pool, 24/11), com type desconhecido (#189).
+//   - diagnostico: o `[unknown]` passa a levar o type da Unipile (`[unknown:errors/xyz]`, so
+//     [a-z0-9_/.-], ate 60) - foi a falta dele que deixou o caso de 24/11 sem resposta.
+//   O classifyLiError ficou INTOCADO (copia identica na ob-li-engage e na ob-eng-scan-posts, #125):
+//   a regra mora no classifyLeadFailure, copia byte a byte do da ob-li-engage (#188).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 // =============================================================================
@@ -102,6 +119,21 @@ function classifyLiError(status: number, data: any): "transient" | "permanent" |
       || status === 429 || status >= 500) return "transient";
   return "unknown";
 }
+// v28: o DESTINATARIO nao e alcancavel (id invalido ou perfil bloqueado). E do LEAD: tentar de novo
+// da o mesmo 422. Copia BYTE A BYTE do classifyLeadFailure da ob-li-engage (#188) - o harness
+// unipile-push.unit.test.mjs compara as duas. So o 422 com esse type exato, nada mais.
+function classifyLeadFailure(status: number, data: any): string | null {
+  const type = String(data?.type ?? "").toLowerCase();
+  if (status === 422 && type === "errors/invalid_recipient") return "invalid_recipient";
+  return null;
+}
+// v28: o rotulo do `[unknown]` leva o type da Unipile, para o proximo 422 desconhecido nao ficar sem
+// diagnostico. E um codigo do provedor ("errors/<tipo>"), nao dado do lead; mesmo assim so passa
+// [a-z0-9_/.-] e no maximo 60 caracteres. Sem type, fica `unknown` como antes.
+function unknownLabel(data: any): string {
+  const type = String(data?.type ?? "").toLowerCase().replace(/[^a-z0-9_/.-]/g, "").slice(0, 60);
+  return type ? `unknown:${type}` : "unknown";
+}
 // v24: RF-15 — "sem acao nao e erro". Estas situacoes sao no-op REGISTRADO: entram no
 // ledger/evento e devolvem 200, para o ob_eng_tick nao contar falha nem parar a rotina.
 function reactionNoop(status: number, data: any): string | null {
@@ -149,8 +181,11 @@ Deno.serve(async (req: Request) => {
   if (!accountId) return j({ error: "sem account_id" }, 400);
   const stepNo = Number(body.step_no ?? row?.current_step ?? 1);
 
+  // v28 (review m1): o encerramento por lead inalcancavel ja gravou o seu enrollment_error, com o
+  // motivo; o generico do logOb seria o segundo evento do mesmo fato.
+  let leadEndLogged = false;
   async function logOb(act: string, ok: boolean, extId: string | null): Promise<void> {
-    if (!body.ob_enrollment_id) return;
+    if (!body.ob_enrollment_id || leadEndLogged) return;
     try {
       const { data: enr } = await sb.from("ob_enrollments").select("campaign_id, lead_id").eq("id", body.ob_enrollment_id).maybeSingle();
       const map: Record<string, string> = { lookup: "li_lookup_done", invite: "li_invite_sent", message: "li_message_sent", withdraw: "li_invite_withdrawn" };
@@ -205,10 +240,58 @@ Deno.serve(async (req: Request) => {
     return data ?? null;
   }
 
+  // v28: um sucesso do provedor apaga a marca do 1o invalid_recipient: a regra e "2 SEGUIDOS".
+  // So mexe no error_reason quando ele e a marca - os outros motivos ficam como sempre ficaram.
+  const clearLeadMark = (): Record<string, null> =>
+    (String(row?.error_reason ?? "").endsWith("[invalid_recipient]") ? { error_reason: null } : {});
+
+  // v28: lead inalcancavel na 2a resposta seguida (classifyLeadFailure) -> encerra, sem esperar o
+  // backstop de 6. Duas travas independentes, nesta ordem:
+  //   1) a ficha: attempts=6 e error_reason proprio. Se o passo 2 falhar, o backstop do ob_tick
+  //      encerra no proximo ciclo (como li_max_attempts) SEM chamar a Unipile de novo.
+  //   2) a matricula: `error` com motivo proprio, so se ainda estiver active/waiting - quem ja saiu
+  //      (respondeu, pausou, foi bloqueada) nao e sobrescrito - e um enrollment_error com o motivo.
+  //      O lookup do ob_tick nao manda ob_enrollment_id no corpo: a matricula vem da ficha.
+  // supabase-js NAO lanca em erro do PostgREST: cada passo confere `error` e loga so ids.
+  async function endUnreachableLead(kind: string, status: number, data: any, motive: string): Promise<void> {
+    const { error: loErr } = await sb.from("li_outbox")
+      .update({ error_reason: `${kind} ${status} [${motive}]`, attempts: 6, locked_at: null }).eq("id", row.id);
+    if (loErr) console.error(`unipile-push ${kind} ${motive}: li_outbox nao atualizada (outbox=${row.id}): ${loErr.message}`);
+    const enrId = body.ob_enrollment_id ?? row.ob_enrollment_id ?? null;
+    if (!enrId) return;
+    const reason = `li_${kind}_422_profile_unreachable`;
+    const { data: ended, error: enErr } = await sb.from("ob_enrollments")
+      .update({ status: "error", error_at: new Date().toISOString(), error_reason: reason, next_run_at: null })
+      .eq("id", enrId).in("status", ["active", "waiting"])
+      .select("id, lead_id, campaign_id, current_step_id");
+    if (enErr) {
+      console.error(`unipile-push ${kind} ${motive}: matricula nao encerrada (enrollment=${enrId}); o backstop do ob_tick encerra: ${enErr.message}`);
+      return;
+    }
+    const e = Array.isArray(ended) ? ended[0] : null;
+    if (!e) return;
+    const { error: actErr } = await sb.from("ob_activities").insert({
+      enrollment_id: e.id, lead_id: e.lead_id ?? null, campaign_id: e.campaign_id ?? null,
+      step_id: body.ob_step_id ?? e.current_step_id ?? null, channel: "linkedin",
+      event_type: "enrollment_error",
+      payload: { action: kind, ok: false, account: accountId, motivo: reason, http: status, type: String(data?.type ?? "") },
+    });
+    if (actErr) console.error(`unipile-push ${kind} ${motive}: atividade nao gravada (enrollment=${enrId}): ${actErr.message}`);
+    else leadEndLogged = true;
+  }
+
   async function applyFailurePolicy(kind: string, status: number, data: any): Promise<string> {
+    const leadFailure = classifyLeadFailure(status, data);
+    // 2a SEGUIDA: a ficha ainda tem a marca da 1a (um sucesso a apaga; outro erro a sobrescreve).
+    if (leadFailure && String(row.error_reason ?? "").endsWith(`[${leadFailure}]`)) {
+      await endUnreachableLead(kind, status, data, leadFailure);
+      return leadFailure;
+    }
     const cls = classifyLiError(status, data);
+    // 1a ocorrencia: caminho de hoje (cls = unknown -> attempts+1), mas com a marca no rotulo.
+    const label = leadFailure ?? (cls === "unknown" ? unknownLabel(data) : cls);
     const newAttempts = cls === "permanent" ? 6 : (row.attempts ?? 0) + 1;
-    await sb.from("li_outbox").update({ error_reason: `${kind} ${status} [${cls}]`, attempts: newAttempts, locked_at: null }).eq("id", row.id);
+    await sb.from("li_outbox").update({ error_reason: `${kind} ${status} [${label}]`, attempts: newAttempts, locked_at: null }).eq("id", row.id);
     if (cls === "transient" && body.ob_enrollment_id) {
       await sb.from("ob_enrollments").update({ next_run_at: new Date(Date.now() + 2 * 3600 * 1000).toISOString() }).eq("id", body.ob_enrollment_id);
     }
@@ -227,7 +310,7 @@ Deno.serve(async (req: Request) => {
           public_identifier: data.public_identifier ?? row.public_identifier,
           network_distance: data.network_distance ?? row.network_distance,
           prompt_inputs: { ...((row.prompt_inputs as any) ?? {}), person: data },
-          locked_at: null,
+          locked_at: null, ...clearLeadMark(),
         }).eq("id", row.id);
       } else if (row && !r.ok) {
         // v27: falha de lookup conta tentativa (antes: laco infinito, attempts sempre 0).
@@ -261,7 +344,7 @@ Deno.serve(async (req: Request) => {
       if (row) {
         if (r.ok) {
           await sb.from("li_outbox_steps").upsert({ outbox_id: row.id, step_no: stepNo, action: "invite", status: "sent", sent_at: nowIso, unipile_invite_id: data?.invitation_id ?? null, updated_at: nowIso }, { onConflict: "outbox_id,step_no" });
-          await sb.from("li_outbox").update({ status: "li_running", connection_sent_at: nowIso, unipile_invite_id: data?.invitation_id ?? null, provider_id: providerId, current_step: stepNo + 1, locked_at: null, updated_at: nowIso }).eq("id", row.id);
+          await sb.from("li_outbox").update({ status: "li_running", connection_sent_at: nowIso, unipile_invite_id: data?.invitation_id ?? null, provider_id: providerId, current_step: stepNo + 1, locked_at: null, updated_at: nowIso, ...clearLeadMark() }).eq("id", row.id);
           try {
             await sb.rpc("ingest_outbound_event", { event: {
               provider: "unipile", channel: "linkedin",
@@ -309,7 +392,7 @@ Deno.serve(async (req: Request) => {
       if (row) {
         if (r.ok) {
           await sb.from("li_outbox_steps").upsert({ outbox_id: row.id, step_no: stepNo, action: isInmail ? "inmail" : "message", status: "sent", sent_at: nowIso, unipile_message_id: data?.message_id ?? null, unipile_chat_id: chatId, updated_at: nowIso }, { onConflict: "outbox_id,step_no" });
-          await sb.from("li_outbox").update({ status: "li_running", unipile_chat_id: chatId ?? row.unipile_chat_id, msg1_sent_at: row.msg1_sent_at ?? nowIso, current_step: stepNo + 1, locked_at: null, updated_at: nowIso }).eq("id", row.id);
+          await sb.from("li_outbox").update({ status: "li_running", unipile_chat_id: chatId ?? row.unipile_chat_id, msg1_sent_at: row.msg1_sent_at ?? nowIso, current_step: stepNo + 1, locked_at: null, updated_at: nowIso, ...clearLeadMark() }).eq("id", row.id);
         } else {
           await sb.from("li_outbox_steps").upsert({ outbox_id: row.id, step_no: stepNo, action: isInmail ? "inmail" : "message", status: "failed", error_reason: `message ${r.status}: ${JSON.stringify(data).slice(0, 300)}`, updated_at: nowIso }, { onConflict: "outbox_id,step_no" });
           await applyFailurePolicy(isInmail ? "inmail" : "message", r.status, data);
