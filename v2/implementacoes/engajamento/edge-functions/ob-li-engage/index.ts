@@ -46,6 +46,14 @@
 // >>> FALHOU x ADIA (decisoes 4 e 5 de tasks.md, 2026-09-16)
 // A ORIGEM do erro decide a transicao, nas tres acoes:
 //   post (invalid_post, resource_not_found, fora da data)   -> failed com noop
+//   lead (422 invalid_recipient: perfil invalido/bloqueado)  -> visita: skipped perfil_nao_encontrado,
+//                                                              sem evento; curtida/comentario: failed
+//                                                              com noop (li_engage_failed fora da taxa
+//                                                              do alerta), e o preparo seguinte pula o
+//                                                              passo. Nas tres: SEM trava do dia, sem
+//                                                              li_engage_deferred, sem grito (2026-12-21:
+//                                                              era 422_desconhecido e parava as visitas
+//                                                              da conta no dia, #188)
 //   conta indisponivel (account_unavailable)                -> requeue + trava do dia
 //   conta recusou (429, 401/403, 4xx de type desconhecido)  -> requeue + trava do dia
 //   nao se sabe se saiu (timeout, rede, 5xx depois do POST)  -> uncertain (so comentario)
@@ -378,7 +386,7 @@ export function parseScreening(raw: string): { safe: boolean; screen_reason: str
 // Classificacao de erro: falhou x adia (decisoes 4 e 5)
 // -----------------------------------------------------------------------------
 export type DeferClass = "indisponivel" | "recusou" | "422_desconhecido";
-export type ErrorOrigin = "post" | "conta_indisponivel" | "conta_recusou" | "incerto";
+export type ErrorOrigin = "post" | "lead" | "conta_indisponivel" | "conta_recusou" | "incerto";
 export type EngageError = {
   origin: ErrorOrigin;
   deferClass: DeferClass | null;
@@ -393,6 +401,17 @@ export function classifyPostFailure(status: number, data: any): string | null {
   const type = String(data?.type ?? "").toLowerCase();
   if (status === 422 && type === "errors/invalid_post") return "invalid_post";
   if (status === 404 && type === "errors/resource_not_found") return "resource_not_found";
+  return null;
+}
+
+// O DESTINATARIO nao e alcancavel: id invalido ou perfil bloqueado. E propriedade do LEAD, e nao
+// da conta nem do post: nao adia, nao trava o dia, nao grita, e tentar de novo da o mesmo 422.
+// Visto na visita (2026-12-11 e 12-15): {"type":"errors/invalid_recipient","title":"Recipient
+// cannot be reached"}. Fora do classifyPostFailure de proposito: reconcile e watch leem o post
+// por ele, e um "destinatario" ali nao prova que o post sumiu. Fora do classifyLiError (#125).
+export function classifyLeadFailure(status: number, data: any): string | null {
+  const type = String(data?.type ?? "").toLowerCase();
+  if (status === 422 && type === "errors/invalid_recipient") return "invalid_recipient";
   return null;
 }
 
@@ -425,6 +444,8 @@ export function classifyEngageError(status: number, data: any): EngageError {
   const postFailure = classifyPostFailure(status, data);
   if (status === 0) return { ...base, origin: "incerto", motive: "rede_ou_timeout" };
   if (postFailure) return { ...base, origin: "post", motive: postFailure };
+  const leadFailure = classifyLeadFailure(status, data);
+  if (leadFailure) return { ...base, origin: "lead", motive: leadFailure };
   if (isAccountUnavailable(data)) {
     return { ...base, origin: "conta_indisponivel", deferClass: "indisponivel", motive: "account_unavailable" };
   }
@@ -1148,6 +1169,16 @@ async function settleProviderError(exec: Execution, result: ProviderResult, phas
   if (err.origin === "post") {
     if (row.action === "visit") return settle(exec, "skipped", profileNotFoundPatch(result));
     return settle(exec, "failed", postFailurePatch(err.motive, result.status, result.data));
+  }
+  if (err.origin === "lead") {
+    // Perfil inalcancavel: a visita e pulada como perfil inexistente; na curtida/comentario o post
+    // conta como tentado, com noop (fora da taxa do alerta), e o preparo seguinte pula o passo pelo
+    // `noop` desta linha (stepHasUnreachableLead), sem depender de a leitura dar o 422 de novo.
+    if (row.action === "visit") return settle(exec, "skipped", profileNotFoundPatch(result));
+    return settle(exec, "failed", {
+      ...profileNotFoundPatch(result),
+      payload: { noop: err.motive, http: result.status, type: result.data?.type ?? null },
+    });
   }
   if (err.origin === "incerto") {
     if (phase === "write" && row.action === "comment") {
@@ -1924,10 +1955,24 @@ async function handlePrepare(ctx: RunContext, enrollmentId: string, stepId: stri
   const configError = stepConfigError(loaded);
   if (configError) return recordStepSkip(ctx, base, "validacao", configError, {});
   const tried = stepRows.filter((r) => r.status === "discarded" || r.status === "failed");
+  // #188 (review M1): uma curtida/comentario DESTE passo ja levou 422 invalid_recipient. O perfil e
+  // inalcancavel, e a leitura dos posts pode continuar em 200: sem esta parada o passo escolheria
+  // outro post, pagaria triagem/redator/juiz e reservaria outra acao do dia ate o teto de 3. Pula
+  // como a visita. So consulta quando o passo tem `failed`.
+  if (tried.some((r) => r.status === "failed") && await stepHasUnreachableLead(ctx, enrollmentId, stepId)) {
+    return recordStepSkip(ctx, base, "nao_avaliavel", "li_engage:perfil_nao_encontrado", { origem: "invalid_recipient" });
+  }
   if (tried.length >= MAX_POSTS_TRIED_PER_STEP) {
     return recordStepSkip(ctx, base, "contexto_post", "li_engage:sem_post_elegivel", { tentados: tried.length });
   }
   return prepareWithPosts(ctx, loaded, base, tried);
+}
+
+async function stepHasUnreachableLead(ctx: RunContext, enrollmentId: string, stepId: string): Promise<boolean> {
+  const rows: any[] = must(await ctx.sb.from("ob_li_engagements").select("id")
+    .eq("enrollment_id", enrollmentId).eq("step_id", stepId).eq("status", "failed")
+    .eq("payload->>noop", "invalid_recipient").limit(1), "ob_li_engagements") ?? [];
+  return rows.length > 0;
 }
 
 // RF-38: sem idioma, nenhum texto e redigido e o passo e pulado. Sem fallback.
@@ -1990,12 +2035,14 @@ async function resolveProviderId(ctx: RunContext, sc: StepContext): Promise<stri
   return readFailure(ctx, result, "lookup");
 }
 
-// Erro numa LEITURA do preparo (ou da previa): nao ha linha para adiar. Perfil inexistente vira
-// pulo; chave global grita; o resto e no-op, e a 5.0 dispara o preparo de novo mais tarde.
+// Erro numa LEITURA do preparo (ou da previa): nao ha linha para adiar. Perfil inexistente ou
+// inalcancavel (invalid_recipient) vira pulo; chave global grita; o resto e no-op, e a 5.0
+// dispara o preparo de novo mais tarde.
 function readFailure(ctx: RunContext, result: ProviderResult, what: string): null | Response {
   const err = classifyEngageError(result.status, result.data);
   if (err.origin === "conta_indisponivel") return noop(ctx, ctx.action, `${what}_conta_indisponivel`, { http: result.status });
-  if (err.origin === "post" || (result.status === 404 && !isRouteNotFound(result.status, result.data))) return null;
+  if (err.origin === "post" || err.origin === "lead"
+      || (result.status === 404 && !isRouteNotFound(result.status, result.data))) return null;
   if (err.shout) {
     console.error(`ob-li-engage: ${ctx.action} ${what} ${result.status} (${err.motive}) - erro de CONFIGURACAO, nao deste lead`);
     return reply(ctx, { ok: false, action: ctx.action, error: shoutLabel(err.motive), http: result.status }, 502);

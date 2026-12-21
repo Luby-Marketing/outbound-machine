@@ -2071,6 +2071,7 @@ deixaria o passo adiando para sempre sobre um post que não existe.
 |---|---|---|
 | `422 errors/invalid_post` | o post não existe ou não é acessível | falha do post: tenta o próximo |
 | `404 errors/resource_not_found` (listar ou ler post) | recurso ausente | falha do post |
+| `422 errors/invalid_recipient` (`title` "Recipient cannot be reached") | o **perfil do lead** não é alcançável: id inválido ou perfil bloqueado (visto na visita em 11/12 e 15/12/2026) | falha do **lead**, nunca da conta (#188) |
 | `404 {message:"Cannot GET …"}`, **sem** `type` | a rota não existe (armadilha do #15) | erro de configuração, grita |
 
 A classificação por post fica numa função própria, fora do `classifyLiError`, para a equivalência com a `unipile-push`
@@ -2358,6 +2359,7 @@ engagement_id}`. **Nenhuma conta, perfil ou post vem do corpo**: tudo é lido do
 | Origem | Exemplos | Transição | Conta no alerta da 8.0? |
 |---|---|---|---|
 | **post** | `422 errors/invalid_post`, `404 errors/resource_not_found`, post fora da data na retentativa | `failed` com `payload.noop` e família `contexto_post` (visita: `skipped` `perfil_nao_encontrado`) | não |
+| **lead** (#188) | `422 errors/invalid_recipient` | visita: `skipped` `perfil_nao_encontrado` (família `nao_avaliavel`, `payload.type` diz qual); curtida/comentário: `failed` com `payload.noop=invalid_recipient` e o mesmo motivo, e o preparo seguinte pula o passo; leitura do preparo: pula o passo com `perfil_nao_encontrado`. **Sem** `adiamento`, sem trava do dia, sem grito | não |
 | **conta indisponível** | `disconnected`, `credentials_expired`, `unauthorized_account`, `account_mismatch` | `requeue` + `adiamento.classe=indisponivel` → trava do dia + evento | **não** (#93) |
 | **conta recusou** | 429, 401/403 (grita), 404 de rota (grita), 4xx de `type` desconhecido | `requeue` + `adiamento.classe=recusou` ou `422_desconhecido` → trava do dia + evento | **sim** |
 | **incerto** | timeout, rede, 5xx, 2xx sem `comment_id` **depois do POST de comentário** | `uncertain` (só comentário) | — |
@@ -3643,3 +3645,47 @@ o tráfego do motor. Quem diz se o passo deu certo é `ob_li_engagements`.
 (conta, ação), as 4 visitas saíram em ~22 min em vez dos 3 min de espaçamento, porque cada execução consegue no
 máximo **uma ação por conta e por tipo** e a matrícula adiada volta com jitter. A piloto inteira (4 pessoas ×
 3 passos) levou **~1h26**. É o número a usar para estimar quanto tempo uma campanha de engajamento leva.
+
+**188. `422 errors/invalid_recipient` é do LEAD: pula a visita, não adia nem trava a conta** (bugfix de
+2026-12-21, ficha `tasks/prd-comentarios-linkedin/bugfix_invalid_recipient.md`). Em 11/12 e 15/12/2026 a Unipile
+respondeu a uma **visita** da conta `Y8rpPa1ITSiXbNEg812hpg` com `422 {type:"errors/invalid_recipient", title:"Recipient
+cannot be reached", detail:"Make sure that the recipient ID is valid and that the corresponding profile is not
+locked."}`. O `type` não estava no contrato (#125) e caiu no 4xx desconhecido da decisão 5: `requeue` + trava do dia
+da visita na conta + `li_engage_error` com "A CONTA RECUSOU" e "RESPOSTA NOVA DA UNIPILE"; no dia útil seguinte, a
+mesma visita deu o mesmo 422 e virou `failed` `li_engage:422_desconhecido`. A conta parou de visitar às 15:37 e às
+15:05 UTC (14 visitas num dia de ~30), e o alerta fechou "sem prova de solução". Foram os **dois únicos** adiamentos
+`422_desconhecido` do histórico — e o erro era do perfil, não da conta.
+- **Classificação:** `classifyLeadFailure` (status 422 **e** esse `type`, nada mais) → origem `lead` no
+  `classifyEngageError`, sem `deferClass` e sem grito. Fica fora do `classifyPostFailure`, porque o `reconcile` e a
+  `watch` o usam para decidir "o post sumiu", e fora do `classifyLiError`, cuja cópia segue idêntica à da
+  `unipile-push` (#125, asserção 107).
+- **Visita:** `skipped` com `profileNotFoundPatch` — família `nao_avaliavel`, motivo `li_engage:perfil_nao_encontrado`,
+  `payload {http:422, type:"errors/invalid_recipient"}` —, o mesmo destino do `404 resource_not_found`. O motivo é o
+  existente de propósito: a base do plugin já o traduz ("não consegui abrir o perfil dessa pessoa", que é o que
+  aconteceu), e um motivo novo sem tradução repetiria o BUG-06. Quem precisa separar os dois lê `payload.type`.
+  `skipped` e não `failed`: a 5.0 pula o passo nos dois casos (linhas 3 e 3b do #144), mas `skipped` não grava evento
+  e fica fora do `li_engage_error` por construção. **A visita pulada consome 1 das 30 visitas do dia da conta**, como
+  o 404 de perfil inexistente já consumia: a reserva (`ob_li_reserve_engagement`) acontece antes do disparo e só cresce,
+  e a Unipile foi de fato chamada. O "usado" do status mostra isso.
+- **Curtida e comentário** (o `type` nunca apareceu neles; a regra é a mesma por ser do lead): `failed` com
+  `payload.noop = invalid_recipient` e o mesmo motivo/família. O `noop` tira o evento (`li_engage_failed`) da taxa do
+  alerta (#93). **O preparo seguinte do mesmo passo pula o passo** (`skipped` `perfil_nao_encontrado`, `payload.origem
+  = invalid_recipient`) ao achar essa linha (`stepHasUnreachableLead`), **antes** de ler o LinkedIn: sem listar posts,
+  sem IA e sem outra reserva de ação. Sem isso (review M1), com a leitura de posts ainda em 200, o passo escolheria
+  outro post e gastaria triagem, redator, juiz e mais uma vaga do dia, até o teto de 3 posts tentados. A consulta só
+  roda quando o passo já tem linha `failed`, e só a `noop=invalid_recipient` encerra: um `invalid_post` segue para o
+  próximo post como antes.
+- **Leitura do preparo** (`readFailure`): origem `lead` vira pulo `perfil_nao_encontrado`, como o 404 — tanto no
+  lookup do perfil quanto na listagem de posts. Antes era no-op `lookup_indisponivel`/`posts_indisponivel`, e a 5.0
+  dispararia o preparo de novo, reservando leitura a cada vez. A **prévia** (`preview`) usa o mesmo `readFailure`: o
+  lead passa a sair como `sem_exemplo` `perfil_nao_encontrado` em vez de `lookup_indisponivel`. `reconcile` e `watch`
+  não mudam (só leem `shout` e `limite_429`, e a origem `lead` não grita, como a antiga classe).
+- **Alerta `li_engage_error`:** nada mudou no detector. Ele conta `li_engage_failed` sem `noop` e
+  `li_engage_deferred` com `conta_recusou`; o `invalid_recipient` não gera nenhum dos dois. Visita pulada também não
+  entra no denominador (só `li_profile_visited`/`li_post_liked`/`li_post_commented` entram). O "RESPOSTA NOVA DA
+  UNIPILE" continua abrindo na 1ª ocorrência para qualquer **outro** 4xx de `type` desconhecido.
+- **Fora do escopo, registrado:** o **convite** do mesmo lead falhou depois por `li_max_attempts` na `unipile-push`,
+  onde o `classifyLiError` dá `unknown` para esse `type`. Mudar lá é outra edge e outra decisão.
+- Prova: Node `ob-li-engage` **191/191** (112c–112j novas; 6 delas reprovam contra o código antigo, a 112e e a
+  112j passam nos dois de propósito) e **90/90** mutantes (+9). Rollback: `edge-functions/ob-li-engage/index.v20.rollback.ts` (md5 `da22f879…`, a versão 20 da
+  plataforma).
