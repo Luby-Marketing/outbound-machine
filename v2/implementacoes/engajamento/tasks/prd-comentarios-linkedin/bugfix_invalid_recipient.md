@@ -152,6 +152,9 @@ nem cron.
 - **O convite do mesmo lead** (`unipile-push`): lá o `classifyLiError` dá `unknown` para `invalid_recipient` e a linha
   só termina em `li_max_attempts`. Mudar exige mexer nas duas cópias do `classifyLiError` (a equivalência é presa pela
   asserção 107) — outra edge e outra decisão.
+  → **Feito depois, em 21/12** (contrato #189, `fase2/bugfix_unipile_push_invalid_recipient.md`): o 422 vinha do
+  **lookup**, e a regra (encerrar no 2º erro seguido, decisão da dona depois do review) entrou só na `unipile-push`,
+  sem tocar o `classifyLiError`.
 - **As duas linhas já `failed` de 11/12 e 15/12** ficam como estão: as duas matrículas já saíram do passo de visita
   e estão em `error` (conferido em 21/12), o que bate com o convite em `li_max_attempts`.
 

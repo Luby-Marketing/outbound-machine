@@ -340,3 +340,13 @@ confere) ao ligar a chave.
    - resumo diário nos dias úteis às 9h05 de Brasília com o que está aberto há mais de 3 dias.
    Para a skill: **nunca diga à usuária que o motor pausou uma campanha por bounce** — desde 06/11 ele só avisa;
    pausar é decisão dela. E-mail de lead nunca aparece nesses avisos (nome de campanha e caixa de envio, sim).
+15. **Por que um lead saiu da cadência do LinkedIn: o `error_reason` da matrícula** (o status da campanha mostra o
+   valor cru, `SELECT status, error_reason, count(*)` — traduza sempre, nunca imprima o nome técnico):
+   | `status` / `error_reason` | o que dizer |
+   |---|---|
+   | `error` / `li_lookup_422_profile_unreachable` · `li_invite_…` · `li_message_…` · `li_inmail_…` (`_422_profile_unreachable`) | "o LinkedIn não deixa essa conta alcançar o perfil dessa pessoa (perfil inexistente ou bloqueado), e o motor parou de tentar" — a palavra do meio diz em que etapa: abrir o perfil, convite, mensagem, InMail |
+   | `error` / `li_max_attempts` | "o envio falhou 6 vezes e o motor desistiu desse lead" |
+   | `expired` / `invite_not_accepted_30d` | "o convite ficou 30 dias sem aceite e foi retirado" |
+   | `paused_sender` / `linkedin_sender_inactive` | "a conta de envio dessa pessoa foi desligada; ela volta sozinha quando a conta religar" |
+   O primeiro grupo existe desde o bugfix #189 da edge `unipile-push` (em vigor quando ela for publicada; até lá esses
+   leads saem como `li_max_attempts`). Não é erro da conta: só aquele lead é encerrado; os outros da mesma conta seguem.

@@ -3686,6 +3686,40 @@ mesma visita deu o mesmo 422 e virou `failed` `li_engage:422_desconhecido`. A co
   UNIPILE" continua abrindo na 1ª ocorrência para qualquer **outro** 4xx de `type` desconhecido.
 - **Fora do escopo, registrado:** o **convite** do mesmo lead falhou depois por `li_max_attempts` na `unipile-push`,
   onde o `classifyLiError` dá `unknown` para esse `type`. Mudar lá é outra edge e outra decisão.
+  **Resolvido no #189** (a `unipile-push` ganhou a mesma regra, sem tocar o `classifyLiError`).
 - Prova: Node `ob-li-engage` **191/191** (112c–112j novas; 6 delas reprovam contra o código antigo, a 112e e a
   112j passam nos dois de propósito) e **90/90** mutantes (+9). Rollback: `edge-functions/ob-li-engage/index.v20.rollback.ts` (md5 `da22f879…`, a versão 20 da
   plataforma).
+
+**189. `422 errors/invalid_recipient` também é do LEAD na `unipile-push`: no lookup, no convite e na mensagem, o 2º
+erro SEGUIDO encerra a matrícula** (bugfix de 2026-12-21, ficha `fase2/bugfix_unipile_push_invalid_recipient.md`, com o
+review ao lado; marco v28 da edge, **pronto e NÃO publicado**). Os dois leads do #188 chegaram ao convite e terminaram em
+`li_max_attempts`. Medido: o 422 veio do **lookup** do perfil (ficha com `network_distance` nulo, nenhum passo postado),
+**6 lookups por lead** em ~20 min (16/12 e 18/12), **0 fichas** do balde e 0 cota (o lookup vem antes do
+`ob_li_reserve_action`).
+- **Histórico, sem viés (review M1):** as 28 fichas de antes da v27 com o corpo `invalid_recipient` são, por construção,
+  as que nunca resolveram (um lookup bem-sucedido sobrescrevia o corpo) — mostram só que, quando persiste, persiste
+  (mediana 56 dias). A amostra sem viés é a de depois da v27: **26** lookups 422, **25** terminaram em `li_max_attempts`
+  (≈125 lookups inúteis) e **1** (Talent Pool, 24/11) resolveu no ciclo seguinte, com `type` irrecuperável. **Por isso a
+  dona escolheu encerrar no 2º erro seguido, não no 1º.**
+- **Regra:** `classifyLeadFailure` — **cópia byte a byte** do da `ob-li-engage` (status 422 **e** esse `type`, nada mais)
+  — consultado no `applyFailurePolicy` **antes** do `classifyLiError`, que fica idêntico nas três edges (#125, asserção
+  107). 1ª ocorrência: caminho de hoje (`attempts+1`, nova tentativa no próximo ciclo) com a marca
+  `'<ação> 422 [invalid_recipient]'` na ficha. 2ª com a marca ainda lá: encerra. Um **sucesso** do provedor entre as duas
+  apaga a marca (só ela; o sucesso não limpava `error_reason`), e **outro erro** a sobrescreve: a próxima volta a ser a 1ª.
+- **Encerramento:** ficha `attempts=6` (trava independente: se o resto falhar, o backstop fecha sem nova chamada);
+  matrícula `error` com `li_<ação>_422_profile_unreachable` e `next_run_at` nulo **só se** ainda `active`/`waiting`; **um**
+  `enrollment_error` com `payload.motivo` (o genérico do `logOb` não grava junto, review m1). A matrícula do lookup vem da
+  ficha. `li_lookup_422_profile_unreachable` é o valor que já existia (11 matrículas da Talent Pool, 11/11). A tradução
+  está no `contrato-motor.md` do plugin (gotcha 15); o `send_error:linkedin` do detector conta igual e só pode mudar o
+  "ex:" do texto.
+- **Diagnóstico:** o rótulo `[unknown]` da ficha passa a levar o `type` (`[unknown:errors/xyz]`, `[a-z0-9_/.-]`, ≤ 60). Nada
+  parseia `li_outbox.error_reason` (o `ob_eng_tick` lê o rótulo do ledger de curtida, que não muda).
+- **Sem mudança:** outro `type`, outro status, 429/5xx, `cannot_invite_attendee`/`no_connection`, sucesso, `withdraw` e o
+  `react` da rotina v1 — provados iguais ao publicado (v44).
+- **Riscos registrados:** um `invalid_recipient` que dure mais de um ciclo (3–5 min) e depois passe seria encerrado
+  (reversível à mão); encerramento e atividade não são atômicos (review m2); a edge vira a segunda escritora de
+  `ob_enrollments.status` (padrão novo, aceito).
+- Prova: `fase2/unipile-push.unit.test.mjs` **25/25** (8/25 contra o publicado), **23/23** mutantes; `ob-li-engage`
+  191/191 e 90/90, `ob-eng-scan-posts` 67/67. Só a `unipile-push` precisa ser republicada (`455e9b1f…`, 34.801 bytes;
+  rollback `fase2/edge-functions/unipile-push/index.v44.rollback.ts`, `37d781f2…`).
