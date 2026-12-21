@@ -1,0 +1,25 @@
+MORTO bloco: sem_credito fora da conta: PLACAR openrouter-falhas.harness: 467/482 ok
+MORTO bloco: ignora error no 200: PLACAR openrouter-falhas.harness: 461/482 ok
+MORTO bloco: Retry-After ignorado: PLACAR openrouter-falhas.harness: 473/482 ok
+MORTO li: sem max_tokens: PLACAR openrouter-falhas.harness: 481/482 ok
+MORTO li: soma sempre: PLACAR openrouter-falhas.harness: 467/482 ok
+MORTO li: sem freio: PLACAR openrouter-falhas.harness: 478/482 ok
+MORTO email: sem desconto: PLACAR openrouter-falhas.harness: 467/482 ok
+MORTO email: sem guarda por valor: PLACAR openrouter-falhas.harness: 481/482 ok
+MORTO bloco: 404 vira transitorio: PLACAR openrouter-falhas.harness: 473/482 ok
+MORTO saldo: grava label: PLACAR openrouter-falhas.harness: 478/482 ok
+MORTO X3 email: error_message sem guarda de status: PLACAR openrouter-falhas.harness: 480/482 ok
+MORTO X4 email: desconto sem guarda de status: PLACAR openrouter-falhas.harness: 481/482 ok
+MORTO X5 li: llm_raw_output da falha com o corpo inteiro: PLACAR openrouter-falhas.harness: 445/482 ok
+MORTO X7 bloco: timeout de 120 s: PLACAR openrouter-falhas.harness: 480/482 ok
+MORTO M1 bloco: 403 sem sinal volta a ser chave_recusada: PLACAR openrouter-falhas.harness: 472/482 ok
+MORTO M1 bloco: ignora reasons/flagged_input/patterns: PLACAR openrouter-falhas.harness: 473/482 ok
+MORTO M1 bloco: regex de conteudo so com moderat|flagged: PLACAR openrouter-falhas.harness: 473/482 ok
+MORTO M2 bloco: ignora choices[0].error: PLACAR openrouter-falhas.harness: 476/482 ok
+MORTO M2 bloco: ignora finish_reason length: PLACAR openrouter-falhas.harness: 476/482 ok
+MORTO M2 bloco: ignora finish_reason error: PLACAR openrouter-falhas.harness: 473/482 ok
+MORTO MI2 bloco: 400 de parametro volta a pedido_recusado: PLACAR openrouter-falhas.harness: 464/482 ok
+MORTO MI2 bloco: 503 de roteamento vira provedor_fora: PLACAR openrouter-falhas.harness: 473/482 ok
+MORTO O1 bloco: rawDeFalha leva a message: PLACAR openrouter-falhas.harness: 449/482 ok
+MORTO MI4 bloco: motivo sem o corte no max_tokens: PLACAR openrouter-falhas.harness: 479/482 ok
+PLACAR mutantes: 24/24 mortos

@@ -142,6 +142,11 @@
 > ainda vinha do worker do n8n —, 14/08 12:00). Rollback:
 > `../motor/alertas_10_rollback.sql`. Ver *O nosso webhook do Resend parou*.
 
+> **Atualizado em 2026-12-21 — avisos do OpenRouter (tarefa 13.0).** A fonte `engine` ganhou a peça **20) OPENROUTER**
+> (detector `95932fce…` → **`b6a79aac…`**, 18 peças), que chama `ob_openrouter_alerts()`: `openrouter_saldo`,
+> `openrouter_config:<código>` e `openrouter_sonda_parada`. Registro de cada chamada em `ob_ia_chamadas`, sonda de saldo
+> de hora em hora (cron 150 → edge `ob-ia-saldo` → `ob_ia_saldo`). Ver *OpenRouter: saldo, falha da conta e sonda*.
+
 ## Como funciona (v19, desde 06/11)
 1. Cron **`ob_engine_alert`** (jobid 38, `*/15 * * * *`) chama a edge **`ob-engine-alert`** com `{}` (gate `x-li-secret`).
 2. A edge chama, em sequência e **isoladas** (erro numa não impede a outra):
@@ -1034,9 +1039,10 @@ o evento ficava com `posted_at` carimbado sem embed nenhum. E o desfazer é **pa
 o que o Discord já aceitou fica postado, senão o ciclo seguinte duplicaria esses embeds. Quando o POST das transições falha, a edge **não
 tenta** a faixa 2 no mesmo ciclo (o Discord acabou de recusar; reivindicar para devolver seria churn).
 
-## Condições (17 desde 06/11 21:08) e o que notifica
+## Condições (17 desde 06/11 21:08; 18 com a 20, OpenRouter, desde 21/12) e o que notifica
 
-> A tabela lista as do motor; a 19 é o cold call (`cold-call/014`). **A 6 e a 9 saíram em 06/11 21:08 (tarefa 6.0):**
+> A tabela lista as do motor; a 19 é o cold call (`cold-call/014`); a 20 (OpenRouter, desde 21/12/2026) está no fim
+> da tabela e em *OpenRouter: saldo, falha da conta e sonda*. **A 6 e a 9 saíram em 06/11 21:08 (tarefa 6.0):**
 > a numeração ficou a histórica (o detector pula do 5 para o 7 e do 8 para o 10). Os ramos 5, 8 e 14 mudaram na tarefa 5.0
 > de `prd-alertas-acionaveis` (06/11, `../motor/alertas_05_calendario_campanha_parada.sql`); ver *Calendário de
 > envio (tarefa 5.0)* abaixo.
@@ -1061,6 +1067,7 @@ tenta** a faixa 2 no mesmo ciclo (o Discord acabou de recusar; reivindicar para 
 | 16 | `li_comment_uncertain:<conta>` | 🔴 sim | comentário em `uncertain` há **>1h** sem reconciliar, ancorado em `payload.incerto_desde` (**nunca** `updated_at`, que o `reconcile_miss` reescreve a cada busca) |
 | 17 | `li_comment_watch:<conta>` | 🔴 sim | a leitura das respostas parou. **Quatro sinais:** checagem vencida há >2h com a janela da conta aberta há ≥2h; **3+ despachos com ZERO leitura provada**; aviso de resposta pendente há >1h; agenda encerrada como `sem_leitura_provada` nas últimas 24h |
 | 18 | `li_engage_sem_progresso:<id>` | 🔴 sim | **a campanha não grava NADA no registro há >3h** (`ob_li_engagements`, `created_at`/`updated_at`) **e** tem ao menos uma matrícula `active`/`waiting` em passo de **curtir ou comentar**, com a janela da conta aberta há ≥2h e **nenhuma linha no ledger** para (matrícula, passo). Exige que a campanha já tenha gravado ao menos uma linha alguma vez |
+| 20 | `openrouter_saldo` · `openrouter_config:<código>` · `openrouter_sonda_parada` (· `openrouter_checagem_falhou`) | 🔴/🟡 sim | **desde 21/12/2026 (tarefa 13.0):** saldo da conta do OpenRouter acabando; falha de configuração nas chamadas de IA do motor (sem crédito, chave, modelo…); a sonda de saldo parou. Regras e o que fazer em *OpenRouter: saldo, falha da conta e sonda* |
 
 **As condições 15-18 valem para os passos de engajamento da CADÊNCIA** (`ob_li_engagements`), não para
 a rotina v1 (`ob_eng_*`, condições 11-13). São subsistemas diferentes, com ledgers diferentes.
@@ -1472,9 +1479,173 @@ daquele dia em `li_sender_engagement_usage` e zera sozinha na virada no fuso da 
 **não expira** e só volta quando alguém o restaura. Antes de mexer no teto de uma conta, **liste toda
 campanha que a usa** — a conta é compartilhada.
 
+## OpenRouter: saldo, falha da conta e sonda (tarefa 13.0, NO AR desde 21/12/2026)
+
+**Por quê.** A falta de crédito no OpenRouter parou 12 mensagens de LinkedIn (21/10 e 23/11) e o motor gravou só
+"LLM sem campo util": ninguém soube a causa. Desde 21/12 as edges de IA do motor gravam a causa real, cada chamada vai
+para um registro, uma sonda lê o saldo de hora em hora e a peça **20) OPENROUTER** do detector (fonte `engine`, cron 38)
+avisa. Ficha: `../motor/tasks/prd-alertas-acionaveis/13_task.md`.
+
+### As chaves e o que fazer
+
+| Chave | Sev. | Abre quando | O que fazer |
+|---|---|---|---|
+| `openrouter_saldo` | 🟡/🔴 | última leitura `credits` boa da sonda com saldo abaixo do limite: 🟡 cobre < 7 dias do gasto médio; 🔴 cobre < 2 dias (**só com ≥ 3 dias de leitura**) ou < US$ 5. Gasto/dia = soma das subidas de `total_usage` nos últimos 7 dias ÷ o intervalo (recarga não vira gasto negativo); com < 24 h de leitura, só o piso vale | Recarregar em openrouter.ai → Credits. O gasto é da **conta inteira** (todas as chaves da organização), não só do motor. Some quando a leitura volta acima do limite: 🟢 só se houve **recarga** (`total_credits` subiu depois da abertura); sem recarga, ⚪ |
+| `openrouter_config:<código>` | 🔴 (`pedido_recusado` 🟡) | 1ª falha de natureza `configuracao` em `ob_ia_chamadas` nas últimas 24 h sem `ok` posterior do mesmo alvo; segue aberta enquanto houver falha pendente (7 dias) **ou mensagem esperando** com o código (fim de semana não fecha). Uma chave por código, juntando as edges | Por código: `sem_credito` → recarregar; `limite_da_chave`/`orcamento` → subir o limite da chave/guardrail no OpenRouter; `chave_recusada` → trocar `OPENROUTER_API_KEY` (Edge Function Secrets); `modelo_indisponivel` → trocar o modelo do prompt (`prompt_configs.llm_model`) ou conferir a política de dados; `secret_ausente` → criar o secret. O texto diz a edge, o modelo, o HTTP, quantas mensagens esperam e o efeito por edge (`ob_openrouter_efeito`) |
+| `openrouter_config:pedido_recusado` | 🟡 | ≥ 2 pessoas distintas recusadas pelo provedor (conteúdo/formato/parâmetro) nas últimas 24 h; as recusas das triagens (`ob-eng-scan-posts`, `ob-li-engage`) **não contam** (D2) | O mais provável é o próprio prompt da campanha: revisar o prompt. Não tirar a pessoa. Na copy cada recusa **conta tentativa** (6 no LinkedIn, 3 no e-mail → a pessoa sai da cadência com erro) |
+| `openrouter_sonda_parada` | 🟡 | sem leitura boa de nenhuma fonte há ≥ 3 h, ou sem leitura boa do **saldo** (`credits`) há ≥ 3 h, ou as 3 últimas leituras com erro | 401 → trocar a chave; 403 em `/credits` → a conta passou a exigir chave de gestão (`OPENROUTER_MANAGEMENT_KEY` nos Secrets); `secret_ausente`/`secret_lookup_failed` → `LI_PUSH_SECRET` no Vault/Secrets; o resto → conferir o cron `ob_ia_saldo` (150), o `LI_PUSH_SECRET` e a edge `ob-ia-saldo` |
+| `openrouter_checagem_falhou` | 🟡 | uma seção da própria checagem deu erro (ex.: tabela da sonda sumiu); as outras seções seguem | Vigia da vigia: ler o texto (traz o SQLSTATE) e conferir `ob_ia_saldo`/`ob_ia_chamadas` |
+
+**Fechamento (motivo, `ob_alert_motivo`).** 🟢 só com prova: para `openrouter_config` dos códigos **da conta**
+(`sem_credito`, `limite_da_chave`, `orcamento`, `chave_recusada`, `secret_ausente`), um `ok` de **qualquer** edge depois da
+última falha (D1; se uma edge falhar de novo, reabre); `modelo_indisponivel` exige `ok` da mesma edge e modelo;
+`pedido_recusado`, `ok` do mesmo prompt. Parte dos alvos → ⚪ "N de M"; sem chamada → ⚪. Saldo: 🟢 com recarga depois da abertura.
+Sonda: leitura do saldo depois da abertura (só a `key` → ⚪). `openrouter_saldo` 🔴 e `openrouter_config:sem_credito` 🔴 podem
+abrir juntos (fatos diferentes, mesma ação — aceito).
+
+**Falha passageira não avisa** (K13.5): `limite_de_requisicoes` (429), `provedor_fora` (5xx), `tempo_esgotado`,
+`falha_de_rede`, `orcamento_em_voo` (402 com `Retry-After`), `resposta_sem_campo` (inclui o corte por `max_tokens`). Ficam
+no registro. ⚠️ Um prompt apontado para modelo com raciocínio pode ter **toda** chamada cortada pelo `max_tokens` (1024 no
+LinkedIn, 1500 no e-mail, 1024 na análise de perfil) e isso não avisa (O4): rever o teto antes de trocar o modelo.
+
+### Limites (funções, mudam sem tocar o detector)
+
+- `ob_openrouter_saldo_limites()`: `dias_amarelo` 7, `dias_vermelho` 2, `piso_usd` 5, `horas_minimas` 24, `dias_janela` 7,
+  `dias_minimos_vermelho` 3.
+- `ob_openrouter_config_limites()`: `horas_janela` 24, `dias_espera` 7, `pessoas_minimas_recusa` 2.
+- `ob_openrouter_sonda_limites()`: `horas_sem_leitura` 3, `leituras_com_erro` 3.
+- (`…_14c()` são as versões antigas, sem EXECUTE, guardadas para o rollback.)
+
+### A sonda
+
+Cron **150 `ob_ia_saldo`** (`34 * * * *`) → `ob_ia_saldo_kick()` (lê o `LI_PUSH_SECRET` do Vault; distingue
+`secret_ausente` × `secret_lookup_failed` e **grava a linha** em vez de lançar) → edge **`ob-ia-saldo`** (`x-li-secret`,
+`verify_jwt=false`, falha fechada) → `GET /api/v1/credits` e `/api/v1/key` do OpenRouter com a `OPENROUTER_API_KEY` (não
+gastam crédito) → `ob_ia_saldo_gravar` → tabela **`ob_ia_saldo`** (uma linha por fonte: `credits` com `total_credits`,
+`total_usage`, `saldo`; `key` com o limite e o uso **da chave**). A chave não vai a log nem a tabela. A sonda também chama
+`ob_ia_limpar()` (retenção). Saldo em 21/12: US$ 42,51 (`/credits` responde 200 com a chave de inferência; conta de
+organização, sem chave de gestão — K13.4: nada a fazer).
+
+A edge **`openrouter-credits-alert`** (v4, fora do repo, sem cron, secret `OPENROUTER_MANAGEMENT_KEY` ausente) **não** faz
+parte disto: se for ligada, postaria no Discord por fora do canal do motor. Aposentar ou manter é decisão da Karime.
+
+### O registro `ob_ia_chamadas` e o freio
+
+- Uma linha por chamada ao OpenRouter das edges `gen-li-copy`, `gen-email-copy`, `ob-profile-insights`, `ob-eng-scan-posts`,
+  `ob-li-engage` (não o `preview`) e `ob-cx-ai`, pela RPC `ob_ia_chamada_registrar` (só `service_role`). Colunas: `ts`, `edge`,
+  `acao` (o prompt), `modelo`, `http`, `codigo`, `natureza` (`ok`/`configuracao`/`transitorio`, por `ob_ia_natureza`),
+  `limit_source`, `retry_after_s`, `tokens_in/out`, `max_tokens`, `custo`, `ref_id` (id interno). **Nenhum texto de lead,
+  prompt ou resposta.** Retenção 30 dias. Código novo exige mudar juntos `ob_ia_natureza` (e o CHECK), as edges e o harness.
+- **K13.2 — falha da conta não leva a pessoa a erro.** `sem_credito`, `limite_da_chave`, `orcamento`, `chave_recusada`,
+  `modelo_indisponivel`, `secret_ausente`: no LinkedIn a `gen-li-copy` não soma `li_outbox.attempts`; no e-mail a
+  `gen-email-copy` desconta a tentativa que o `ob_tick` somou. O passo espera e volta sozinho quando a conta voltar.
+  (Corrida conhecida no e-mail: se o tick redisparar antes de a edge anterior terminar, 1 tentativa "vaza".)
+- **Freio** (`ob_ia_freio(edge, modelo, janela)`): depois de uma falha da conta, a edge não chama o OpenRouter por 15 min
+  (qualquer modelo; `modelo_indisponivel` só aquele modelo); vencida a janela, **uma** chamada de prova por vez (vaga de
+  2 min em `ob_ia_freio_sonda`); um `ok` da edge solta. Só `gen-li-copy` e `gen-email-copy` têm freio; as outras chamam no
+  ritmo delas (cada falha vira linha e mantém o aviso aberto; um 402 não cobra).
+- A `ob-profile-insights` numa falha não prende ninguém: a mensagem sai **sem** a análise de perfil.
+
+### Conferir a saúde (consultas prontas, sem dado de lead)
+
+```sql
+-- causas por edge nas últimas 24 h
+select edge, natureza, codigo, count(*), max(ts) from ob_ia_chamadas
+ where ts > now() - interval '24 hours' group by 1,2,3 order by 1,2,3;
+
+-- falhas de configuração abertas agora (o que o aviso vê)
+select edge, modelo, codigo, http, limit_source, count(*), min(ts), max(ts) from ob_ia_chamadas
+ where natureza = 'configuracao' and ts > now() - interval '1 day' group by 1,2,3,4,5;
+
+-- últimas leituras da sonda (saldo e chave)
+select id, ts, fonte, http, codigo, saldo, total_usage, usage_daily from ob_ia_saldo order by id desc limit 6;
+
+-- gasto/dia da conta inteira, pelo método do aviso: soma das SUBIDAS de total_usage entre leituras consecutivas
+-- (recarga não vira gasto negativo; leitura com total_usage menor conta 0), atribuída ao dia da leitura que subiu.
+-- O 1º dia cobre só desde a 1ª leitura (21/12 17:08 UTC); o ritmo do aviso usa a soma ÷ o intervalo coberto (7 dias).
+select date_trunc('day', ts) dia, round(sum(greatest(total_usage - anterior, 0)), 4) gasto_usd, count(*) leituras
+  from (select ts, total_usage, lag(total_usage) over (order by ts, id) anterior
+          from ob_ia_saldo where fonte = 'credits' and codigo = 'ok') l
+ where anterior is not null
+ group by 1 order by 1 desc limit 7;
+
+-- quem está esperando por falha da conta (por código: passos do LinkedIn e e-mails parados)
+select * from public.ob_openrouter_esperando();
+
+-- o que o detector diria agora
+select * from public.ob_openrouter_alerts();
+
+-- o cron da sonda rodou?
+select start_time, status, return_message from cron.job_run_details
+ where jobid = 150 order by start_time desc limit 5;
+```
+
+### Rollback (em ordem, do mais recente; cada arquivo confere o md5 de partida e aborta se não bater)
+
+1. `../motor/alertas_14e_openrouter_edges_rollback.sql` — texto/fechamento por edge e D1–D3 (volta à 14d). MCP.
+2. `../motor/alertas_14d_openrouter_ajustes_rollback.sql` — volta à 14c (o índice parcial fica). MCP.
+3. `../motor/alertas_14c_openrouter_alertas_rollback.sql` — tira a peça 20 do detector (`b6a79aac` → `95932fce`) e os
+   ramos do motivo. MCP. ⚠️ Os três, aplicados com aviso `openrouter_*` aberto, **postam ⚪ no Discord** no ciclo seguinte.
+4. Edges, pela ordem inversa de publicação: `ob-li-engage` `index.v21.rollback.ts` e `ob-cx-ai` `ob-cx-ai.v18.rollback.ts`
+   (CLI da Karime: > 120 KB); `ob-eng-scan-posts` `.v20`/`.v19.rollback.ts`, `ob-profile-insights` `.v23.rollback.ts`,
+   `gen-li-copy` `.v48`/`.v47.rollback.ts`, `gen-email-copy` `.v25`/`.v24.rollback.ts` (MCP). Conferir publicado = arquivo
+   pelo md5.
+5. `../motor/alertas_14b_openrouter_freio_rollback.sql` — freio de volta a por edge+modelo, sem prova única. MCP.
+6. `../motor/alertas_14_openrouter_rollback.sql` — **usa DROP** (SQL Editor, não pelo MCP; não ensaiado): para o cron
+   150 e apaga `ob_ia_chamadas`, `ob_ia_saldo`, `ob_ia_freio_sonda` e as funções. Só depois das edges (passo 4), senão
+   elas chamam RPCs que sumiram (seguem enviando, mas sem registro e sem freio).
+
+### Desempenho e o "aquecer depois do patch"
+
+**Não adianta aquecer o detector depois de um patch.** A 1ª execução lenta que se viu na B1 é **cache frio**
+(blocos lidos do disco) e acontece em quase toda rodada, com o corpo novo ou o antigo (10,1 s com o `95932fce`). O teto é
+o `statement_timeout` de **30 s** de `ob_alert_reconcile_engine_v2`; o reconcile já tem média de 10 s e máximo de 28,1 s
+(anterior à 13.0). A peça 20 soma ~5–7 ms sem falha pendente e até ~1,2–1,3 s no frio com falha pendente
+(`ob_openrouter_esperando()` lê `email_outbox` sem índice; o índice parcial `email_outbox (status) where
+status='awaiting_copy'` é decisão da Karime).
+
+**Medir de verdade depois de um patch** (review C, M2). `ob_alert_fonte_rodada` não guarda duração, e o
+`cron.job_run_details` do jobid 38 mede só o enfileiramento do `net.http_post` (milissegundos): nenhum dos dois mostra a
+lentidão. A duração está em dois lugares:
+
+```sql
+-- 1) o reconcile da fonte engine (onde mora o detector), acumulado desde o último reset do pg_stat_statements
+select calls, round(mean_exec_time) media_ms, round(max_exec_time) max_ms, round(stddev_exec_time) desvio_ms,
+       round(shared_blks_read::numeric / nullif(calls, 0)) blocos_disco_por_chamada
+  from pg_stat_statements
+ where query ilike '%ob_alert_reconcile_engine_v2%' and query not ilike '%pg_stat_statements%';
+-- 21/12/2026 22:05 UTC: 4.386 chamadas, média 10.041 ms, máximo 28.131 ms, desvio 4.498 ms, ~15,6 mil blocos do disco
+-- por chamada. É acumulado: para ver o efeito de um patch, anotar calls/média antes e comparar depois de algumas rodadas.
+```
+
+```sql
+-- 2) cada rodada da edge ob-engine-alert — SQL do Logs Explorer / query_logs do MCP (ClickHouse, não Postgres;
+--    fonte function_edge_logs; janela ≤ 24 h).
+--    O tempo é da edge inteira: fonte engine + fonte email, em sequência.
+select timestamp, log_attributes['response.status_code'] as status, log_attributes['execution_time_ms'] as ms
+  from logs where source = 'function_edge_logs' and event_message like '%ob-engine-alert%'
+ order by timestamp desc limit 8
+-- 21/12 de 20:15 a 22:00 UTC: 200 em todas, 5,1 a 19,9 s por rodada.
+```
+
+Um `statement_timeout` (30 s) aparece como **erro da edge** (status 500 nesta consulta e `canceling statement due to
+statement timeout` no `postgres_logs`), não como erro do cron. Se o máximo do reconcile passar de ~25 s ou surgir 500,
+tratar o custo do detector inteiro.
+
+**Rodar suíte/mutantes destas funções:** fora do minuto 34 (sonda) e de :00/:15/:30/:45 até +3 min (as suítes
+seguram `ob_ia_saldo`). Suíte vigente: `../motor/alertas_14e_openrouter_edges.test.sql` (configuração e motivo) e
+`alertas_14d_openrouter_ajustes.test.sql` (saldo e sonda; histórica nas asserções da D1).
+
 ## Peças / fontes (repo `v2/implementacoes/`)
 - `fase2/ob_engine_alerts.sql` — tabelas `ob_alert_state`/`ob_alert_log` + histórico das condições. ⚠️ **o detector ali é o de 9 condições, de 29/07: NÃO reaplique** (apagaria 9 condições vivas). O detector vivo é o do `motor/ob_engine_alerts_campanha_parada.sql` (18 condições, a partir da 8.0).
-- `motor/ob_engine_alerts_campanha_parada.sql` — **detector vivo (17 condições)**, o espelho do `prosrc` (md5 **`85efb7fe…`** desde 06/11/2026 21:08 UTC, tarefa 6.0, sem os ramos 6 e 9; `4274e8ef…` das 20:19, ajustes do review da 5.0; `640a430e…` das 19:17; antes `e3d4dba6…`). `motor/alertas_06_sonda_respostas.sql` (migração da 6.0), `alertas_06_rollback.sql`, `alertas_06_sonda_respostas.test.sql` (44 asserções), `.mutantes.py` (12) e `.ensaio.sql`; `alertas_05c_limite_janela_mais_1h.sql` (K1) e `alertas_05c_rollback.sql`. `motor/alertas_05_calendario_campanha_parada.sql` (migração da 5.0: calendário, ramos 5/8/14, motivo) , `alertas_05b_review_ajustes.sql` (ajustes do review), `alertas_05_rollback.sql` e `…test.sql` (65 asserções desde 06/11, a régua dos ramos 5, 8 e 14). A suíte antiga `motor/ob_engine_alerts_campanha_parada.test.sql` (14 asserções do ramo 14 de setembro) testa a regra anterior e falha por construção desde a 5.0.
+- **Tarefa 13.0 (OpenRouter, 21/12/2026):** `motor/alertas_14_openrouter_registro.sql`, `…_saldo.sql`, `…_saldo_cron.sql`,
+  `alertas_14b_openrouter_freio.sql`, `alertas_14c_openrouter_alertas.sql` (peça 20), `alertas_14d_openrouter_ajustes.sql`,
+  `alertas_14e_openrouter_edges.sql`, cada um com `_rollback.sql`; suítes `.test.sql` (vigente: 14e; 14c e 14d históricas),
+  mutantes `.mutantes.py`, reprodução de 21/10 e 23/11 em `alertas_14c_openrouter_alertas.reproducao.sql`; edge
+  `fase2/edge-functions/ob-ia-saldo/index.ts`; harness `fase2/edge-functions/openrouter-falhas*.harness.mjs`. Ficha:
+  `motor/tasks/prd-alertas-acionaveis/13_task.md`.
+- `motor/ob_engine_alerts_campanha_parada.sql` — **detector vivo**, espelho do `prosrc`: desde 21/12/2026 18:20 UTC
+  **`b6a79aac…`, 18 peças** (a 20, OpenRouter, entrou antes da 19). Histórico: **(17 condições)** md5 **`85efb7fe…`** desde 06/11/2026 21:08 UTC, tarefa 6.0, sem os ramos 6 e 9; `4274e8ef…` das 20:19, ajustes do review da 5.0; `640a430e…` das 19:17; antes `e3d4dba6…`). `motor/alertas_06_sonda_respostas.sql` (migração da 6.0), `alertas_06_rollback.sql`, `alertas_06_sonda_respostas.test.sql` (44 asserções), `.mutantes.py` (12) e `.ensaio.sql`; `alertas_05c_limite_janela_mais_1h.sql` (K1) e `alertas_05c_rollback.sql`. `motor/alertas_05_calendario_campanha_parada.sql` (migração da 5.0: calendário, ramos 5/8/14, motivo) , `alertas_05b_review_ajustes.sql` (ajustes do review), `alertas_05_rollback.sql` e `…test.sql` (65 asserções desde 06/11, a régua dos ramos 5, 8 e 14). A suíte antiga `motor/ob_engine_alerts_campanha_parada.test.sql` (14 asserções do ramo 14 de setembro) testa a regra anterior e falha por construção desde a 5.0.
 - `engajamento/032_ob_engine_alerts_li_engage.sql` — o **patch âncora-aborta** que levou de 14 a 18 condições (`b1671827…` → `b8a9f22c…`). `…032_….test.sql` — 45 asserções. ⚠️ **superado pela `033` nas condições 15 e 18**; não reaplique sozinho.
 - `engajamento/033_ob_engine_alerts_li_engage_v2_review.sql` — a correção do review (`b8a9f22c…` → `684c0890…`): recorta 1-14 e 16-17 do corpo vivo e reescreve só a 15 e a 18. `…033_….test.sql` — **50 asserções**, com a regressão do C1 (matrícula recém-chegada ao passo não abre), do M1 (uma recusa abre) e do M2 (taxa por ação).
 - `fase2/ob_alert_reconcile_unified.sql` — o reconcile genérico por `source` (motor + warm-up). Segue no ar e é o que

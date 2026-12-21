@@ -1,0 +1,1211 @@
+
+== 0. blocos identicos e costura
+  ok   ob-profile-insights: bloco comum byte a byte o da gen-li-copy
+  ok   bloco 'IA registro' identico nas tres edges
+  ok   classificarOpenRouter do bloco de registro = o do bloco comum (gen-li-copy)
+  ok   RE_CONTEUDO = o do bloco comum
+  ok   RE_CONTA_403 = o do bloco comum
+  ok   RE_POLITICA = o do bloco comum
+  ok   RE_PARAMETRO = o do bloco comum
+  ok   perfil: sem CR (LF)
+  ok   perfil_rb: sem CR (LF)
+  ok   scan: sem CR (LF)
+  ok   scan_rb: sem CR (LF)
+  ok   engage: sem CR (LF)
+  ok   engage_rb: sem CR (LF)
+  ok   cx: sem CR (LF)
+  ok   cx_rb: sem CR (LF)
+  ok   gen: sem CR (LF)
+  ok   scan: a triagem passa sb e target_id (ref_id) ao screenPost
+  ok   cx-ai: a falta da OPENROUTER_API_KEY registra secret_ausente nas tres acoes (score, copy, voice)
+  ok   cx-ai: as 5 chamadas passam o registro (4 com o item_id da pessoa, a voz sem pessoa)
+
+== 1. funcoes do bloco de registro
+  ok   scan: 401 -> chave_recusada
+  ok   scan: 401 (corpo ja lido) -> chave_recusada
+  ok   scan: 429 -> limite_de_requisicoes
+  ok   scan: 429 (corpo ja lido) -> limite_de_requisicoes
+  ok   scan: ok -> ok
+  ok   scan: ok (corpo ja lido) -> ok
+  ok   scan: 402_credits -> sem_credito
+  ok   scan: 402_credits (corpo ja lido) -> sem_credito
+  ok   scan: 200_com_error_402 -> sem_credito
+  ok   scan: 200_com_error_402 (corpo ja lido) -> sem_credito
+  ok   scan: 402_em_voo_retry_after -> orcamento_em_voo
+  ok   scan: 402_em_voo_retry_after (corpo ja lido) -> orcamento_em_voo
+  ok   scan: 402_key_limit -> limite_da_chave
+  ok   scan: 402_key_limit (corpo ja lido) -> limite_da_chave
+  ok   scan: 403_moderacao_pii -> pedido_recusado
+  ok   scan: 403_moderacao_pii (corpo ja lido) -> pedido_recusado
+  ok   scan: 404_modelo -> modelo_indisponivel
+  ok   scan: 404_modelo (corpo ja lido) -> modelo_indisponivel
+  ok   scan: 400_parametro -> modelo_indisponivel
+  ok   scan: 400_parametro (corpo ja lido) -> modelo_indisponivel
+  ok   scan: 502_html -> provedor_fora
+  ok   scan: 503_roteamento -> modelo_indisponivel
+  ok   scan: 503_roteamento (corpo ja lido) -> modelo_indisponivel
+  ok   scan: 200_ilegivel -> resposta_sem_campo
+  ok   scan: 200_sem_choices -> resposta_sem_campo
+  ok   scan: 200_sem_choices (corpo ja lido) -> resposta_sem_campo
+  ok   scan: 200_cortada_length -> resposta_sem_campo
+  ok   scan: 200_cortada_length (corpo ja lido) -> resposta_sem_campo
+  ok   scan: 200_choice_error -> provedor_fora
+  ok   scan: 200_choice_error (corpo ja lido) -> provedor_fora
+  ok   scan: excecao TimeoutError -> tempo_esgotado
+  ok   scan: excecao TypeError -> falha_de_rede
+  ok   scan: naturezaIA(ok) = ok (a do banco)
+  ok   scan: naturezaIA(sem_credito) = configuracao (a do banco)
+  ok   scan: naturezaIA(limite_da_chave) = configuracao (a do banco)
+  ok   scan: naturezaIA(orcamento) = configuracao (a do banco)
+  ok   scan: naturezaIA(chave_recusada) = configuracao (a do banco)
+  ok   scan: naturezaIA(modelo_indisponivel) = configuracao (a do banco)
+  ok   scan: naturezaIA(pedido_recusado) = configuracao (a do banco)
+  ok   scan: naturezaIA(secret_ausente) = configuracao (a do banco)
+  ok   scan: naturezaIA(orcamento_em_voo) = transitorio (a do banco)
+  ok   scan: naturezaIA(limite_de_requisicoes) = transitorio (a do banco)
+  ok   scan: naturezaIA(provedor_fora) = transitorio (a do banco)
+  ok   scan: naturezaIA(tempo_esgotado) = transitorio (a do banco)
+  ok   scan: naturezaIA(falha_de_rede) = transitorio (a do banco)
+  ok   scan: naturezaIA(resposta_sem_campo) = transitorio (a do banco)
+  ok   scan: registrar com RPC 'ok' nao lanca
+  ok   scan: registrar com RPC 'ok' resolve sem rejeitar
+  ok   scan: RPC 'ok' entregue ao EdgeRuntime.waitUntil
+  ok   scan: registro com acao, max_tokens e ref_id
+  ok   scan: registrar com RPC 'erro' nao lanca
+  ok   scan: registrar com RPC 'erro' resolve sem rejeitar
+  ok   scan: RPC 'erro' entregue ao EdgeRuntime.waitUntil
+  ok   scan: RPC 'erro' vira uma linha de log so com codigos
+  ok   scan: registrar com RPC 'lanca' nao lanca
+  ok   scan: registrar com RPC 'lanca' resolve sem rejeitar
+  ok   scan: RPC 'lanca' entregue ao EdgeRuntime.waitUntil
+  ok   scan: RPC 'lanca' vira uma linha de log so com codigos
+  ok   scan: registrar com RPC 'rejeita' nao lanca
+  ok   scan: registrar com RPC 'rejeita' resolve sem rejeitar
+  ok   scan: RPC 'rejeita' entregue ao EdgeRuntime.waitUntil
+  ok   scan: RPC 'rejeita' vira uma linha de log so com codigos
+  ok   scan: registrar com RPC 'pendura' nao lanca
+  ok   scan: registrar com RPC 'pendura' fica pendente sem segurar ninguem
+  ok   scan: RPC 'pendura' entregue ao EdgeRuntime.waitUntil
+  ok   scan: acao/modelo/ref_id/max_tokens fora do formato ficam de fora (a linha entra, sem texto livre)
+  ok   engage: 401 -> chave_recusada
+  ok   engage: 401 (corpo ja lido) -> chave_recusada
+  ok   engage: 429 -> limite_de_requisicoes
+  ok   engage: 429 (corpo ja lido) -> limite_de_requisicoes
+  ok   engage: ok -> ok
+  ok   engage: ok (corpo ja lido) -> ok
+  ok   engage: 402_credits -> sem_credito
+  ok   engage: 402_credits (corpo ja lido) -> sem_credito
+  ok   engage: 200_com_error_402 -> sem_credito
+  ok   engage: 200_com_error_402 (corpo ja lido) -> sem_credito
+  ok   engage: 402_em_voo_retry_after -> orcamento_em_voo
+  ok   engage: 402_em_voo_retry_after (corpo ja lido) -> orcamento_em_voo
+  ok   engage: 402_key_limit -> limite_da_chave
+  ok   engage: 402_key_limit (corpo ja lido) -> limite_da_chave
+  ok   engage: 403_moderacao_pii -> pedido_recusado
+  ok   engage: 403_moderacao_pii (corpo ja lido) -> pedido_recusado
+  ok   engage: 404_modelo -> modelo_indisponivel
+  ok   engage: 404_modelo (corpo ja lido) -> modelo_indisponivel
+  ok   engage: 400_parametro -> modelo_indisponivel
+  ok   engage: 400_parametro (corpo ja lido) -> modelo_indisponivel
+  ok   engage: 502_html -> provedor_fora
+  ok   engage: 503_roteamento -> modelo_indisponivel
+  ok   engage: 503_roteamento (corpo ja lido) -> modelo_indisponivel
+  ok   engage: 200_ilegivel -> resposta_sem_campo
+  ok   engage: 200_sem_choices -> resposta_sem_campo
+  ok   engage: 200_sem_choices (corpo ja lido) -> resposta_sem_campo
+  ok   engage: 200_cortada_length -> resposta_sem_campo
+  ok   engage: 200_cortada_length (corpo ja lido) -> resposta_sem_campo
+  ok   engage: 200_choice_error -> provedor_fora
+  ok   engage: 200_choice_error (corpo ja lido) -> provedor_fora
+  ok   engage: excecao TimeoutError -> tempo_esgotado
+  ok   engage: excecao TypeError -> falha_de_rede
+  ok   engage: naturezaIA(ok) = ok (a do banco)
+  ok   engage: naturezaIA(sem_credito) = configuracao (a do banco)
+  ok   engage: naturezaIA(limite_da_chave) = configuracao (a do banco)
+  ok   engage: naturezaIA(orcamento) = configuracao (a do banco)
+  ok   engage: naturezaIA(chave_recusada) = configuracao (a do banco)
+  ok   engage: naturezaIA(modelo_indisponivel) = configuracao (a do banco)
+  ok   engage: naturezaIA(pedido_recusado) = configuracao (a do banco)
+  ok   engage: naturezaIA(secret_ausente) = configuracao (a do banco)
+  ok   engage: naturezaIA(orcamento_em_voo) = transitorio (a do banco)
+  ok   engage: naturezaIA(limite_de_requisicoes) = transitorio (a do banco)
+  ok   engage: naturezaIA(provedor_fora) = transitorio (a do banco)
+  ok   engage: naturezaIA(tempo_esgotado) = transitorio (a do banco)
+  ok   engage: naturezaIA(falha_de_rede) = transitorio (a do banco)
+  ok   engage: naturezaIA(resposta_sem_campo) = transitorio (a do banco)
+  ok   engage: registrar com RPC 'ok' nao lanca
+  ok   engage: registrar com RPC 'ok' resolve sem rejeitar
+  ok   engage: RPC 'ok' entregue ao EdgeRuntime.waitUntil
+  ok   engage: registro com acao, max_tokens e ref_id
+  ok   engage: registrar com RPC 'erro' nao lanca
+  ok   engage: registrar com RPC 'erro' resolve sem rejeitar
+  ok   engage: RPC 'erro' entregue ao EdgeRuntime.waitUntil
+  ok   engage: RPC 'erro' vira uma linha de log so com codigos
+  ok   engage: registrar com RPC 'lanca' nao lanca
+  ok   engage: registrar com RPC 'lanca' resolve sem rejeitar
+  ok   engage: RPC 'lanca' entregue ao EdgeRuntime.waitUntil
+  ok   engage: RPC 'lanca' vira uma linha de log so com codigos
+  ok   engage: registrar com RPC 'rejeita' nao lanca
+  ok   engage: registrar com RPC 'rejeita' resolve sem rejeitar
+  ok   engage: RPC 'rejeita' entregue ao EdgeRuntime.waitUntil
+  ok   engage: RPC 'rejeita' vira uma linha de log so com codigos
+  ok   engage: registrar com RPC 'pendura' nao lanca
+  ok   engage: registrar com RPC 'pendura' fica pendente sem segurar ninguem
+  ok   engage: RPC 'pendura' entregue ao EdgeRuntime.waitUntil
+  ok   engage: acao/modelo/ref_id/max_tokens fora do formato ficam de fora (a linha entra, sem texto livre)
+  ok   cx: 401 -> chave_recusada
+  ok   cx: 401 (corpo ja lido) -> chave_recusada
+  ok   cx: 429 -> limite_de_requisicoes
+  ok   cx: 429 (corpo ja lido) -> limite_de_requisicoes
+  ok   cx: ok -> ok
+  ok   cx: ok (corpo ja lido) -> ok
+  ok   cx: 402_credits -> sem_credito
+  ok   cx: 402_credits (corpo ja lido) -> sem_credito
+  ok   cx: 200_com_error_402 -> sem_credito
+  ok   cx: 200_com_error_402 (corpo ja lido) -> sem_credito
+  ok   cx: 402_em_voo_retry_after -> orcamento_em_voo
+  ok   cx: 402_em_voo_retry_after (corpo ja lido) -> orcamento_em_voo
+  ok   cx: 402_key_limit -> limite_da_chave
+  ok   cx: 402_key_limit (corpo ja lido) -> limite_da_chave
+  ok   cx: 403_moderacao_pii -> pedido_recusado
+  ok   cx: 403_moderacao_pii (corpo ja lido) -> pedido_recusado
+  ok   cx: 404_modelo -> modelo_indisponivel
+  ok   cx: 404_modelo (corpo ja lido) -> modelo_indisponivel
+  ok   cx: 400_parametro -> modelo_indisponivel
+  ok   cx: 400_parametro (corpo ja lido) -> modelo_indisponivel
+  ok   cx: 502_html -> provedor_fora
+  ok   cx: 503_roteamento -> modelo_indisponivel
+  ok   cx: 503_roteamento (corpo ja lido) -> modelo_indisponivel
+  ok   cx: 200_ilegivel -> resposta_sem_campo
+  ok   cx: 200_sem_choices -> resposta_sem_campo
+  ok   cx: 200_sem_choices (corpo ja lido) -> resposta_sem_campo
+  ok   cx: 200_cortada_length -> resposta_sem_campo
+  ok   cx: 200_cortada_length (corpo ja lido) -> resposta_sem_campo
+  ok   cx: 200_choice_error -> provedor_fora
+  ok   cx: 200_choice_error (corpo ja lido) -> provedor_fora
+  ok   cx: excecao TimeoutError -> tempo_esgotado
+  ok   cx: excecao TypeError -> falha_de_rede
+  ok   cx: naturezaIA(ok) = ok (a do banco)
+  ok   cx: naturezaIA(sem_credito) = configuracao (a do banco)
+  ok   cx: naturezaIA(limite_da_chave) = configuracao (a do banco)
+  ok   cx: naturezaIA(orcamento) = configuracao (a do banco)
+  ok   cx: naturezaIA(chave_recusada) = configuracao (a do banco)
+  ok   cx: naturezaIA(modelo_indisponivel) = configuracao (a do banco)
+  ok   cx: naturezaIA(pedido_recusado) = configuracao (a do banco)
+  ok   cx: naturezaIA(secret_ausente) = configuracao (a do banco)
+  ok   cx: naturezaIA(orcamento_em_voo) = transitorio (a do banco)
+  ok   cx: naturezaIA(limite_de_requisicoes) = transitorio (a do banco)
+  ok   cx: naturezaIA(provedor_fora) = transitorio (a do banco)
+  ok   cx: naturezaIA(tempo_esgotado) = transitorio (a do banco)
+  ok   cx: naturezaIA(falha_de_rede) = transitorio (a do banco)
+  ok   cx: naturezaIA(resposta_sem_campo) = transitorio (a do banco)
+  ok   cx: registrar com RPC 'ok' nao lanca
+  ok   cx: registrar com RPC 'ok' resolve sem rejeitar
+  ok   cx: RPC 'ok' entregue ao EdgeRuntime.waitUntil
+  ok   cx: registro com acao, max_tokens e ref_id
+  ok   cx: registrar com RPC 'erro' nao lanca
+  ok   cx: registrar com RPC 'erro' resolve sem rejeitar
+  ok   cx: RPC 'erro' entregue ao EdgeRuntime.waitUntil
+  ok   cx: RPC 'erro' vira uma linha de log so com codigos
+  ok   cx: registrar com RPC 'lanca' nao lanca
+  ok   cx: registrar com RPC 'lanca' resolve sem rejeitar
+  ok   cx: RPC 'lanca' entregue ao EdgeRuntime.waitUntil
+  ok   cx: RPC 'lanca' vira uma linha de log so com codigos
+  ok   cx: registrar com RPC 'rejeita' nao lanca
+  ok   cx: registrar com RPC 'rejeita' resolve sem rejeitar
+  ok   cx: RPC 'rejeita' entregue ao EdgeRuntime.waitUntil
+  ok   cx: RPC 'rejeita' vira uma linha de log so com codigos
+  ok   cx: registrar com RPC 'pendura' nao lanca
+  ok   cx: registrar com RPC 'pendura' fica pendente sem segurar ninguem
+  ok   cx: RPC 'pendura' entregue ao EdgeRuntime.waitUntil
+  ok   cx: acao/modelo/ref_id/max_tokens fora do formato ficam de fora (a linha entra, sem texto livre)
+
+== 2. ob-eng-scan-posts (screenPost)
+  ok   scan 401: nenhuma linha recusada pela RPC
+  ok   scan 401: exatamente 1 registro
+  ok   scan 401: codigo chave_recusada (configuracao)
+  ok   scan 401: acao = eng-screen-post-v1
+  ok   scan 401: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 401: max_tokens = 300
+  ok   scan 401: modelo = openai/gpt-4o-mini
+  ok   scan 401: nada de pessoa/prompt/resposta no registro
+  ok   scan 401: log do registro so com codigos
+  ok   scan 401: mesmo resultado que o publicado v19
+  ok   scan 401: mesmo pedido ao OpenRouter que o v19
+  ok   scan 429: nenhuma linha recusada pela RPC
+  ok   scan 429: exatamente 1 registro
+  ok   scan 429: codigo limite_de_requisicoes (transitorio)
+  ok   scan 429: acao = eng-screen-post-v1
+  ok   scan 429: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 429: max_tokens = 300
+  ok   scan 429: modelo = openai/gpt-4o-mini
+  ok   scan 429: nada de pessoa/prompt/resposta no registro
+  ok   scan 429: log do registro so com codigos
+  ok   scan 429: mesmo resultado que o publicado v19
+  ok   scan 429: mesmo pedido ao OpenRouter que o v19
+  ok   scan ok: nenhuma linha recusada pela RPC
+  ok   scan ok: exatamente 1 registro
+  ok   scan ok: codigo ok (ok)
+  ok   scan ok: http 200
+  ok   scan ok: acao = eng-screen-post-v1
+  ok   scan ok: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan ok: max_tokens = 300
+  ok   scan ok: modelo = openai/gpt-4o-mini
+  ok   scan ok: nada de pessoa/prompt/resposta no registro
+  ok   scan ok: log do registro so com codigos
+  ok   scan ok: tokens e custo no registro
+  ok   scan ok: mesmo resultado que o publicado v19
+  ok   scan ok: mesmo pedido ao OpenRouter que o v19
+  ok   scan 402_credits: nenhuma linha recusada pela RPC
+  ok   scan 402_credits: exatamente 1 registro
+  ok   scan 402_credits: codigo sem_credito (configuracao)
+  ok   scan 402_credits: http 402
+  ok   scan 402_credits: limit_source
+  ok   scan 402_credits: acao = eng-screen-post-v1
+  ok   scan 402_credits: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 402_credits: max_tokens = 300
+  ok   scan 402_credits: modelo = openai/gpt-4o-mini
+  ok   scan 402_credits: nada de pessoa/prompt/resposta no registro
+  ok   scan 402_credits: log do registro so com codigos
+  ok   scan 402_credits: mesmo resultado que o publicado v19
+  ok   scan 402_credits: mesmo pedido ao OpenRouter que o v19
+  ok   scan 200_com_error_402: nenhuma linha recusada pela RPC
+  ok   scan 200_com_error_402: exatamente 1 registro
+  ok   scan 200_com_error_402: codigo sem_credito (configuracao)
+  ok   scan 200_com_error_402: http 402
+  ok   scan 200_com_error_402: acao = eng-screen-post-v1
+  ok   scan 200_com_error_402: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 200_com_error_402: max_tokens = 300
+  ok   scan 200_com_error_402: modelo = openai/gpt-4o-mini
+  ok   scan 200_com_error_402: nada de pessoa/prompt/resposta no registro
+  ok   scan 200_com_error_402: log do registro so com codigos
+  ok   scan 200_com_error_402: mesmo resultado que o publicado v19
+  ok   scan 200_com_error_402: mesmo pedido ao OpenRouter que o v19
+  ok   scan 402_em_voo_retry_after: nenhuma linha recusada pela RPC
+  ok   scan 402_em_voo_retry_after: exatamente 1 registro
+  ok   scan 402_em_voo_retry_after: codigo orcamento_em_voo (transitorio)
+  ok   scan 402_em_voo_retry_after: retry_after_s
+  ok   scan 402_em_voo_retry_after: acao = eng-screen-post-v1
+  ok   scan 402_em_voo_retry_after: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 402_em_voo_retry_after: max_tokens = 300
+  ok   scan 402_em_voo_retry_after: modelo = openai/gpt-4o-mini
+  ok   scan 402_em_voo_retry_after: nada de pessoa/prompt/resposta no registro
+  ok   scan 402_em_voo_retry_after: log do registro so com codigos
+  ok   scan 402_em_voo_retry_after: mesmo resultado que o publicado v19
+  ok   scan 402_em_voo_retry_after: mesmo pedido ao OpenRouter que o v19
+  ok   scan 402_key_limit: nenhuma linha recusada pela RPC
+  ok   scan 402_key_limit: exatamente 1 registro
+  ok   scan 402_key_limit: codigo limite_da_chave (configuracao)
+  ok   scan 402_key_limit: acao = eng-screen-post-v1
+  ok   scan 402_key_limit: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 402_key_limit: max_tokens = 300
+  ok   scan 402_key_limit: modelo = openai/gpt-4o-mini
+  ok   scan 402_key_limit: nada de pessoa/prompt/resposta no registro
+  ok   scan 402_key_limit: log do registro so com codigos
+  ok   scan 402_key_limit: mesmo resultado que o publicado v19
+  ok   scan 402_key_limit: mesmo pedido ao OpenRouter que o v19
+  ok   scan 403_moderacao_pii: nenhuma linha recusada pela RPC
+  ok   scan 403_moderacao_pii: exatamente 1 registro
+  ok   scan 403_moderacao_pii: codigo pedido_recusado (configuracao)
+  ok   scan 403_moderacao_pii: acao = eng-screen-post-v1
+  ok   scan 403_moderacao_pii: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 403_moderacao_pii: max_tokens = 300
+  ok   scan 403_moderacao_pii: modelo = openai/gpt-4o-mini
+  ok   scan 403_moderacao_pii: nada de pessoa/prompt/resposta no registro
+  ok   scan 403_moderacao_pii: log do registro so com codigos
+  ok   scan 403_moderacao_pii: mesmo resultado que o publicado v19
+  ok   scan 403_moderacao_pii: mesmo pedido ao OpenRouter que o v19
+  ok   scan 404_modelo: nenhuma linha recusada pela RPC
+  ok   scan 404_modelo: exatamente 1 registro
+  ok   scan 404_modelo: codigo modelo_indisponivel (configuracao)
+  ok   scan 404_modelo: acao = eng-screen-post-v1
+  ok   scan 404_modelo: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 404_modelo: max_tokens = 300
+  ok   scan 404_modelo: modelo = openai/gpt-4o-mini
+  ok   scan 404_modelo: nada de pessoa/prompt/resposta no registro
+  ok   scan 404_modelo: log do registro so com codigos
+  ok   scan 404_modelo: mesmo resultado que o publicado v19
+  ok   scan 404_modelo: mesmo pedido ao OpenRouter que o v19
+  ok   scan 400_parametro: nenhuma linha recusada pela RPC
+  ok   scan 400_parametro: exatamente 1 registro
+  ok   scan 400_parametro: codigo modelo_indisponivel (configuracao)
+  ok   scan 400_parametro: acao = eng-screen-post-v1
+  ok   scan 400_parametro: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 400_parametro: max_tokens = 300
+  ok   scan 400_parametro: modelo = openai/gpt-4o-mini
+  ok   scan 400_parametro: nada de pessoa/prompt/resposta no registro
+  ok   scan 400_parametro: log do registro so com codigos
+  ok   scan 400_parametro: mesmo resultado que o publicado v19
+  ok   scan 400_parametro: mesmo pedido ao OpenRouter que o v19
+  ok   scan 502_html: nenhuma linha recusada pela RPC
+  ok   scan 502_html: exatamente 1 registro
+  ok   scan 502_html: codigo provedor_fora (transitorio)
+  ok   scan 502_html: acao = eng-screen-post-v1
+  ok   scan 502_html: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 502_html: max_tokens = 300
+  ok   scan 502_html: modelo = openai/gpt-4o-mini
+  ok   scan 502_html: nada de pessoa/prompt/resposta no registro
+  ok   scan 502_html: log do registro so com codigos
+  ok   scan 502_html: mesmo resultado que o publicado v19
+  ok   scan 502_html: mesmo pedido ao OpenRouter que o v19
+  ok   scan 503_roteamento: nenhuma linha recusada pela RPC
+  ok   scan 503_roteamento: exatamente 1 registro
+  ok   scan 503_roteamento: codigo modelo_indisponivel (configuracao)
+  ok   scan 503_roteamento: acao = eng-screen-post-v1
+  ok   scan 503_roteamento: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 503_roteamento: max_tokens = 300
+  ok   scan 503_roteamento: modelo = openai/gpt-4o-mini
+  ok   scan 503_roteamento: nada de pessoa/prompt/resposta no registro
+  ok   scan 503_roteamento: log do registro so com codigos
+  ok   scan 503_roteamento: mesmo resultado que o publicado v19
+  ok   scan 503_roteamento: mesmo pedido ao OpenRouter que o v19
+  ok   scan 200_ilegivel: nenhuma linha recusada pela RPC
+  ok   scan 200_ilegivel: exatamente 1 registro
+  ok   scan 200_ilegivel: codigo resposta_sem_campo (transitorio)
+  ok   scan 200_ilegivel: acao = eng-screen-post-v1
+  ok   scan 200_ilegivel: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 200_ilegivel: max_tokens = 300
+  ok   scan 200_ilegivel: modelo = openai/gpt-4o-mini
+  ok   scan 200_ilegivel: nada de pessoa/prompt/resposta no registro
+  ok   scan 200_ilegivel: log do registro so com codigos
+  ok   scan 200_ilegivel: mesmo resultado que o publicado v19
+  ok   scan 200_ilegivel: mesmo pedido ao OpenRouter que o v19
+  ok   scan 200_sem_choices: nenhuma linha recusada pela RPC
+  ok   scan 200_sem_choices: exatamente 1 registro
+  ok   scan 200_sem_choices: codigo resposta_sem_campo (transitorio)
+  ok   scan 200_sem_choices: acao = eng-screen-post-v1
+  ok   scan 200_sem_choices: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 200_sem_choices: max_tokens = 300
+  ok   scan 200_sem_choices: modelo = openai/gpt-4o-mini
+  ok   scan 200_sem_choices: nada de pessoa/prompt/resposta no registro
+  ok   scan 200_sem_choices: log do registro so com codigos
+  ok   scan 200_sem_choices: mesmo resultado que o publicado v19
+  ok   scan 200_sem_choices: mesmo pedido ao OpenRouter que o v19
+  ok   scan 200_cortada_length: nenhuma linha recusada pela RPC
+  ok   scan 200_cortada_length: exatamente 1 registro
+  ok   scan 200_cortada_length: codigo resposta_sem_campo (transitorio)
+  ok   scan 200_cortada_length: acao = eng-screen-post-v1
+  ok   scan 200_cortada_length: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 200_cortada_length: max_tokens = 300
+  ok   scan 200_cortada_length: modelo = openai/gpt-4o-mini
+  ok   scan 200_cortada_length: nada de pessoa/prompt/resposta no registro
+  ok   scan 200_cortada_length: log do registro so com codigos
+  ok   scan 200_cortada_length: mesmo resultado que o publicado v19
+  ok   scan 200_cortada_length: mesmo pedido ao OpenRouter que o v19
+  ok   scan 200_choice_error: nenhuma linha recusada pela RPC
+  ok   scan 200_choice_error: exatamente 1 registro
+  ok   scan 200_choice_error: codigo provedor_fora (transitorio)
+  ok   scan 200_choice_error: http 502
+  ok   scan 200_choice_error: acao = eng-screen-post-v1
+  ok   scan 200_choice_error: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan 200_choice_error: max_tokens = 300
+  ok   scan 200_choice_error: modelo = openai/gpt-4o-mini
+  ok   scan 200_choice_error: nada de pessoa/prompt/resposta no registro
+  ok   scan 200_choice_error: log do registro so com codigos
+  ok   scan 200_choice_error: mesmo resultado que o publicado v19
+  ok   scan 200_choice_error: mesmo pedido ao OpenRouter que o v19
+  ok   scan timeout: nenhuma linha recusada pela RPC
+  ok   scan timeout: exatamente 1 registro
+  ok   scan timeout: codigo tempo_esgotado (transitorio)
+  ok   scan timeout: acao = eng-screen-post-v1
+  ok   scan timeout: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan timeout: max_tokens = 300
+  ok   scan timeout: modelo = openai/gpt-4o-mini
+  ok   scan timeout: nada de pessoa/prompt/resposta no registro
+  ok   scan timeout: log do registro so com codigos
+  ok   scan timeout: mesmo resultado que o publicado v19
+  ok   scan timeout: mesmo pedido ao OpenRouter que o v19
+  ok   scan rede: nenhuma linha recusada pela RPC
+  ok   scan rede: exatamente 1 registro
+  ok   scan rede: codigo falha_de_rede (transitorio)
+  ok   scan rede: acao = eng-screen-post-v1
+  ok   scan rede: ref_id = 22222222-2222-4222-8222-222222222222
+  ok   scan rede: max_tokens = 300
+  ok   scan rede: modelo = openai/gpt-4o-mini
+  ok   scan rede: nada de pessoa/prompt/resposta no registro
+  ok   scan rede: log do registro so com codigos
+  ok   scan rede: mesmo resultado que o publicado v19
+  ok   scan rede: mesmo pedido ao OpenRouter que o v19
+  ok   scan ok com RPC 'erro': a triagem nao quebra nem espera (mesmo resultado do v19)
+  ok   scan 402_credits com RPC 'erro': a triagem nao quebra nem espera (mesmo resultado do v19)
+  ok   scan ok com RPC 'lanca': a triagem nao quebra nem espera (mesmo resultado do v19)
+  ok   scan 402_credits com RPC 'lanca': a triagem nao quebra nem espera (mesmo resultado do v19)
+  ok   scan ok com RPC 'rejeita': a triagem nao quebra nem espera (mesmo resultado do v19)
+  ok   scan 402_credits com RPC 'rejeita': a triagem nao quebra nem espera (mesmo resultado do v19)
+  ok   scan ok com RPC 'pendura': a triagem nao quebra nem espera (mesmo resultado do v19)
+  ok   scan 402_credits com RPC 'pendura': a triagem nao quebra nem espera (mesmo resultado do v19)
+  ok   scan sem a chave: registra secret_ausente e lanca o mesmo erro, sem chamar
+  ok   scan MI1: triagem ilegivel sai com json_invalido, sem trecho da resposta
+  ok   scan MI1: (controle) o v19/v20 citava a resposta no erro
+  ok   scan MI1: o console.warn da triagem troca SyntaxError (r.json do corpo ilegivel) por json_invalido
+
+== 3. ob-li-engage (callLlm)
+  ok   engage 401: nenhuma linha recusada pela RPC
+  ok   engage 401: exatamente 1 registro
+  ok   engage 401: codigo chave_recusada (configuracao)
+  ok   engage 401: acao = li-comment-writer-v1
+  ok   engage 401: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 401: max_tokens = 700
+  ok   engage 401: modelo = anthropic/claude-haiku-5.5
+  ok   engage 401: nada de pessoa/prompt/resposta no registro
+  ok   engage 401: log do registro so com codigos
+  ok   engage 401: mesmo resultado que o publicado v21
+  ok   engage 401: mesmo pedido ao OpenRouter que o v21
+  ok   engage 401 no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 429: nenhuma linha recusada pela RPC
+  ok   engage 429: exatamente 1 registro
+  ok   engage 429: codigo limite_de_requisicoes (transitorio)
+  ok   engage 429: acao = li-comment-writer-v1
+  ok   engage 429: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 429: max_tokens = 700
+  ok   engage 429: modelo = anthropic/claude-haiku-5.5
+  ok   engage 429: nada de pessoa/prompt/resposta no registro
+  ok   engage 429: log do registro so com codigos
+  ok   engage 429: mesmo resultado que o publicado v21
+  ok   engage 429: mesmo pedido ao OpenRouter que o v21
+  ok   engage 429 no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage ok: nenhuma linha recusada pela RPC
+  ok   engage ok: exatamente 1 registro
+  ok   engage ok: codigo ok (ok)
+  ok   engage ok: http 200
+  ok   engage ok: acao = li-comment-writer-v1
+  ok   engage ok: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage ok: max_tokens = 700
+  ok   engage ok: modelo = anthropic/claude-haiku-5.5
+  ok   engage ok: nada de pessoa/prompt/resposta no registro
+  ok   engage ok: log do registro so com codigos
+  ok   engage ok: mesmo resultado que o publicado v21
+  ok   engage ok: mesmo pedido ao OpenRouter que o v21
+  ok   engage ok no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 402_credits: nenhuma linha recusada pela RPC
+  ok   engage 402_credits: exatamente 1 registro
+  ok   engage 402_credits: codigo sem_credito (configuracao)
+  ok   engage 402_credits: http 402
+  ok   engage 402_credits: limit_source
+  ok   engage 402_credits: acao = li-comment-writer-v1
+  ok   engage 402_credits: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 402_credits: max_tokens = 700
+  ok   engage 402_credits: modelo = anthropic/claude-haiku-5.5
+  ok   engage 402_credits: nada de pessoa/prompt/resposta no registro
+  ok   engage 402_credits: log do registro so com codigos
+  ok   engage 402_credits: mesmo resultado que o publicado v21
+  ok   engage 402_credits: mesmo pedido ao OpenRouter que o v21
+  ok   engage 402_credits no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 200_com_error_402: nenhuma linha recusada pela RPC
+  ok   engage 200_com_error_402: exatamente 1 registro
+  ok   engage 200_com_error_402: codigo sem_credito (configuracao)
+  ok   engage 200_com_error_402: http 402
+  ok   engage 200_com_error_402: acao = li-comment-writer-v1
+  ok   engage 200_com_error_402: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 200_com_error_402: max_tokens = 700
+  ok   engage 200_com_error_402: modelo = anthropic/claude-haiku-5.5
+  ok   engage 200_com_error_402: nada de pessoa/prompt/resposta no registro
+  ok   engage 200_com_error_402: log do registro so com codigos
+  ok   engage 200_com_error_402: mesmo resultado que o publicado v21
+  ok   engage 200_com_error_402: mesmo pedido ao OpenRouter que o v21
+  ok   engage 200_com_error_402 no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 402_em_voo_retry_after: nenhuma linha recusada pela RPC
+  ok   engage 402_em_voo_retry_after: exatamente 1 registro
+  ok   engage 402_em_voo_retry_after: codigo orcamento_em_voo (transitorio)
+  ok   engage 402_em_voo_retry_after: retry_after_s
+  ok   engage 402_em_voo_retry_after: acao = li-comment-writer-v1
+  ok   engage 402_em_voo_retry_after: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 402_em_voo_retry_after: max_tokens = 700
+  ok   engage 402_em_voo_retry_after: modelo = anthropic/claude-haiku-5.5
+  ok   engage 402_em_voo_retry_after: nada de pessoa/prompt/resposta no registro
+  ok   engage 402_em_voo_retry_after: log do registro so com codigos
+  ok   engage 402_em_voo_retry_after: mesmo resultado que o publicado v21
+  ok   engage 402_em_voo_retry_after: mesmo pedido ao OpenRouter que o v21
+  ok   engage 402_em_voo_retry_after no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 402_key_limit: nenhuma linha recusada pela RPC
+  ok   engage 402_key_limit: exatamente 1 registro
+  ok   engage 402_key_limit: codigo limite_da_chave (configuracao)
+  ok   engage 402_key_limit: acao = li-comment-writer-v1
+  ok   engage 402_key_limit: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 402_key_limit: max_tokens = 700
+  ok   engage 402_key_limit: modelo = anthropic/claude-haiku-5.5
+  ok   engage 402_key_limit: nada de pessoa/prompt/resposta no registro
+  ok   engage 402_key_limit: log do registro so com codigos
+  ok   engage 402_key_limit: mesmo resultado que o publicado v21
+  ok   engage 402_key_limit: mesmo pedido ao OpenRouter que o v21
+  ok   engage 402_key_limit no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 403_moderacao_pii: nenhuma linha recusada pela RPC
+  ok   engage 403_moderacao_pii: exatamente 1 registro
+  ok   engage 403_moderacao_pii: codigo pedido_recusado (configuracao)
+  ok   engage 403_moderacao_pii: acao = li-comment-writer-v1
+  ok   engage 403_moderacao_pii: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 403_moderacao_pii: max_tokens = 700
+  ok   engage 403_moderacao_pii: modelo = anthropic/claude-haiku-5.5
+  ok   engage 403_moderacao_pii: nada de pessoa/prompt/resposta no registro
+  ok   engage 403_moderacao_pii: log do registro so com codigos
+  ok   engage 403_moderacao_pii: mesmo resultado que o publicado v21
+  ok   engage 403_moderacao_pii: mesmo pedido ao OpenRouter que o v21
+  ok   engage 403_moderacao_pii no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 404_modelo: nenhuma linha recusada pela RPC
+  ok   engage 404_modelo: exatamente 1 registro
+  ok   engage 404_modelo: codigo modelo_indisponivel (configuracao)
+  ok   engage 404_modelo: acao = li-comment-writer-v1
+  ok   engage 404_modelo: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 404_modelo: max_tokens = 700
+  ok   engage 404_modelo: modelo = anthropic/claude-haiku-5.5
+  ok   engage 404_modelo: nada de pessoa/prompt/resposta no registro
+  ok   engage 404_modelo: log do registro so com codigos
+  ok   engage 404_modelo: mesmo resultado que o publicado v21
+  ok   engage 404_modelo: mesmo pedido ao OpenRouter que o v21
+  ok   engage 404_modelo no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 400_parametro: nenhuma linha recusada pela RPC
+  ok   engage 400_parametro: exatamente 1 registro
+  ok   engage 400_parametro: codigo modelo_indisponivel (configuracao)
+  ok   engage 400_parametro: acao = li-comment-writer-v1
+  ok   engage 400_parametro: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 400_parametro: max_tokens = 700
+  ok   engage 400_parametro: modelo = anthropic/claude-haiku-5.5
+  ok   engage 400_parametro: nada de pessoa/prompt/resposta no registro
+  ok   engage 400_parametro: log do registro so com codigos
+  ok   engage 400_parametro: mesmo resultado que o publicado v21
+  ok   engage 400_parametro: mesmo pedido ao OpenRouter que o v21
+  ok   engage 400_parametro no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 502_html: nenhuma linha recusada pela RPC
+  ok   engage 502_html: exatamente 1 registro
+  ok   engage 502_html: codigo provedor_fora (transitorio)
+  ok   engage 502_html: acao = li-comment-writer-v1
+  ok   engage 502_html: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 502_html: max_tokens = 700
+  ok   engage 502_html: modelo = anthropic/claude-haiku-5.5
+  ok   engage 502_html: nada de pessoa/prompt/resposta no registro
+  ok   engage 502_html: log do registro so com codigos
+  ok   engage 502_html: mesmo resultado que o publicado v21
+  ok   engage 502_html: mesmo pedido ao OpenRouter que o v21
+  ok   engage 502_html no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 503_roteamento: nenhuma linha recusada pela RPC
+  ok   engage 503_roteamento: exatamente 1 registro
+  ok   engage 503_roteamento: codigo modelo_indisponivel (configuracao)
+  ok   engage 503_roteamento: acao = li-comment-writer-v1
+  ok   engage 503_roteamento: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 503_roteamento: max_tokens = 700
+  ok   engage 503_roteamento: modelo = anthropic/claude-haiku-5.5
+  ok   engage 503_roteamento: nada de pessoa/prompt/resposta no registro
+  ok   engage 503_roteamento: log do registro so com codigos
+  ok   engage 503_roteamento: mesmo resultado que o publicado v21
+  ok   engage 503_roteamento: mesmo pedido ao OpenRouter que o v21
+  ok   engage 503_roteamento no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 200_ilegivel: nenhuma linha recusada pela RPC
+  ok   engage 200_ilegivel: exatamente 1 registro
+  ok   engage 200_ilegivel: codigo resposta_sem_campo (transitorio)
+  ok   engage 200_ilegivel: acao = li-comment-writer-v1
+  ok   engage 200_ilegivel: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 200_ilegivel: max_tokens = 700
+  ok   engage 200_ilegivel: modelo = anthropic/claude-haiku-5.5
+  ok   engage 200_ilegivel: nada de pessoa/prompt/resposta no registro
+  ok   engage 200_ilegivel: log do registro so com codigos
+  ok   engage 200_ilegivel: mesmo resultado que o publicado v21
+  ok   engage 200_ilegivel: mesmo pedido ao OpenRouter que o v21
+  ok   engage 200_ilegivel no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 200_sem_choices: nenhuma linha recusada pela RPC
+  ok   engage 200_sem_choices: exatamente 1 registro
+  ok   engage 200_sem_choices: codigo resposta_sem_campo (transitorio)
+  ok   engage 200_sem_choices: acao = li-comment-writer-v1
+  ok   engage 200_sem_choices: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 200_sem_choices: max_tokens = 700
+  ok   engage 200_sem_choices: modelo = anthropic/claude-haiku-5.5
+  ok   engage 200_sem_choices: nada de pessoa/prompt/resposta no registro
+  ok   engage 200_sem_choices: log do registro so com codigos
+  ok   engage 200_sem_choices: mesmo resultado que o publicado v21
+  ok   engage 200_sem_choices: mesmo pedido ao OpenRouter que o v21
+  ok   engage 200_sem_choices no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 200_cortada_length: nenhuma linha recusada pela RPC
+  ok   engage 200_cortada_length: exatamente 1 registro
+  ok   engage 200_cortada_length: codigo resposta_sem_campo (transitorio)
+  ok   engage 200_cortada_length: acao = li-comment-writer-v1
+  ok   engage 200_cortada_length: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 200_cortada_length: max_tokens = 700
+  ok   engage 200_cortada_length: modelo = anthropic/claude-haiku-5.5
+  ok   engage 200_cortada_length: nada de pessoa/prompt/resposta no registro
+  ok   engage 200_cortada_length: log do registro so com codigos
+  ok   engage 200_cortada_length: mesmo resultado que o publicado v21
+  ok   engage 200_cortada_length: mesmo pedido ao OpenRouter que o v21
+  ok   engage 200_cortada_length no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage 200_choice_error: nenhuma linha recusada pela RPC
+  ok   engage 200_choice_error: exatamente 1 registro
+  ok   engage 200_choice_error: codigo provedor_fora (transitorio)
+  ok   engage 200_choice_error: http 502
+  ok   engage 200_choice_error: acao = li-comment-writer-v1
+  ok   engage 200_choice_error: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage 200_choice_error: max_tokens = 700
+  ok   engage 200_choice_error: modelo = anthropic/claude-haiku-5.5
+  ok   engage 200_choice_error: nada de pessoa/prompt/resposta no registro
+  ok   engage 200_choice_error: log do registro so com codigos
+  ok   engage 200_choice_error: mesmo resultado que o publicado v21
+  ok   engage 200_choice_error: mesmo pedido ao OpenRouter que o v21
+  ok   engage 200_choice_error no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage timeout: nenhuma linha recusada pela RPC
+  ok   engage timeout: exatamente 1 registro
+  ok   engage timeout: codigo tempo_esgotado (transitorio)
+  ok   engage timeout: acao = li-comment-writer-v1
+  ok   engage timeout: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage timeout: max_tokens = 700
+  ok   engage timeout: modelo = anthropic/claude-haiku-5.5
+  ok   engage timeout: nada de pessoa/prompt/resposta no registro
+  ok   engage timeout: log do registro so com codigos
+  ok   engage timeout: mesmo resultado que o publicado v21
+  ok   engage timeout: mesmo pedido ao OpenRouter que o v21
+  ok   engage timeout no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage rede: nenhuma linha recusada pela RPC
+  ok   engage rede: exatamente 1 registro
+  ok   engage rede: codigo falha_de_rede (transitorio)
+  ok   engage rede: acao = li-comment-writer-v1
+  ok   engage rede: ref_id = 33333333-3333-4333-8333-333333333333
+  ok   engage rede: max_tokens = 700
+  ok   engage rede: modelo = anthropic/claude-haiku-5.5
+  ok   engage rede: nada de pessoa/prompt/resposta no registro
+  ok   engage rede: log do registro so com codigos
+  ok   engage rede: mesmo resultado que o publicado v21
+  ok   engage rede: mesmo pedido ao OpenRouter que o v21
+  ok   engage rede no preview (somente leitura): nada registrado, mesmo resultado
+  ok   engage ok com RPC 'erro': nao quebra nem espera (mesmo resultado do v21)
+  ok   engage 402_credits com RPC 'erro': nao quebra nem espera (mesmo resultado do v21)
+  ok   engage 200_ilegivel com RPC 'erro': nao quebra nem espera (mesmo resultado do v21)
+  ok   engage ok com RPC 'lanca': nao quebra nem espera (mesmo resultado do v21)
+  ok   engage 402_credits com RPC 'lanca': nao quebra nem espera (mesmo resultado do v21)
+  ok   engage 200_ilegivel com RPC 'lanca': nao quebra nem espera (mesmo resultado do v21)
+  ok   engage ok com RPC 'rejeita': nao quebra nem espera (mesmo resultado do v21)
+  ok   engage 402_credits com RPC 'rejeita': nao quebra nem espera (mesmo resultado do v21)
+  ok   engage 200_ilegivel com RPC 'rejeita': nao quebra nem espera (mesmo resultado do v21)
+  ok   engage ok com RPC 'pendura': nao quebra nem espera (mesmo resultado do v21)
+  ok   engage 402_credits com RPC 'pendura': nao quebra nem espera (mesmo resultado do v21)
+  ok   engage 200_ilegivel com RPC 'pendura': nao quebra nem espera (mesmo resultado do v21)
+  ok   engage sem a chave: registra secret_ausente e lanca o mesmo erro
+  ok   engage sem a chave no preview: nada registrado
+  ok   handlePrepare guarda a matricula como ref_id do registro (antes de carregar o passo)
+
+== 4. ob-cx-ai (chamar, pontuarUm)
+  ok   cx 401: nenhuma linha recusada pela RPC
+  ok   cx 401: exatamente 1 registro
+  ok   cx 401: codigo chave_recusada (configuracao)
+  ok   cx 401: acao = ob_cx_score_v9
+  ok   cx 401: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 401: max_tokens = 2000
+  ok   cx 401: modelo = anthropic/claude-haiku-5.5
+  ok   cx 401: nada de pessoa/prompt/resposta no registro
+  ok   cx 401: log do registro so com codigos
+  ok   cx 401: mesmo resultado que o publicado v18
+  ok   cx 401: mesmo pedido ao OpenRouter que o v18
+  ok   cx 401 sem registro (reg null): mesmo resultado
+  ok   cx 429: nenhuma linha recusada pela RPC
+  ok   cx 429: exatamente 1 registro
+  ok   cx 429: codigo limite_de_requisicoes (transitorio)
+  ok   cx 429: acao = ob_cx_score_v9
+  ok   cx 429: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 429: max_tokens = 2000
+  ok   cx 429: modelo = anthropic/claude-haiku-5.5
+  ok   cx 429: nada de pessoa/prompt/resposta no registro
+  ok   cx 429: log do registro so com codigos
+  ok   cx 429: mesmo resultado que o publicado v18
+  ok   cx 429: mesmo pedido ao OpenRouter que o v18
+  ok   cx 429 sem registro (reg null): mesmo resultado
+  ok   cx ok: nenhuma linha recusada pela RPC
+  ok   cx ok: exatamente 1 registro
+  ok   cx ok: codigo ok (ok)
+  ok   cx ok: http 200
+  ok   cx ok: acao = ob_cx_score_v9
+  ok   cx ok: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx ok: max_tokens = 2000
+  ok   cx ok: modelo = anthropic/claude-haiku-5.5
+  ok   cx ok: nada de pessoa/prompt/resposta no registro
+  ok   cx ok: log do registro so com codigos
+  ok   cx ok: mesmo resultado que o publicado v18
+  ok   cx ok: mesmo pedido ao OpenRouter que o v18
+  ok   cx ok sem registro (reg null): mesmo resultado
+  ok   cx 402_credits: nenhuma linha recusada pela RPC
+  ok   cx 402_credits: exatamente 1 registro
+  ok   cx 402_credits: codigo sem_credito (configuracao)
+  ok   cx 402_credits: http 402
+  ok   cx 402_credits: limit_source
+  ok   cx 402_credits: acao = ob_cx_score_v9
+  ok   cx 402_credits: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 402_credits: max_tokens = 2000
+  ok   cx 402_credits: modelo = anthropic/claude-haiku-5.5
+  ok   cx 402_credits: nada de pessoa/prompt/resposta no registro
+  ok   cx 402_credits: log do registro so com codigos
+  ok   cx 402_credits: mesmo resultado que o publicado v18
+  ok   cx 402_credits: mesmo pedido ao OpenRouter que o v18
+  ok   cx 402_credits sem registro (reg null): mesmo resultado
+  ok   cx 200_com_error_402: nenhuma linha recusada pela RPC
+  ok   cx 200_com_error_402: exatamente 1 registro
+  ok   cx 200_com_error_402: codigo sem_credito (configuracao)
+  ok   cx 200_com_error_402: http 402
+  ok   cx 200_com_error_402: acao = ob_cx_score_v9
+  ok   cx 200_com_error_402: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 200_com_error_402: max_tokens = 2000
+  ok   cx 200_com_error_402: modelo = anthropic/claude-haiku-5.5
+  ok   cx 200_com_error_402: nada de pessoa/prompt/resposta no registro
+  ok   cx 200_com_error_402: log do registro so com codigos
+  ok   cx 200_com_error_402: mesmo resultado que o publicado v18
+  ok   cx 200_com_error_402: mesmo pedido ao OpenRouter que o v18
+  ok   cx 200_com_error_402 sem registro (reg null): mesmo resultado
+  ok   cx 402_em_voo_retry_after: nenhuma linha recusada pela RPC
+  ok   cx 402_em_voo_retry_after: exatamente 1 registro
+  ok   cx 402_em_voo_retry_after: codigo orcamento_em_voo (transitorio)
+  ok   cx 402_em_voo_retry_after: retry_after_s
+  ok   cx 402_em_voo_retry_after: acao = ob_cx_score_v9
+  ok   cx 402_em_voo_retry_after: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 402_em_voo_retry_after: max_tokens = 2000
+  ok   cx 402_em_voo_retry_after: modelo = anthropic/claude-haiku-5.5
+  ok   cx 402_em_voo_retry_after: nada de pessoa/prompt/resposta no registro
+  ok   cx 402_em_voo_retry_after: log do registro so com codigos
+  ok   cx 402_em_voo_retry_after: mesmo resultado que o publicado v18
+  ok   cx 402_em_voo_retry_after: mesmo pedido ao OpenRouter que o v18
+  ok   cx 402_em_voo_retry_after sem registro (reg null): mesmo resultado
+  ok   cx 402_key_limit: nenhuma linha recusada pela RPC
+  ok   cx 402_key_limit: exatamente 1 registro
+  ok   cx 402_key_limit: codigo limite_da_chave (configuracao)
+  ok   cx 402_key_limit: acao = ob_cx_score_v9
+  ok   cx 402_key_limit: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 402_key_limit: max_tokens = 2000
+  ok   cx 402_key_limit: modelo = anthropic/claude-haiku-5.5
+  ok   cx 402_key_limit: nada de pessoa/prompt/resposta no registro
+  ok   cx 402_key_limit: log do registro so com codigos
+  ok   cx 402_key_limit: mesmo resultado que o publicado v18
+  ok   cx 402_key_limit: mesmo pedido ao OpenRouter que o v18
+  ok   cx 402_key_limit sem registro (reg null): mesmo resultado
+  ok   cx 403_moderacao_pii: nenhuma linha recusada pela RPC
+  ok   cx 403_moderacao_pii: exatamente 1 registro
+  ok   cx 403_moderacao_pii: codigo pedido_recusado (configuracao)
+  ok   cx 403_moderacao_pii: acao = ob_cx_score_v9
+  ok   cx 403_moderacao_pii: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 403_moderacao_pii: max_tokens = 2000
+  ok   cx 403_moderacao_pii: modelo = anthropic/claude-haiku-5.5
+  ok   cx 403_moderacao_pii: nada de pessoa/prompt/resposta no registro
+  ok   cx 403_moderacao_pii: log do registro so com codigos
+  ok   cx 403_moderacao_pii: mesmo resultado que o publicado v18
+  ok   cx 403_moderacao_pii: mesmo pedido ao OpenRouter que o v18
+  ok   cx 403_moderacao_pii sem registro (reg null): mesmo resultado
+  ok   cx 404_modelo: nenhuma linha recusada pela RPC
+  ok   cx 404_modelo: exatamente 1 registro
+  ok   cx 404_modelo: codigo modelo_indisponivel (configuracao)
+  ok   cx 404_modelo: acao = ob_cx_score_v9
+  ok   cx 404_modelo: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 404_modelo: max_tokens = 2000
+  ok   cx 404_modelo: modelo = anthropic/claude-haiku-5.5
+  ok   cx 404_modelo: nada de pessoa/prompt/resposta no registro
+  ok   cx 404_modelo: log do registro so com codigos
+  ok   cx 404_modelo: mesmo resultado que o publicado v18
+  ok   cx 404_modelo: mesmo pedido ao OpenRouter que o v18
+  ok   cx 404_modelo sem registro (reg null): mesmo resultado
+  ok   cx 400_parametro: nenhuma linha recusada pela RPC
+  ok   cx 400_parametro: exatamente 1 registro
+  ok   cx 400_parametro: codigo modelo_indisponivel (configuracao)
+  ok   cx 400_parametro: acao = ob_cx_score_v9
+  ok   cx 400_parametro: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 400_parametro: max_tokens = 2000
+  ok   cx 400_parametro: modelo = anthropic/claude-haiku-5.5
+  ok   cx 400_parametro: nada de pessoa/prompt/resposta no registro
+  ok   cx 400_parametro: log do registro so com codigos
+  ok   cx 400_parametro: mesmo resultado que o publicado v18
+  ok   cx 400_parametro: mesmo pedido ao OpenRouter que o v18
+  ok   cx 400_parametro sem registro (reg null): mesmo resultado
+  ok   cx 502_html: nenhuma linha recusada pela RPC
+  ok   cx 502_html: exatamente 1 registro
+  ok   cx 502_html: codigo provedor_fora (transitorio)
+  ok   cx 502_html: acao = ob_cx_score_v9
+  ok   cx 502_html: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 502_html: max_tokens = 2000
+  ok   cx 502_html: modelo = anthropic/claude-haiku-5.5
+  ok   cx 502_html: nada de pessoa/prompt/resposta no registro
+  ok   cx 502_html: log do registro so com codigos
+  ok   cx 502_html: mesmo resultado que o publicado v18
+  ok   cx 502_html: mesmo pedido ao OpenRouter que o v18
+  ok   cx 502_html sem registro (reg null): mesmo resultado
+  ok   cx 503_roteamento: nenhuma linha recusada pela RPC
+  ok   cx 503_roteamento: exatamente 1 registro
+  ok   cx 503_roteamento: codigo modelo_indisponivel (configuracao)
+  ok   cx 503_roteamento: acao = ob_cx_score_v9
+  ok   cx 503_roteamento: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 503_roteamento: max_tokens = 2000
+  ok   cx 503_roteamento: modelo = anthropic/claude-haiku-5.5
+  ok   cx 503_roteamento: nada de pessoa/prompt/resposta no registro
+  ok   cx 503_roteamento: log do registro so com codigos
+  ok   cx 503_roteamento: mesmo resultado que o publicado v18
+  ok   cx 503_roteamento: mesmo pedido ao OpenRouter que o v18
+  ok   cx 503_roteamento sem registro (reg null): mesmo resultado
+  ok   cx 200_ilegivel: nenhuma linha recusada pela RPC
+  ok   cx 200_ilegivel: exatamente 1 registro
+  ok   cx 200_ilegivel: codigo resposta_sem_campo (transitorio)
+  ok   cx 200_ilegivel: acao = ob_cx_score_v9
+  ok   cx 200_ilegivel: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 200_ilegivel: max_tokens = 2000
+  ok   cx 200_ilegivel: modelo = anthropic/claude-haiku-5.5
+  ok   cx 200_ilegivel: nada de pessoa/prompt/resposta no registro
+  ok   cx 200_ilegivel: log do registro so com codigos
+  ok   cx 200_ilegivel: mesmo resultado que o publicado v18
+  ok   cx 200_ilegivel: mesmo pedido ao OpenRouter que o v18
+  ok   cx 200_ilegivel sem registro (reg null): mesmo resultado
+  ok   cx 200_sem_choices: nenhuma linha recusada pela RPC
+  ok   cx 200_sem_choices: exatamente 1 registro
+  ok   cx 200_sem_choices: codigo resposta_sem_campo (transitorio)
+  ok   cx 200_sem_choices: acao = ob_cx_score_v9
+  ok   cx 200_sem_choices: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 200_sem_choices: max_tokens = 2000
+  ok   cx 200_sem_choices: modelo = anthropic/claude-haiku-5.5
+  ok   cx 200_sem_choices: nada de pessoa/prompt/resposta no registro
+  ok   cx 200_sem_choices: log do registro so com codigos
+  ok   cx 200_sem_choices: mesmo resultado que o publicado v18
+  ok   cx 200_sem_choices: mesmo pedido ao OpenRouter que o v18
+  ok   cx 200_sem_choices sem registro (reg null): mesmo resultado
+  ok   cx 200_cortada_length: nenhuma linha recusada pela RPC
+  ok   cx 200_cortada_length: exatamente 1 registro
+  ok   cx 200_cortada_length: codigo resposta_sem_campo (transitorio)
+  ok   cx 200_cortada_length: acao = ob_cx_score_v9
+  ok   cx 200_cortada_length: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 200_cortada_length: max_tokens = 2000
+  ok   cx 200_cortada_length: modelo = anthropic/claude-haiku-5.5
+  ok   cx 200_cortada_length: nada de pessoa/prompt/resposta no registro
+  ok   cx 200_cortada_length: log do registro so com codigos
+  ok   cx 200_cortada_length: mesmo resultado que o publicado v18
+  ok   cx 200_cortada_length: mesmo pedido ao OpenRouter que o v18
+  ok   cx 200_cortada_length sem registro (reg null): mesmo resultado
+  ok   cx 200_choice_error: nenhuma linha recusada pela RPC
+  ok   cx 200_choice_error: exatamente 1 registro
+  ok   cx 200_choice_error: codigo provedor_fora (transitorio)
+  ok   cx 200_choice_error: http 502
+  ok   cx 200_choice_error: acao = ob_cx_score_v9
+  ok   cx 200_choice_error: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx 200_choice_error: max_tokens = 2000
+  ok   cx 200_choice_error: modelo = anthropic/claude-haiku-5.5
+  ok   cx 200_choice_error: nada de pessoa/prompt/resposta no registro
+  ok   cx 200_choice_error: log do registro so com codigos
+  ok   cx 200_choice_error: mesmo resultado que o publicado v18
+  ok   cx 200_choice_error: mesmo pedido ao OpenRouter que o v18
+  ok   cx 200_choice_error sem registro (reg null): mesmo resultado
+  ok   cx timeout: nenhuma linha recusada pela RPC
+  ok   cx timeout: exatamente 1 registro
+  ok   cx timeout: codigo tempo_esgotado (transitorio)
+  ok   cx timeout: acao = ob_cx_score_v9
+  ok   cx timeout: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx timeout: max_tokens = 2000
+  ok   cx timeout: modelo = anthropic/claude-haiku-5.5
+  ok   cx timeout: nada de pessoa/prompt/resposta no registro
+  ok   cx timeout: log do registro so com codigos
+  ok   cx timeout: mesmo resultado que o publicado v18
+  ok   cx timeout: mesmo pedido ao OpenRouter que o v18
+  ok   cx timeout sem registro (reg null): mesmo resultado
+  ok   cx rede: nenhuma linha recusada pela RPC
+  ok   cx rede: exatamente 1 registro
+  ok   cx rede: codigo falha_de_rede (transitorio)
+  ok   cx rede: acao = ob_cx_score_v9
+  ok   cx rede: ref_id = 55555555-5555-4555-8555-555555555555
+  ok   cx rede: max_tokens = 2000
+  ok   cx rede: modelo = anthropic/claude-haiku-5.5
+  ok   cx rede: nada de pessoa/prompt/resposta no registro
+  ok   cx rede: log do registro so com codigos
+  ok   cx rede: mesmo resultado que o publicado v18
+  ok   cx rede: mesmo pedido ao OpenRouter que o v18
+  ok   cx rede sem registro (reg null): mesmo resultado
+  ok   cx ok com RPC 'erro': nao quebra nem espera (mesmo resultado do v18)
+  ok   cx 402_credits com RPC 'erro': nao quebra nem espera (mesmo resultado do v18)
+  ok   cx timeout com RPC 'erro': nao quebra nem espera (mesmo resultado do v18)
+  ok   cx ok com RPC 'lanca': nao quebra nem espera (mesmo resultado do v18)
+  ok   cx 402_credits com RPC 'lanca': nao quebra nem espera (mesmo resultado do v18)
+  ok   cx timeout com RPC 'lanca': nao quebra nem espera (mesmo resultado do v18)
+  ok   cx ok com RPC 'rejeita': nao quebra nem espera (mesmo resultado do v18)
+  ok   cx 402_credits com RPC 'rejeita': nao quebra nem espera (mesmo resultado do v18)
+  ok   cx timeout com RPC 'rejeita': nao quebra nem espera (mesmo resultado do v18)
+  ok   cx ok com RPC 'pendura': nao quebra nem espera (mesmo resultado do v18)
+  ok   cx 402_credits com RPC 'pendura': nao quebra nem espera (mesmo resultado do v18)
+  ok   cx timeout com RPC 'pendura': nao quebra nem espera (mesmo resultado do v18)
+  ok   cx pontuarUm ok: registro com o item_id da pessoa e o prompt
+  ok   cx pontuarUm ok: mesmo resultado que o v18
+  ok   cx pontuarUm ok: nada da pessoa no registro
+  ok   cx pontuarUm 402_credits: registro com o item_id da pessoa e o prompt
+  ok   cx pontuarUm 402_credits: mesmo resultado que o v18
+  ok   cx pontuarUm 402_credits: nada da pessoa no registro
+
+== 5. ob-profile-insights (handler)
+  ok   perfil 401: nenhuma linha recusada pela RPC
+  ok   perfil 401: exatamente 1 registro
+  ok   perfil 401: codigo chave_recusada (configuracao)
+  ok   perfil 401: acao = li-profile-digest-v1
+  ok   perfil 401: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 401: max_tokens = 1024
+  ok   perfil 401: modelo = openai/gpt-4o-mini
+  ok   perfil 401: nada de pessoa/prompt/resposta no registro
+  ok   perfil 401: log do registro so com codigos
+  ok   perfil 401: max_tokens 1024 no pedido
+  ok   perfil 401: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 401: distill_error com a causa real
+  ok   perfil 401: nada de pessoa no erro
+  ok   perfil 401: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 401: mesmo espelho que o v23
+  ok   perfil 429: nenhuma linha recusada pela RPC
+  ok   perfil 429: exatamente 1 registro
+  ok   perfil 429: codigo limite_de_requisicoes (transitorio)
+  ok   perfil 429: acao = li-profile-digest-v1
+  ok   perfil 429: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 429: max_tokens = 1024
+  ok   perfil 429: modelo = openai/gpt-4o-mini
+  ok   perfil 429: nada de pessoa/prompt/resposta no registro
+  ok   perfil 429: log do registro so com codigos
+  ok   perfil 429: max_tokens 1024 no pedido
+  ok   perfil 429: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 429: distill_error com a causa real
+  ok   perfil 429: nada de pessoa no erro
+  ok   perfil 429: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 429: mesmo espelho que o v23
+  ok   perfil ok: nenhuma linha recusada pela RPC
+  ok   perfil ok: exatamente 1 registro
+  ok   perfil ok: codigo ok (ok)
+  ok   perfil ok: http 200
+  ok   perfil ok: acao = li-profile-digest-v1
+  ok   perfil ok: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil ok: max_tokens = 1024
+  ok   perfil ok: modelo = openai/gpt-4o-mini
+  ok   perfil ok: nada de pessoa/prompt/resposta no registro
+  ok   perfil ok: log do registro so com codigos
+  ok   perfil ok: max_tokens 1024 no pedido
+  ok   perfil ok: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil ok: digest gerado
+  ok   perfil ok: mesmo cache e espelho que o v23
+  ok   perfil 402_credits: nenhuma linha recusada pela RPC
+  ok   perfil 402_credits: exatamente 1 registro
+  ok   perfil 402_credits: codigo sem_credito (configuracao)
+  ok   perfil 402_credits: http 402
+  ok   perfil 402_credits: limit_source
+  ok   perfil 402_credits: acao = li-profile-digest-v1
+  ok   perfil 402_credits: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 402_credits: max_tokens = 1024
+  ok   perfil 402_credits: modelo = openai/gpt-4o-mini
+  ok   perfil 402_credits: nada de pessoa/prompt/resposta no registro
+  ok   perfil 402_credits: log do registro so com codigos
+  ok   perfil 402_credits: max_tokens 1024 no pedido
+  ok   perfil 402_credits: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 402_credits: distill_error com a causa real
+  ok   perfil 402_credits: nada de pessoa no erro
+  ok   perfil 402_credits: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 402_credits: mesmo espelho que o v23
+  ok   perfil 200_com_error_402: nenhuma linha recusada pela RPC
+  ok   perfil 200_com_error_402: exatamente 1 registro
+  ok   perfil 200_com_error_402: codigo sem_credito (configuracao)
+  ok   perfil 200_com_error_402: http 402
+  ok   perfil 200_com_error_402: acao = li-profile-digest-v1
+  ok   perfil 200_com_error_402: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 200_com_error_402: max_tokens = 1024
+  ok   perfil 200_com_error_402: modelo = openai/gpt-4o-mini
+  ok   perfil 200_com_error_402: nada de pessoa/prompt/resposta no registro
+  ok   perfil 200_com_error_402: log do registro so com codigos
+  ok   perfil 200_com_error_402: max_tokens 1024 no pedido
+  ok   perfil 200_com_error_402: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 200_com_error_402: distill_error com a causa real
+  ok   perfil 200_com_error_402: nada de pessoa no erro
+  ok   perfil 200_com_error_402: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 200_com_error_402: mesmo espelho que o v23
+  ok   perfil 402_em_voo_retry_after: nenhuma linha recusada pela RPC
+  ok   perfil 402_em_voo_retry_after: exatamente 1 registro
+  ok   perfil 402_em_voo_retry_after: codigo orcamento_em_voo (transitorio)
+  ok   perfil 402_em_voo_retry_after: retry_after_s
+  ok   perfil 402_em_voo_retry_after: acao = li-profile-digest-v1
+  ok   perfil 402_em_voo_retry_after: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 402_em_voo_retry_after: max_tokens = 1024
+  ok   perfil 402_em_voo_retry_after: modelo = openai/gpt-4o-mini
+  ok   perfil 402_em_voo_retry_after: nada de pessoa/prompt/resposta no registro
+  ok   perfil 402_em_voo_retry_after: log do registro so com codigos
+  ok   perfil 402_em_voo_retry_after: max_tokens 1024 no pedido
+  ok   perfil 402_em_voo_retry_after: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 402_em_voo_retry_after: distill_error com a causa real
+  ok   perfil 402_em_voo_retry_after: nada de pessoa no erro
+  ok   perfil 402_em_voo_retry_after: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 402_em_voo_retry_after: mesmo espelho que o v23
+  ok   perfil 402_key_limit: nenhuma linha recusada pela RPC
+  ok   perfil 402_key_limit: exatamente 1 registro
+  ok   perfil 402_key_limit: codigo limite_da_chave (configuracao)
+  ok   perfil 402_key_limit: acao = li-profile-digest-v1
+  ok   perfil 402_key_limit: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 402_key_limit: max_tokens = 1024
+  ok   perfil 402_key_limit: modelo = openai/gpt-4o-mini
+  ok   perfil 402_key_limit: nada de pessoa/prompt/resposta no registro
+  ok   perfil 402_key_limit: log do registro so com codigos
+  ok   perfil 402_key_limit: max_tokens 1024 no pedido
+  ok   perfil 402_key_limit: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 402_key_limit: distill_error com a causa real
+  ok   perfil 402_key_limit: nada de pessoa no erro
+  ok   perfil 402_key_limit: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 402_key_limit: mesmo espelho que o v23
+  ok   perfil 403_moderacao_pii: nenhuma linha recusada pela RPC
+  ok   perfil 403_moderacao_pii: exatamente 1 registro
+  ok   perfil 403_moderacao_pii: codigo pedido_recusado (configuracao)
+  ok   perfil 403_moderacao_pii: acao = li-profile-digest-v1
+  ok   perfil 403_moderacao_pii: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 403_moderacao_pii: max_tokens = 1024
+  ok   perfil 403_moderacao_pii: modelo = openai/gpt-4o-mini
+  ok   perfil 403_moderacao_pii: nada de pessoa/prompt/resposta no registro
+  ok   perfil 403_moderacao_pii: log do registro so com codigos
+  ok   perfil 403_moderacao_pii: max_tokens 1024 no pedido
+  ok   perfil 403_moderacao_pii: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 403_moderacao_pii: distill_error com a causa real
+  ok   perfil 403_moderacao_pii: nada de pessoa no erro
+  ok   perfil 403_moderacao_pii: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 403_moderacao_pii: mesmo espelho que o v23
+  ok   perfil 404_modelo: nenhuma linha recusada pela RPC
+  ok   perfil 404_modelo: exatamente 1 registro
+  ok   perfil 404_modelo: codigo modelo_indisponivel (configuracao)
+  ok   perfil 404_modelo: acao = li-profile-digest-v1
+  ok   perfil 404_modelo: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 404_modelo: max_tokens = 1024
+  ok   perfil 404_modelo: modelo = openai/gpt-4o-mini
+  ok   perfil 404_modelo: nada de pessoa/prompt/resposta no registro
+  ok   perfil 404_modelo: log do registro so com codigos
+  ok   perfil 404_modelo: max_tokens 1024 no pedido
+  ok   perfil 404_modelo: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 404_modelo: distill_error com a causa real
+  ok   perfil 404_modelo: nada de pessoa no erro
+  ok   perfil 404_modelo: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 404_modelo: mesmo espelho que o v23
+  ok   perfil 400_parametro: nenhuma linha recusada pela RPC
+  ok   perfil 400_parametro: exatamente 1 registro
+  ok   perfil 400_parametro: codigo modelo_indisponivel (configuracao)
+  ok   perfil 400_parametro: acao = li-profile-digest-v1
+  ok   perfil 400_parametro: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 400_parametro: max_tokens = 1024
+  ok   perfil 400_parametro: modelo = openai/gpt-4o-mini
+  ok   perfil 400_parametro: nada de pessoa/prompt/resposta no registro
+  ok   perfil 400_parametro: log do registro so com codigos
+  ok   perfil 400_parametro: max_tokens 1024 no pedido
+  ok   perfil 400_parametro: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 400_parametro: distill_error com a causa real
+  ok   perfil 400_parametro: nada de pessoa no erro
+  ok   perfil 400_parametro: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 400_parametro: mesmo espelho que o v23
+  ok   perfil 502_html: nenhuma linha recusada pela RPC
+  ok   perfil 502_html: exatamente 1 registro
+  ok   perfil 502_html: codigo provedor_fora (transitorio)
+  ok   perfil 502_html: acao = li-profile-digest-v1
+  ok   perfil 502_html: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 502_html: max_tokens = 1024
+  ok   perfil 502_html: modelo = openai/gpt-4o-mini
+  ok   perfil 502_html: nada de pessoa/prompt/resposta no registro
+  ok   perfil 502_html: log do registro so com codigos
+  ok   perfil 502_html: max_tokens 1024 no pedido
+  ok   perfil 502_html: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 502_html: distill_error com a causa real
+  ok   perfil 502_html: nada de pessoa no erro
+  ok   perfil 502_html: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 502_html: mesmo espelho que o v23
+  ok   perfil 503_roteamento: nenhuma linha recusada pela RPC
+  ok   perfil 503_roteamento: exatamente 1 registro
+  ok   perfil 503_roteamento: codigo modelo_indisponivel (configuracao)
+  ok   perfil 503_roteamento: acao = li-profile-digest-v1
+  ok   perfil 503_roteamento: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 503_roteamento: max_tokens = 1024
+  ok   perfil 503_roteamento: modelo = openai/gpt-4o-mini
+  ok   perfil 503_roteamento: nada de pessoa/prompt/resposta no registro
+  ok   perfil 503_roteamento: log do registro so com codigos
+  ok   perfil 503_roteamento: max_tokens 1024 no pedido
+  ok   perfil 503_roteamento: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 503_roteamento: distill_error com a causa real
+  ok   perfil 503_roteamento: nada de pessoa no erro
+  ok   perfil 503_roteamento: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 503_roteamento: mesmo espelho que o v23
+  ok   perfil 200_ilegivel: nenhuma linha recusada pela RPC
+  ok   perfil 200_ilegivel: exatamente 1 registro
+  ok   perfil 200_ilegivel: codigo resposta_sem_campo (transitorio)
+  ok   perfil 200_ilegivel: acao = li-profile-digest-v1
+  ok   perfil 200_ilegivel: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 200_ilegivel: max_tokens = 1024
+  ok   perfil 200_ilegivel: modelo = openai/gpt-4o-mini
+  ok   perfil 200_ilegivel: nada de pessoa/prompt/resposta no registro
+  ok   perfil 200_ilegivel: log do registro so com codigos
+  ok   perfil 200_ilegivel: max_tokens 1024 no pedido
+  ok   perfil 200_ilegivel: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 200_ilegivel: distill_error com a causa real
+  ok   perfil 200_ilegivel: nada de pessoa no erro
+  ok   perfil 200_ilegivel: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 200_ilegivel: mesmo espelho que o v23
+  ok   perfil 200_sem_choices: nenhuma linha recusada pela RPC
+  ok   perfil 200_sem_choices: exatamente 1 registro
+  ok   perfil 200_sem_choices: codigo resposta_sem_campo (transitorio)
+  ok   perfil 200_sem_choices: acao = li-profile-digest-v1
+  ok   perfil 200_sem_choices: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 200_sem_choices: max_tokens = 1024
+  ok   perfil 200_sem_choices: modelo = openai/gpt-4o-mini
+  ok   perfil 200_sem_choices: nada de pessoa/prompt/resposta no registro
+  ok   perfil 200_sem_choices: log do registro so com codigos
+  ok   perfil 200_sem_choices: max_tokens 1024 no pedido
+  ok   perfil 200_sem_choices: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 200_sem_choices: distill_error com a causa real
+  ok   perfil 200_sem_choices: nada de pessoa no erro
+  ok   perfil 200_sem_choices: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 200_sem_choices: mesmo espelho que o v23
+  ok   perfil 200_cortada_length: nenhuma linha recusada pela RPC
+  ok   perfil 200_cortada_length: exatamente 1 registro
+  ok   perfil 200_cortada_length: codigo resposta_sem_campo (transitorio)
+  ok   perfil 200_cortada_length: acao = li-profile-digest-v1
+  ok   perfil 200_cortada_length: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 200_cortada_length: max_tokens = 1024
+  ok   perfil 200_cortada_length: modelo = openai/gpt-4o-mini
+  ok   perfil 200_cortada_length: nada de pessoa/prompt/resposta no registro
+  ok   perfil 200_cortada_length: log do registro so com codigos
+  ok   perfil 200_cortada_length: max_tokens 1024 no pedido
+  ok   perfil 200_cortada_length: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 200_cortada_length: distill_error com a causa real
+  ok   perfil 200_cortada_length: nada de pessoa no erro
+  ok   perfil 200_cortada_length: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 200_cortada_length: diferenca INTENCIONAL - o v23 aproveitava conteudo parcial (finish_reason length/error) como digest; o v4 nao (regra M2 do bloco comum)
+  ok   perfil 200_choice_error: nenhuma linha recusada pela RPC
+  ok   perfil 200_choice_error: exatamente 1 registro
+  ok   perfil 200_choice_error: codigo provedor_fora (transitorio)
+  ok   perfil 200_choice_error: http 502
+  ok   perfil 200_choice_error: acao = li-profile-digest-v1
+  ok   perfil 200_choice_error: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil 200_choice_error: max_tokens = 1024
+  ok   perfil 200_choice_error: modelo = openai/gpt-4o-mini
+  ok   perfil 200_choice_error: nada de pessoa/prompt/resposta no registro
+  ok   perfil 200_choice_error: log do registro so com codigos
+  ok   perfil 200_choice_error: max_tokens 1024 no pedido
+  ok   perfil 200_choice_error: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil 200_choice_error: distill_error com a causa real
+  ok   perfil 200_choice_error: nada de pessoa no erro
+  ok   perfil 200_choice_error: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil 200_choice_error: diferenca INTENCIONAL - o v23 aproveitava conteudo parcial (finish_reason length/error) como digest; o v4 nao (regra M2 do bloco comum)
+  ok   perfil timeout: nenhuma linha recusada pela RPC
+  ok   perfil timeout: exatamente 1 registro
+  ok   perfil timeout: codigo tempo_esgotado (transitorio)
+  ok   perfil timeout: acao = li-profile-digest-v1
+  ok   perfil timeout: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil timeout: max_tokens = 1024
+  ok   perfil timeout: modelo = openai/gpt-4o-mini
+  ok   perfil timeout: nada de pessoa/prompt/resposta no registro
+  ok   perfil timeout: log do registro so com codigos
+  ok   perfil timeout: max_tokens 1024 no pedido
+  ok   perfil timeout: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil timeout: distill_error com a causa real
+  ok   perfil timeout: nada de pessoa no erro
+  ok   perfil timeout: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil timeout: mesmo espelho que o v23
+  ok   perfil rede: nenhuma linha recusada pela RPC
+  ok   perfil rede: exatamente 1 registro
+  ok   perfil rede: codigo falha_de_rede (transitorio)
+  ok   perfil rede: acao = li-profile-digest-v1
+  ok   perfil rede: ref_id = 66666666-6666-4666-8666-666666666666
+  ok   perfil rede: max_tokens = 1024
+  ok   perfil rede: modelo = openai/gpt-4o-mini
+  ok   perfil rede: nada de pessoa/prompt/resposta no registro
+  ok   perfil rede: log do registro so com codigos
+  ok   perfil rede: max_tokens 1024 no pedido
+  ok   perfil rede: o pedido so ganhou max_tokens (resto igual ao v23)
+  ok   perfil rede: distill_error com a causa real
+  ok   perfil rede: nada de pessoa no erro
+  ok   perfil rede: a pessoa nao vai a erro (espelho insights={}, sem cache - a copy sai sem a analise)
+  ok   perfil rede: mesmo espelho que o v23
+  ok   perfil: resposta sem `tone` registra resposta_sem_campo
+  ok   perfil com RPC 'erro': a edge segue e entrega o digest
+  ok   perfil com RPC 'erro': log sem dado de pessoa
+  ok   perfil com RPC 'lanca': a edge segue e entrega o digest
+  ok   perfil com RPC 'lanca': log sem dado de pessoa
+  ok   perfil com RPC 'rejeita': a edge segue e entrega o digest
+  ok   perfil com RPC 'rejeita': log sem dado de pessoa
+  ok   perfil sem a chave: registra secret_ausente, nao chama
+  ok   perfil: posts_error so com o nome do erro (a mensagem do fetch cita a URL com o identificador)
+  ok   perfil: (controle) o v23 vazava o identificador no posts_error
+  ok   perfil: excecao inesperada no destilador sai so pelo nome (a mensagem pode citar a pessoa)
+  ok   perfil: 400 sem account nao devolve o identificador
+
+openrouter-falhas-b2: 1197/1197

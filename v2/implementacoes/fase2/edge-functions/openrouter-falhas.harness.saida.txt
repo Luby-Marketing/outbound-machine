@@ -1,0 +1,487 @@
+════ gen-li-copy v31 (espelho) ════
+ok   li sucesso: 200, copy_ready, texto do modelo gravado
+ok   li sucesso: tentativa intacta
+ok   li sucesso: pedido com max_tokens 1024 e o modelo do prompt_configs
+ok   li sucesso: registro ok com tokens, custo, max_tokens, acao e ref_id
+ok   li sucesso: logs: sem dado de pessoa/segredo (achou: nada)
+ok   li sucesso: a chamada ao OpenRouter usa o timeout de 60 s (OPENROUTER_TIMEOUT_MS)
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): llm_raw_output so com codigos (O1)
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): registro sem_credito/configuracao http 402
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): error_reason "gen_copy: openrouter sem_credito (402)"
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): tentativa NAO somada (falha da conta, K13.2)
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): resposta 503 com o codigo, sem "sample"
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): nada de "LLM sem campo util"
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 402 sem credito: llm_raw_output so com codigos (O1)
+ok   li 402 sem credito: registro sem_credito/configuracao http 402
+ok   li 402 sem credito: error_reason "gen_copy: openrouter sem_credito (402)"
+ok   li 402 sem credito: tentativa NAO somada (falha da conta, K13.2)
+ok   li 402 sem credito: resposta 503 com o codigo, sem "sample"
+ok   li 402 sem credito: nada de "LLM sem campo util"
+ok   li 402 sem credito: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 402 em voo COM Retry-After: llm_raw_output so com codigos (O1)
+ok   li 402 em voo COM Retry-After: registro orcamento_em_voo/transitorio http 402
+ok   li 402 em voo COM Retry-After: error_reason "gen_copy: openrouter orcamento_em_voo (402)"
+ok   li 402 em voo COM Retry-After: tentativa somada
+ok   li 402 em voo COM Retry-After: resposta 422 com o codigo, sem "sample"
+ok   li 402 em voo COM Retry-After: nada de "LLM sem campo util"
+ok   li 402 em voo COM Retry-After: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 402 em voo SEM Retry-After: llm_raw_output so com codigos (O1)
+ok   li 402 em voo SEM Retry-After: registro sem_credito/configuracao http 402
+ok   li 402 em voo SEM Retry-After: error_reason "gen_copy: openrouter sem_credito (402)"
+ok   li 402 em voo SEM Retry-After: tentativa NAO somada (falha da conta, K13.2)
+ok   li 402 em voo SEM Retry-After: resposta 503 com o codigo, sem "sample"
+ok   li 402 em voo SEM Retry-After: nada de "LLM sem campo util"
+ok   li 402 em voo SEM Retry-After: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 402 limite da chave: llm_raw_output so com codigos (O1)
+ok   li 402 limite da chave: registro limite_da_chave/configuracao http 402
+ok   li 402 limite da chave: error_reason "gen_copy: openrouter limite_da_chave (402)"
+ok   li 402 limite da chave: tentativa NAO somada (falha da conta, K13.2)
+ok   li 402 limite da chave: resposta 503 com o codigo, sem "sample"
+ok   li 402 limite da chave: nada de "LLM sem campo util"
+ok   li 402 limite da chave: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 limite da chave: llm_raw_output so com codigos (O1)
+ok   li 403 limite da chave: registro limite_da_chave/configuracao http 403
+ok   li 403 limite da chave: error_reason "gen_copy: openrouter limite_da_chave (403)"
+ok   li 403 limite da chave: tentativa NAO somada (falha da conta, K13.2)
+ok   li 403 limite da chave: resposta 503 com o codigo, sem "sample"
+ok   li 403 limite da chave: nada de "LLM sem campo util"
+ok   li 403 limite da chave: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 orcamento de guardrail: llm_raw_output so com codigos (O1)
+ok   li 403 orcamento de guardrail: registro orcamento/configuracao http 403
+ok   li 403 orcamento de guardrail: error_reason "gen_copy: openrouter orcamento (403)"
+ok   li 403 orcamento de guardrail: tentativa NAO somada (falha da conta, K13.2)
+ok   li 403 orcamento de guardrail: resposta 503 com o codigo, sem "sample"
+ok   li 403 orcamento de guardrail: nada de "LLM sem campo util"
+ok   li 403 orcamento de guardrail: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 moderacao: llm_raw_output so com codigos (O1)
+ok   li 403 moderacao: registro pedido_recusado/configuracao http 403
+ok   li 403 moderacao: error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 moderacao: tentativa somada
+ok   li 403 moderacao: resposta 422 com o codigo, sem "sample"
+ok   li 403 moderacao: nada de "LLM sem campo util"
+ok   li 403 moderacao: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 401 chave recusada: llm_raw_output so com codigos (O1)
+ok   li 401 chave recusada: registro chave_recusada/configuracao http 401
+ok   li 401 chave recusada: error_reason "gen_copy: openrouter chave_recusada (401)"
+ok   li 401 chave recusada: tentativa NAO somada (falha da conta, K13.2)
+ok   li 401 chave recusada: resposta 503 com o codigo, sem "sample"
+ok   li 401 chave recusada: nada de "LLM sem campo util"
+ok   li 401 chave recusada: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 404 modelo indisponivel: llm_raw_output so com codigos (O1)
+ok   li 404 modelo indisponivel: registro modelo_indisponivel/configuracao http 404
+ok   li 404 modelo indisponivel: error_reason "gen_copy: openrouter modelo_indisponivel (404)"
+ok   li 404 modelo indisponivel: tentativa NAO somada (falha da conta, K13.2)
+ok   li 404 modelo indisponivel: resposta 503 com o codigo, sem "sample"
+ok   li 404 modelo indisponivel: nada de "LLM sem campo util"
+ok   li 404 modelo indisponivel: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 404 sem endpoints para o modelo: llm_raw_output so com codigos (O1)
+ok   li 404 sem endpoints para o modelo: registro modelo_indisponivel/configuracao http 404
+ok   li 404 sem endpoints para o modelo: error_reason "gen_copy: openrouter modelo_indisponivel (404)"
+ok   li 404 sem endpoints para o modelo: tentativa NAO somada (falha da conta, K13.2)
+ok   li 404 sem endpoints para o modelo: resposta 503 com o codigo, sem "sample"
+ok   li 404 sem endpoints para o modelo: nada de "LLM sem campo util"
+ok   li 404 sem endpoints para o modelo: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 400 pedido recusado: llm_raw_output so com codigos (O1)
+ok   li 400 pedido recusado: registro pedido_recusado/configuracao http 400
+ok   li 400 pedido recusado: error_reason "gen_copy: openrouter pedido_recusado (400)"
+ok   li 400 pedido recusado: tentativa somada
+ok   li 400 pedido recusado: resposta 422 com o codigo, sem "sample"
+ok   li 400 pedido recusado: nada de "LLM sem campo util"
+ok   li 400 pedido recusado: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 429 limite de requisicoes: llm_raw_output so com codigos (O1)
+ok   li 429 limite de requisicoes: registro limite_de_requisicoes/transitorio http 429
+ok   li 429 limite de requisicoes: error_reason "gen_copy: openrouter limite_de_requisicoes (429)"
+ok   li 429 limite de requisicoes: tentativa somada
+ok   li 429 limite de requisicoes: resposta 422 com o codigo, sem "sample"
+ok   li 429 limite de requisicoes: nada de "LLM sem campo util"
+ok   li 429 limite de requisicoes: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 502 com corpo HTML: llm_raw_output so com codigos (O1)
+ok   li 502 com corpo HTML: registro provedor_fora/transitorio http 502
+ok   li 502 com corpo HTML: error_reason "gen_copy: openrouter provedor_fora (502)"
+ok   li 502 com corpo HTML: tentativa somada
+ok   li 502 com corpo HTML: resposta 422 com o codigo, sem "sample"
+ok   li 502 com corpo HTML: nada de "LLM sem campo util"
+ok   li 502 com corpo HTML: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 503 com error: llm_raw_output so com codigos (O1)
+ok   li 503 com error: registro provedor_fora/transitorio http 503
+ok   li 503 com error: error_reason "gen_copy: openrouter provedor_fora (503)"
+ok   li 503 com error: tentativa somada
+ok   li 503 com error: resposta 422 com o codigo, sem "sample"
+ok   li 503 com error: nada de "LLM sem campo util"
+ok   li 503 com error: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 200 com error sem codigo numerico: llm_raw_output so com codigos (O1)
+ok   li 200 com error sem codigo numerico: registro provedor_fora/transitorio http 200
+ok   li 200 com error sem codigo numerico: error_reason "gen_copy: openrouter provedor_fora (200)"
+ok   li 200 com error sem codigo numerico: tentativa somada
+ok   li 200 com error sem codigo numerico: resposta 422 com o codigo, sem "sample"
+ok   li 200 com error sem codigo numerico: nada de "LLM sem campo util"
+ok   li 200 com error sem codigo numerico: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 200 corpo ilegivel: llm_raw_output so com codigos (O1)
+ok   li 200 corpo ilegivel: registro resposta_sem_campo/transitorio http 200
+ok   li 200 corpo ilegivel: error_reason "gen_copy: openrouter resposta_sem_campo (200)"
+ok   li 200 corpo ilegivel: tentativa somada
+ok   li 200 corpo ilegivel: resposta 422 com o codigo, sem "sample"
+ok   li 200 corpo ilegivel: nada de "LLM sem campo util"
+ok   li 200 corpo ilegivel: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 200 sem choices: llm_raw_output so com codigos (O1)
+ok   li 200 sem choices: registro resposta_sem_campo/transitorio http 200
+ok   li 200 sem choices: error_reason "gen_copy: openrouter resposta_sem_campo (200)"
+ok   li 200 sem choices: tentativa somada
+ok   li 200 sem choices: resposta 422 com o codigo, sem "sample"
+ok   li 200 sem choices: nada de "LLM sem campo util"
+ok   li 200 sem choices: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li timeout: llm_raw_output so com codigos (O1)
+ok   li timeout: registro tempo_esgotado/transitorio http null
+ok   li timeout: error_reason "gen_copy: openrouter tempo_esgotado (sem_http)"
+ok   li timeout: tentativa somada
+ok   li timeout: resposta 422 com o codigo, sem "sample"
+ok   li timeout: nada de "LLM sem campo util"
+ok   li timeout: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li falha de rede: llm_raw_output so com codigos (O1)
+ok   li falha de rede: registro falha_de_rede/transitorio http null
+ok   li falha de rede: error_reason "gen_copy: openrouter falha_de_rede (sem_http)"
+ok   li falha de rede: tentativa somada
+ok   li falha de rede: resposta 422 com o codigo, sem "sample"
+ok   li falha de rede: nada de "LLM sem campo util"
+ok   li falha de rede: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 content_policy_violation: llm_raw_output so com codigos (O1)
+ok   li 403 content_policy_violation: registro pedido_recusado/configuracao http 403
+ok   li 403 content_policy_violation: error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 content_policy_violation: tentativa somada
+ok   li 403 content_policy_violation: resposta 422 com o codigo, sem "sample"
+ok   li 403 content_policy_violation: nada de "LLM sem campo util"
+ok   li 403 content_policy_violation: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 refusal: llm_raw_output so com codigos (O1)
+ok   li 403 refusal: registro pedido_recusado/configuracao http 403
+ok   li 403 refusal: error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 refusal: tentativa somada
+ok   li 403 refusal: resposta 422 com o codigo, sem "sample"
+ok   li 403 refusal: nada de "LLM sem campo util"
+ok   li 403 refusal: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 guardrail prompt injection (patterns): llm_raw_output so com codigos (O1)
+ok   li 403 guardrail prompt injection (patterns): registro pedido_recusado/configuracao http 403
+ok   li 403 guardrail prompt injection (patterns): error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 guardrail prompt injection (patterns): tentativa somada
+ok   li 403 guardrail prompt injection (patterns): resposta 422 com o codigo, sem "sample"
+ok   li 403 guardrail prompt injection (patterns): nada de "LLM sem campo util"
+ok   li 403 guardrail prompt injection (patterns): logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 com reasons e mensagem 'Forbidden': llm_raw_output so com codigos (O1)
+ok   li 403 com reasons e mensagem 'Forbidden': registro pedido_recusado/configuracao http 403
+ok   li 403 com reasons e mensagem 'Forbidden': error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 com reasons e mensagem 'Forbidden': tentativa somada
+ok   li 403 com reasons e mensagem 'Forbidden': resposta 422 com o codigo, sem "sample"
+ok   li 403 com reasons e mensagem 'Forbidden': nada de "LLM sem campo util"
+ok   li 403 com reasons e mensagem 'Forbidden': logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 sem sinal nenhum: llm_raw_output so com codigos (O1)
+ok   li 403 sem sinal nenhum: registro pedido_recusado/configuracao http 403
+ok   li 403 sem sinal nenhum: error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 sem sinal nenhum: tentativa somada
+ok   li 403 sem sinal nenhum: resposta 422 com o codigo, sem "sample"
+ok   li 403 sem sinal nenhum: nada de "LLM sem campo util"
+ok   li 403 sem sinal nenhum: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 guardrail com 'Forbidden' na mensagem: llm_raw_output so com codigos (O1)
+ok   li 403 guardrail com 'Forbidden' na mensagem: registro pedido_recusado/configuracao http 403
+ok   li 403 guardrail com 'Forbidden' na mensagem: error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 guardrail com 'Forbidden' na mensagem: tentativa somada
+ok   li 403 guardrail com 'Forbidden' na mensagem: resposta 422 com o codigo, sem "sample"
+ok   li 403 guardrail com 'Forbidden' na mensagem: nada de "LLM sem campo util"
+ok   li 403 guardrail com 'Forbidden' na mensagem: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 chave desativada: llm_raw_output so com codigos (O1)
+ok   li 403 chave desativada: registro chave_recusada/configuracao http 403
+ok   li 403 chave desativada: error_reason "gen_copy: openrouter chave_recusada (403)"
+ok   li 403 chave desativada: tentativa NAO somada (falha da conta, K13.2)
+ok   li 403 chave desativada: resposta 503 com o codigo, sem "sample"
+ok   li 403 chave desativada: nada de "LLM sem campo util"
+ok   li 403 chave desativada: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 400 parametro nao suportado: llm_raw_output so com codigos (O1)
+ok   li 400 parametro nao suportado: registro modelo_indisponivel/configuracao http 400
+ok   li 400 parametro nao suportado: error_reason "gen_copy: openrouter modelo_indisponivel (400)"
+ok   li 400 parametro nao suportado: tentativa NAO somada (falha da conta, K13.2)
+ok   li 400 parametro nao suportado: resposta 503 com o codigo, sem "sample"
+ok   li 400 parametro nao suportado: nada de "LLM sem campo util"
+ok   li 400 parametro nao suportado: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 400 politica de dados: llm_raw_output so com codigos (O1)
+ok   li 400 politica de dados: registro modelo_indisponivel/configuracao http 400
+ok   li 400 politica de dados: error_reason "gen_copy: openrouter modelo_indisponivel (400)"
+ok   li 400 politica de dados: tentativa NAO somada (falha da conta, K13.2)
+ok   li 400 politica de dados: resposta 503 com o codigo, sem "sample"
+ok   li 400 politica de dados: nada de "LLM sem campo util"
+ok   li 400 politica de dados: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 503 roteamento: llm_raw_output so com codigos (O1)
+ok   li 503 roteamento: registro modelo_indisponivel/configuracao http 503
+ok   li 503 roteamento: error_reason "gen_copy: openrouter modelo_indisponivel (503)"
+ok   li 503 roteamento: tentativa NAO somada (falha da conta, K13.2)
+ok   li 503 roteamento: resposta 503 com o codigo, sem "sample"
+ok   li 503 roteamento: nada de "LLM sem campo util"
+ok   li 503 roteamento: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 200 com choices[0].error e conteudo parcial: llm_raw_output so com codigos (O1)
+ok   li 200 com choices[0].error e conteudo parcial: registro provedor_fora/transitorio http 502
+ok   li 200 com choices[0].error e conteudo parcial: error_reason "gen_copy: openrouter provedor_fora (502, erro no meio da geracao)"
+ok   li 200 com choices[0].error e conteudo parcial: tentativa somada
+ok   li 200 com choices[0].error e conteudo parcial: resposta 422 com o codigo, sem "sample"
+ok   li 200 com choices[0].error e conteudo parcial: nada de "LLM sem campo util"
+ok   li 200 com choices[0].error e conteudo parcial: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 200 com finish_reason error: llm_raw_output so com codigos (O1)
+ok   li 200 com finish_reason error: registro provedor_fora/transitorio http 200
+ok   li 200 com finish_reason error: error_reason "gen_copy: openrouter provedor_fora (200, erro no meio da geracao)"
+ok   li 200 com finish_reason error: tentativa somada
+ok   li 200 com finish_reason error: resposta 422 com o codigo, sem "sample"
+ok   li 200 com finish_reason error: nada de "LLM sem campo util"
+ok   li 200 com finish_reason error: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 200 cortada no max_tokens (finish_reason length): llm_raw_output so com codigos (O1)
+ok   li 200 cortada no max_tokens (finish_reason length): registro resposta_sem_campo/transitorio http 200
+ok   li 200 cortada no max_tokens (finish_reason length): error_reason "gen_copy: openrouter resposta_sem_campo (200, cortada no max_tokens)"
+ok   li 200 cortada no max_tokens (finish_reason length): tentativa somada
+ok   li 200 cortada no max_tokens (finish_reason length): resposta 422 com o codigo, sem "sample"
+ok   li 200 cortada no max_tokens (finish_reason length): nada de "LLM sem campo util"
+ok   li 200 cortada no max_tokens (finish_reason length): logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li campo vazio: resposta_sem_campo com tokens, tentativa somada, 422
+ok   li campo vazio: logs e resposta: sem dado de pessoa/segredo (achou: nada)
+ok   li freio: 2a chamada com sem_credito aberto NAO vai ao OpenRouter
+ok   li freio: 503 adiado, tentativa intacta, sem registro novo
+ok   li freio: 16 min depois a chamada passa e o passo volta sozinho (copy_ready)
+ok   li freio com erro no banco: falha ABERTA (chama) e loga o codigo
+ok   li freio: um 429 (transitorio) nao freia
+ok   li freio (MI1): sem credito e da conta - outro modelo da edge tambem espera
+ok   li freio (MI1): modelo indisponivel e por modelo - outro modelo chama
+ok   li freio (M1): 403 de uma pessoa nao freia o modelo para os outros
+ok   li freio (MI1): a prova de 16 min depois falha de novo -> rearma, a seguinte espera
+ok   li registro com erro: copy gravada assim mesmo, log so com o codigo
+ok   li sem OPENROUTER_API_KEY: registra secret_ausente, nao soma, 503
+ok   li modo template: nenhuma chamada nem registro
+ok   v47 (antes): o mesmo 402 vira "LLM sem campo util" e soma tentativa - o bug que a v30 corrige
+════ gen-email-copy v13 (espelho) ════
+ok   email sucesso: queued, assunto do modelo, tentativa intacta
+ok   email sucesso: pedido com max_tokens 1500
+ok   email sucesso: registro ok
+ok   email 200 com error 402 no corpo (o caso de 21/10 e 23/11): nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 com error 402 no corpo (o caso de 21/10 e 23/11): registro sem_credito
+ok   email 200 com error 402 no corpo (o caso de 21/10 e 23/11): error_message "gen_copy: openrouter sem_credito (402)"
+ok   email 200 com error 402 no corpo (o caso de 21/10 e 23/11): tentativa do tick DESCONTADA (1 -> 0)
+ok   email 200 com error 402 no corpo (o caso de 21/10 e 23/11): 503, sem "sample"
+ok   email 200 com error 402 no corpo (o caso de 21/10 e 23/11): logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 402 sem credito: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 402 sem credito: registro sem_credito
+ok   email 402 sem credito: error_message "gen_copy: openrouter sem_credito (402)"
+ok   email 402 sem credito: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 402 sem credito: 503, sem "sample"
+ok   email 402 sem credito: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 402 em voo COM Retry-After: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 402 em voo COM Retry-After: registro orcamento_em_voo
+ok   email 402 em voo COM Retry-After: error_message "gen_copy: openrouter orcamento_em_voo (402)"
+ok   email 402 em voo COM Retry-After: tentativa do tick mantida (1)
+ok   email 402 em voo COM Retry-After: 422, sem "sample"
+ok   email 402 em voo COM Retry-After: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 402 em voo SEM Retry-After: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 402 em voo SEM Retry-After: registro sem_credito
+ok   email 402 em voo SEM Retry-After: error_message "gen_copy: openrouter sem_credito (402)"
+ok   email 402 em voo SEM Retry-After: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 402 em voo SEM Retry-After: 503, sem "sample"
+ok   email 402 em voo SEM Retry-After: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 402 limite da chave: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 402 limite da chave: registro limite_da_chave
+ok   email 402 limite da chave: error_message "gen_copy: openrouter limite_da_chave (402)"
+ok   email 402 limite da chave: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 402 limite da chave: 503, sem "sample"
+ok   email 402 limite da chave: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 limite da chave: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 limite da chave: registro limite_da_chave
+ok   email 403 limite da chave: error_message "gen_copy: openrouter limite_da_chave (403)"
+ok   email 403 limite da chave: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 403 limite da chave: 503, sem "sample"
+ok   email 403 limite da chave: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 orcamento de guardrail: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 orcamento de guardrail: registro orcamento
+ok   email 403 orcamento de guardrail: error_message "gen_copy: openrouter orcamento (403)"
+ok   email 403 orcamento de guardrail: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 403 orcamento de guardrail: 503, sem "sample"
+ok   email 403 orcamento de guardrail: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 moderacao: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 moderacao: registro pedido_recusado
+ok   email 403 moderacao: error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 moderacao: tentativa do tick mantida (1)
+ok   email 403 moderacao: 422, sem "sample"
+ok   email 403 moderacao: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 401 chave recusada: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 401 chave recusada: registro chave_recusada
+ok   email 401 chave recusada: error_message "gen_copy: openrouter chave_recusada (401)"
+ok   email 401 chave recusada: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 401 chave recusada: 503, sem "sample"
+ok   email 401 chave recusada: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 404 modelo indisponivel: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 404 modelo indisponivel: registro modelo_indisponivel
+ok   email 404 modelo indisponivel: error_message "gen_copy: openrouter modelo_indisponivel (404)"
+ok   email 404 modelo indisponivel: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 404 modelo indisponivel: 503, sem "sample"
+ok   email 404 modelo indisponivel: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 404 sem endpoints para o modelo: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 404 sem endpoints para o modelo: registro modelo_indisponivel
+ok   email 404 sem endpoints para o modelo: error_message "gen_copy: openrouter modelo_indisponivel (404)"
+ok   email 404 sem endpoints para o modelo: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 404 sem endpoints para o modelo: 503, sem "sample"
+ok   email 404 sem endpoints para o modelo: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 400 pedido recusado: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 400 pedido recusado: registro pedido_recusado
+ok   email 400 pedido recusado: error_message "gen_copy: openrouter pedido_recusado (400)"
+ok   email 400 pedido recusado: tentativa do tick mantida (1)
+ok   email 400 pedido recusado: 422, sem "sample"
+ok   email 400 pedido recusado: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 429 limite de requisicoes: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 429 limite de requisicoes: registro limite_de_requisicoes
+ok   email 429 limite de requisicoes: error_message "gen_copy: openrouter limite_de_requisicoes (429)"
+ok   email 429 limite de requisicoes: tentativa do tick mantida (1)
+ok   email 429 limite de requisicoes: 422, sem "sample"
+ok   email 429 limite de requisicoes: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 502 com corpo HTML: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 502 com corpo HTML: registro provedor_fora
+ok   email 502 com corpo HTML: error_message "gen_copy: openrouter provedor_fora (502)"
+ok   email 502 com corpo HTML: tentativa do tick mantida (1)
+ok   email 502 com corpo HTML: 422, sem "sample"
+ok   email 502 com corpo HTML: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 503 com error: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 503 com error: registro provedor_fora
+ok   email 503 com error: error_message "gen_copy: openrouter provedor_fora (503)"
+ok   email 503 com error: tentativa do tick mantida (1)
+ok   email 503 com error: 422, sem "sample"
+ok   email 503 com error: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 200 com error sem codigo numerico: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 com error sem codigo numerico: registro provedor_fora
+ok   email 200 com error sem codigo numerico: error_message "gen_copy: openrouter provedor_fora (200)"
+ok   email 200 com error sem codigo numerico: tentativa do tick mantida (1)
+ok   email 200 com error sem codigo numerico: 422, sem "sample"
+ok   email 200 com error sem codigo numerico: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 200 corpo ilegivel: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 corpo ilegivel: registro resposta_sem_campo
+ok   email 200 corpo ilegivel: error_message "gen_copy: openrouter resposta_sem_campo (200)"
+ok   email 200 corpo ilegivel: tentativa do tick mantida (1)
+ok   email 200 corpo ilegivel: 422, sem "sample"
+ok   email 200 corpo ilegivel: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 200 sem choices: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 sem choices: registro resposta_sem_campo
+ok   email 200 sem choices: error_message "gen_copy: openrouter resposta_sem_campo (200)"
+ok   email 200 sem choices: tentativa do tick mantida (1)
+ok   email 200 sem choices: 422, sem "sample"
+ok   email 200 sem choices: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email timeout: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email timeout: registro tempo_esgotado
+ok   email timeout: error_message "gen_copy: openrouter tempo_esgotado (sem_http)"
+ok   email timeout: tentativa do tick mantida (1)
+ok   email timeout: 422, sem "sample"
+ok   email timeout: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email falha de rede: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email falha de rede: registro falha_de_rede
+ok   email falha de rede: error_message "gen_copy: openrouter falha_de_rede (sem_http)"
+ok   email falha de rede: tentativa do tick mantida (1)
+ok   email falha de rede: 422, sem "sample"
+ok   email falha de rede: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 content_policy_violation: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 content_policy_violation: registro pedido_recusado
+ok   email 403 content_policy_violation: error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 content_policy_violation: tentativa do tick mantida (1)
+ok   email 403 content_policy_violation: 422, sem "sample"
+ok   email 403 content_policy_violation: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 refusal: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 refusal: registro pedido_recusado
+ok   email 403 refusal: error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 refusal: tentativa do tick mantida (1)
+ok   email 403 refusal: 422, sem "sample"
+ok   email 403 refusal: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 guardrail prompt injection (patterns): nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 guardrail prompt injection (patterns): registro pedido_recusado
+ok   email 403 guardrail prompt injection (patterns): error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 guardrail prompt injection (patterns): tentativa do tick mantida (1)
+ok   email 403 guardrail prompt injection (patterns): 422, sem "sample"
+ok   email 403 guardrail prompt injection (patterns): logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 com reasons e mensagem 'Forbidden': nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 com reasons e mensagem 'Forbidden': registro pedido_recusado
+ok   email 403 com reasons e mensagem 'Forbidden': error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 com reasons e mensagem 'Forbidden': tentativa do tick mantida (1)
+ok   email 403 com reasons e mensagem 'Forbidden': 422, sem "sample"
+ok   email 403 com reasons e mensagem 'Forbidden': logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 sem sinal nenhum: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 sem sinal nenhum: registro pedido_recusado
+ok   email 403 sem sinal nenhum: error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 sem sinal nenhum: tentativa do tick mantida (1)
+ok   email 403 sem sinal nenhum: 422, sem "sample"
+ok   email 403 sem sinal nenhum: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 guardrail com 'Forbidden' na mensagem: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 guardrail com 'Forbidden' na mensagem: registro pedido_recusado
+ok   email 403 guardrail com 'Forbidden' na mensagem: error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 guardrail com 'Forbidden' na mensagem: tentativa do tick mantida (1)
+ok   email 403 guardrail com 'Forbidden' na mensagem: 422, sem "sample"
+ok   email 403 guardrail com 'Forbidden' na mensagem: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 chave desativada: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 chave desativada: registro chave_recusada
+ok   email 403 chave desativada: error_message "gen_copy: openrouter chave_recusada (403)"
+ok   email 403 chave desativada: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 403 chave desativada: 503, sem "sample"
+ok   email 403 chave desativada: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 400 parametro nao suportado: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 400 parametro nao suportado: registro modelo_indisponivel
+ok   email 400 parametro nao suportado: error_message "gen_copy: openrouter modelo_indisponivel (400)"
+ok   email 400 parametro nao suportado: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 400 parametro nao suportado: 503, sem "sample"
+ok   email 400 parametro nao suportado: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 400 politica de dados: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 400 politica de dados: registro modelo_indisponivel
+ok   email 400 politica de dados: error_message "gen_copy: openrouter modelo_indisponivel (400)"
+ok   email 400 politica de dados: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 400 politica de dados: 503, sem "sample"
+ok   email 400 politica de dados: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 503 roteamento: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 503 roteamento: registro modelo_indisponivel
+ok   email 503 roteamento: error_message "gen_copy: openrouter modelo_indisponivel (503)"
+ok   email 503 roteamento: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 503 roteamento: 503, sem "sample"
+ok   email 503 roteamento: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 200 com choices[0].error e conteudo parcial: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 com choices[0].error e conteudo parcial: registro provedor_fora
+ok   email 200 com choices[0].error e conteudo parcial: error_message "gen_copy: openrouter provedor_fora (502, erro no meio da geracao)"
+ok   email 200 com choices[0].error e conteudo parcial: tentativa do tick mantida (1)
+ok   email 200 com choices[0].error e conteudo parcial: 422, sem "sample"
+ok   email 200 com choices[0].error e conteudo parcial: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 200 com finish_reason error: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 com finish_reason error: registro provedor_fora
+ok   email 200 com finish_reason error: error_message "gen_copy: openrouter provedor_fora (200, erro no meio da geracao)"
+ok   email 200 com finish_reason error: tentativa do tick mantida (1)
+ok   email 200 com finish_reason error: 422, sem "sample"
+ok   email 200 com finish_reason error: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 200 cortada no max_tokens (finish_reason length): nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 cortada no max_tokens (finish_reason length): registro resposta_sem_campo
+ok   email 200 cortada no max_tokens (finish_reason length): error_message "gen_copy: openrouter resposta_sem_campo (200, cortada no max_tokens)"
+ok   email 200 cortada no max_tokens (finish_reason length): tentativa do tick mantida (1)
+ok   email 200 cortada no max_tokens (finish_reason length): 422, sem "sample"
+ok   email 200 cortada no max_tokens (finish_reason length): logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 1o disparo (attempts 0) com sem_credito: continua 0, nunca negativo
+ok   email guarda: se o tick somou de novo durante a chamada, a edge nao desconta (attempts lido != atual)
+ok   email freio: nao chama, desconta a tentativa do tick, 503 adiado
+ok   email guarda de status (MI3): linha ja queued nao recebe error_message nem desconto
+ok   email guarda de status (MI3): linha ja em error nao recebe error_message
+ok   email: a chamada ao OpenRouter usa o timeout de 60 s
+ok   email M2: corpo cortado no max_tokens nao vira e-mail (o looseExtract nem e chamado)
+ok   email M2: choices[0].error com corpo parcial -> provedor_fora 502, nada enviado
+ok   email conteudo vazio: resposta_sem_campo, tentativa mantida
+ok   email JSON quebrado sem corpo: motivo antigo preservado, registro resposta_sem_campo
+ok   email JSON quebrado: logs e resposta: sem dado de pessoa/segredo (achou: nada)
+ok   email sem OPENROUTER_API_KEY: secret_ausente, desconta, 503
+ok   email registro com erro: e-mail gerado assim mesmo, log so com o codigo
+ok   v24 (antes): o mesmo 402 vira "LLM sem corpo util" e a tentativa do tick fica
+ok   o bloco IA e identico nas duas edges
+ok   naturezaIA e CODIGOS_CONTA da edge = ob_ia_natureza/ob_ia_codigo_conta do banco (14 codigos, 6 da conta)
+════ ob-ia-saldo v1 (espelho) ════
+ok   saldo: /credits 200 -> linha credits com os numeros, saldo 42,5
+ok   saldo: /key 200 -> linha key (organizacao, sem limite proprio)
+ok   saldo: nem o label da chave nem o id da organizacao vao para a tabela ou a resposta
+ok   saldo: sem OPENROUTER_MANAGEMENT_KEY, as duas com a chave de inferencia
+ok   saldo: /credits 403 -> sem_permissao; /key segue
+ok   saldo: com chave de gestao, /credits usa ela e /key a de inferencia
+ok   saldo: timeout e falha de rede distintos
+ok   saldo: 200 sem data -> resposta_inesperada; 401 -> chave_recusada
+ok   saldo: dry_run consulta e nao grava
+ok   saldo: header errado -> 401, sem consulta
+ok   saldo: sem LI_PUSH_SECRET -> 500 secret_ausente (falha fechada)
+ok   saldo: sem OPENROUTER_API_KEY -> linha edge/secret_ausente
+ok   saldo: erro ao gravar -> 500 e log so com codigos
+
+PLACAR openrouter-falhas.harness: 482/482 ok

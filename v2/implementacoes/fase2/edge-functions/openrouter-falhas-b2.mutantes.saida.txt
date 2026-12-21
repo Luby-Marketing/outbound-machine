@@ -1,0 +1,44 @@
+  morto  P1 perfil: chamada sem registro  <-  FALHA perfil 401: exatamente 1 registro  -> n=0
+  morto  P2 perfil: pedido sem max_tokens  <-  FALHA perfil 401: max_tokens 1024 no pedido
+  morto  P3 perfil: registro sem o li_outbox.id  <-  FALHA perfil 401: ref_id = 66666666-6666-4666-8666-666666666666  -> undefined
+  morto  P4 perfil: excecao inesperada sai com a mensagem  <-  FALHA perfil: excecao inesperada no destilador sai so pelo nome (a mensagem pode citar a pessoa)  -> falha inesperada lendo prompt_configs de Fulana Zzt13
+  morto  P5 perfil: posts_error volta a citar a URL  <-  FALHA perfil: posts_error so com o nome do erro (a mensagem do fetch cita a URL com o identificador)  -> error sending request for url (https://api.unipile.test
+  morto  P6 perfil: excecao do registro derruba o digest  <-  FALHA perfil com RPC 'lanca': a edge segue e entrega o digest  -> {"ok":true,"cached":false,"digest":null,"source":"unipile+posts","posts_fetched":1,"posts_drop
+  morto  P7 perfil: chave ausente nao registra  <-  FALHA perfil sem a chave: registra secret_ausente, nao chama  -> {"ok":true,"cached":false,"digest":null,"source":"unipile+posts","posts_fetched":1,"posts_dropp
+  morto  P8 perfil: 400 devolve o identificador  <-  FALHA perfil: 400 sem account nao devolve o identificador  -> {"error":"sem identifier/account","identifier":"zzt13-fulana","account":null}
+  morto  P9 perfil: resposta sem tone conta como ok  <-  FALHA perfil: resposta sem `tone` registra resposta_sem_campo  -> [{"edge":"ob-profile-insights","codigo":"ok","natureza":"ok","acao":"li-profile-digest-v1","mo
+  morto  R1 natureza trocada  <-  FALHA scan: naturezaIA(sem_credito) = configuracao (a do banco)
+  morto  R2 excecao sincrona da RPC escapa  <-  FALHA scan: registrar com RPC 'lanca' nao lanca
+  morto  R3 rejeicao da RPC sem tratamento  <-  Node.js v24.19.0
+  morto  R4 log com a mensagem do erro  <-  FALHA scan: RPC 'erro' vira uma linha de log so com codigos  -> ["ob-teste passo=registro_ia codigo=sem_credito erro=ob_ia_chamada_invalida: Fulana Zzt13"]
+  morto  R5 sem EdgeRuntime.waitUntil  <-  FALHA scan: RPC 'ok' entregue ao EdgeRuntime.waitUntil  -> n=0
+  morto  R6 ref_id sem conferir uuid  <-  FALHA scan: acao/modelo/ref_id/max_tokens fora do formato ficam de fora (a linha entra, sem texto livre)  -> {"p":{},"recusados":[{"p":{"edge":"ob-teste","codig
+  morto  R7 acao em texto livre  <-  FALHA scan: acao/modelo/ref_id/max_tokens fora do formato ficam de fora (a linha entra, sem texto livre)  -> {"p":{"edge":"ob-teste","codigo":"ok","natureza":"o
+  morto  R8 http do corpo ignorado  <-  FALHA scan 200_com_error_402: http 402  -> 200
+  morto  R9 erro no corpo do 200 ignorado  <-  FALHA scan: 200_com_error_402 -> sem_credito  -> resposta_sem_campo
+  morto  R10 corte no max_tokens vira ok  <-  FALHA scan: 200_cortada_length -> resposta_sem_campo  -> ok
+  morto  R11 Retry-After ignorado  <-  FALHA scan: 402_em_voo_retry_after -> orcamento_em_voo  -> sem_credito
+  morto  R12 choices[0].error ignorado  <-  FALHA scan 200_choice_error: http 502  -> 200
+  morto  R13 tokens nao registrados  <-  FALHA scan ok: tokens e custo no registro
+  morto  R14 corpo ja lido (objeto) ignorado  <-  FALHA scan: ok (corpo ja lido) -> ok
+  morto  R15 sem a natureza no pedido  <-  FALHA scan: registro com acao, max_tokens e ref_id  -> []
+  morto  S1 scan: sucesso sem registro  <-  FALHA scan ok: exatamente 1 registro  -> n=0
+  morto  S2 scan: falha HTTP sem registro  <-  FALHA scan 401: exatamente 1 registro  -> n=0
+  morto  S3 scan: excecao do fetch trocada  <-  FALHA scan timeout: mesmo resultado que o publicado v19  -> throw Error:OpenRouter rede x throw Error:fetch falhou para Fulana Zzt13 (TimeoutError)
+  morto  S4 scan: ref_id = lead_id  <-  FALHA scan: a triagem passa sb e target_id (ref_id) ao screenPost
+  morto  S5 scan: espera o registro  <-  FALHA scan ok com RPC 'pendura': a triagem nao quebra nem espera (mesmo resultado do v19)  -> PENDUROU x ret {"safe":true,"screen_reason":null,"post_summary":"r
+  morto  S7 scan: triagem ilegivel volta a citar a resposta (MI1)  <-  FALHA scan MI1: triagem ilegivel sai com json_invalido, sem trecho da resposta  -> triagem ilegivel [finish=stop chars=44 choices=1 provider=?]: SyntaxError: Un
+  morto  S8 scan: log da triagem volta a citar o SyntaxError (MI1)  <-  FALHA scan MI1: o console.warn da triagem troca SyntaxError (r.json do corpo ilegivel) por json_invalido
+  morto  S6 scan: chave ausente nao registra  <-  FALHA scan sem a chave: registra secret_ausente e lanca o mesmo erro, sem chamar
+  morto  E1 engage: preview registra  <-  FALHA engage ok no preview (somente leitura): nada registrado, mesmo resultado
+  morto  E2 engage: prepare sem a matricula  <-  FALHA handlePrepare guarda a matricula como ref_id do registro (antes de carregar o passo)  -> undefined 404
+  morto  E3 engage: falha HTTP sem registro  <-  FALHA engage 401: exatamente 1 registro  -> n=0
+  morto  E4 engage: espera o registro  <-  FALHA engage ok com RPC 'pendura': nao quebra nem espera (mesmo resultado do v21)  -> PENDUROU x ret "{\"comment\":\"ok\"}"
+  morto  E5 engage: timeout sem registro  <-  FALHA engage timeout: exatamente 1 registro  -> n=0
+  morto  E6 engage: corpo nao-JSON muda o erro  <-  FALHA engage 200_ilegivel: exatamente 1 registro  -> n=0
+  morto  C1 cx: resposta sem registro  <-  FALHA cx 401: exatamente 1 registro  -> n=0
+  morto  C2 cx: nota sem o item_id  <-  FALHA cx-ai: as 5 chamadas passam o registro (4 com o item_id da pessoa, a voz sem pessoa)
+  morto  C3 cx: timeout sem registro  <-  FALHA cx timeout: exatamente 1 registro  -> n=0
+  morto  C4 cx: acao sem o prompt  <-  FALHA cx 401: acao = ob_cx_score_v9  -> undefined
+
+openrouter-falhas-b2 mutantes: 42/42 mortos

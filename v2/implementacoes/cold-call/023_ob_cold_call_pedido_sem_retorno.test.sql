@@ -5,7 +5,8 @@
 --   cold_call_enrich:fecho_omitidos_parado), os ramos 2 e 3 intactos, checagem_falhou;
 --   ob_cold_call_enrich_fecha_omitidos(p_dry_run) com a prova de retorno da 024 (error_reason nulo), o cron
 --   ob_cold_call_enrich_omitidos, o ramo 19 de ob_engine_alerts() e os corpos que nao podiam mudar.
---   Casos 01-20 desde a 022; 21-27 desde a 024. Os md5 de corpo (16, 18) sao os da 024.
+--   Casos 01-20 desde a 022; 21-27 desde a 024. Os md5 de corpo (16, 18) sao os da 024. O 17 espera o detector e o
+--   motivo do motor como estao desde 21/12/2026 (alertas_14c: b6a79aac / 9bb1507c; ver o comentario no caso).
 -- NAO e' migracao. Um bloco so: colar o arquivo inteiro (ou executa-lo por `execute` num envelope que
 -- calcula o md5 do texto) numa chamada de execute_sql. Ele SEMPRE termina em erro proposital
 -- ('SUITE_023 ...'): o placar vem na mensagem e tudo o que ele gravou e' desfeito. Sem DELETE.
@@ -152,8 +153,13 @@ begin
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
          where n.nspname = 'public'
            and p.proname in ('ob_engine_alerts', 'ob_cold_call_phone_apply', 'ob_cold_call_enrich_candidates', 'ob_alert_motivo'));
-  e := 'ob_alert_motivo:87741e39937b6609fecb35706c893bfd,ob_cold_call_enrich_candidates:ae1876380c23f6f6ee257e10d0a052e5,'
-       || 'ob_cold_call_phone_apply:69303fa52f8d245663b5e42ca107a62c,ob_engine_alerts:85efb7fe788471b59bcbeeb408e77154';
+  -- ob_engine_alerts e ob_alert_motivo: os do motor DEPOIS da tarefa 13.0 de prd-alertas-acionaveis (alertas_14c, 21/12/2026,
+  -- migracao 20261221182055), que pos a peca 20 (OpenRouter) ANTES do ramo 19 e tres ramos novos no motivo. O ramo 19 ficou
+  -- byte a byte (a peca 18 de b6a79aac = a peca 17 de 95932fce, conferido na migracao; o caso 04 prova que ele segue
+  -- entregando a chave). Historico do md5 do detector aqui: 85efb7fe (06/11) -> 95932fce (alertas_13, 17/11, esta suite
+  -- nao foi atualizada entao e passou a falhar por construcao) -> b6a79aac (alertas_14c). A 022/024 nao tocam nenhum dos dois.
+  e := 'ob_alert_motivo:9bb1507c18ce91b1462308784859aa86,ob_cold_call_enrich_candidates:ae1876380c23f6f6ee257e10d0a052e5,'
+       || 'ob_cold_call_phone_apply:69303fa52f8d245663b5e42ca107a62c,ob_engine_alerts:b6a79aace867cd33bf609561284f8f02';
   r := r || ('17 a 022 e a 024 nao mudam ob_engine_alerts, ob_alert_motivo, ob_cold_call_phone_apply nem ob_cold_call_enrich_candidates: '
              || case when o is not distinct from e then 'OK ' else 'FALHOU esperado ' || e || ' veio ' end || coalesce(o, 'null'));
 

@@ -1,0 +1,1089 @@
+# Suites e mutantes ANTIGOS das tres edges da etapa B2 (tarefa 13.0, 13.4), rodados em 21/12/2026
+# ANTES = contra os publicados v19/v21/v18 (= espelhos de entao); DEPOIS = contra os espelhos novos v20/v22/v19.
+# Rodar (de dentro de engajamento/ e conexoes/): node ob-eng-scan-posts.unit.test.mjs | node ob-li-engage.unit.test.mjs | node ob-li-engage.mutantes.mjs
+#   | node 020_ob_cx_ai.unit.test.mjs | node 027_ob_cx_ai_voz_copy.unit.test.mjs | node 020_ob_cx_ai.mutantes.mjs | node 027_ob_cx_ai_voz_copy.mutantes.mjs
+# e (fase2/edge-functions/) node openrouter-falhas.harness.mjs (gen-li-copy/gen-email-copy/ob-ia-saldo, intocadas: controle).
+
+## PLACAR
+scan         antes: 67 passaram, 0 falharam                       depois: 67 passaram, 0 falharam
+engage       antes: 191 passaram, 0 falharam (191 de 191 esperadas) depois: 191 passaram, 0 falharam (191 de 191 esperadas)
+engage-mut   antes: 90 de 90 mutantes pegos                       depois: 90 de 90 mutantes pegos
+cx020        antes: 45 ok, 0 falhas                               depois: 45 ok, 0 falhas
+cx027        antes: 43 ok, 0 falhas                               depois: 43 ok, 0 falhas
+cx020-mut    antes: 58 de 58 mutantes pegos                       depois: 58 de 58 mutantes pegos
+cx027-mut    antes: 70 de 70 mutantes pegos                       depois: 70 de 70 mutantes pegos
+gen-harness  depois: PLACAR openrouter-falhas.harness: 482/482 ok
+
+
+## DEPOIS: scan (so as linhas de resultado)
+  ok   C-1 rotina pausada destrava o alvo
+  ok   C-1 erro inesperado (RPC fora do ar) destrava no catch-all
+  ok   C-1 alvo de outra rotina (409) destrava
+  ok   C-1 dry_run nao escreve nem para destravar
+  ok   M-1 posts alem do teto sao avaliados quando os recentes ja foram triados
+  ok   M-1 o teto ainda limita quantos posts NOVOS sao triados por vez
+  ok   M-3 401 da Unipile ao listar posts devolve 502, nao no-op verde
+  ok   M-3 mas 401 que o provedor atribui a conta continua sendo no-op por lead
+  ok   M-4 cache de outro modelo e ignorado (a barreira mudou)
+  ok   M-4 cache anterior a edicao do prompt e ignorado
+  ok   M-4 cache do mesmo modelo e posterior ao prompt continua valendo
+  ok   M-5 lead sem conta fixa reagenda (nao vira loop a cada tick)
+  ok   RF-12 conta removida da rotina e no-op e nao gasta leitura
+  ok   RF-12 conta desativada na rotina tambem e no-op
+  ok   m-3 lead que so tem repost ganha sentinela propria
+  ok   m-4 sentinela err: antiga e limpa depois de uma varredura boa
+  ok   m-5 o proprio veredito nao e reescrito como se fosse cache
+  ok   m-6 linkedin_url do corpo e ignorado (a fonte e ob_leads)
+  ok   m-1 LGPD: a chamada ao LLM pede data_collection deny
+  ok   N-2 candidatos ja na fila consomem o teto do lead
+  ok   N-2 com a fila pela metade, o teto restante ainda e usado
+  ok   N-4 veredito sem modelo nao e aceito como cache
+  ok   N-4 veredito sem data nao e aceito como cache
+  ok   N-4 a funcao pura falha fechada nos dois campos
+  ok   normalizePost usa o social_id e nunca o id curto (contrato #13)
+  ok   normalizePost recusa social_id ausente ou fora do formato urn
+  ok   normalizePost so bloqueia can_react quando o provedor diz false
+  ok   pickPosts descarta repost, sem-urn, can_react=false e outro autor
+  ok   v6 pickPosts: post de ano anterior e post sem data nao sao elegiveis
+  ok   v6 pickPosts: o backfill nao cava ano anterior (so post de 2024 => nada)
+  ok   v6 pickPosts: corte ilegivel estoura em vez de virar sem trava
+  ok   v6 lead que so tem post de ano anterior: sentinela, sem triagem e sem candidato
+  ok   v6 o corte e pedido ao banco pela conta do lead, e post do ano segue virando candidato
+  ok   v6 banco sem resposta para o corte: 500, destrava e nao toca na Unipile (falha fechada)
+  ok   v6 corte nulo tambem falha fechado (nunca vira sem trava)
+  ok   pickPosts pega todos os novos + apenas backfill_recent antigos (Q3)
+  ok   pickPosts: publicacoes ANTERIORES a entrada so passam pelo backfill (fixture da suite 014)
+  ok   pickPosts NAO corta pelo teto — o corte e depois do dedup (v3)
+  ok   parseScreening aceita JSON cercado e corta o resumo em 280 (LGPD)
+  ok   parseScreening estoura quando nao ha veredito booleano
+  ok   scanSentinel nao trata 401/403 cru como conta indisponivel
+  ok   sem x-li-secret correto responde 401 e nao toca no provedor
+  ok   rotina pausada e no-op (RF-10: pg_net drena depois do cron)
+  ok   alvo nao-ativo e no-op
+  ok   lead sem conta fixa e no-op (RF-06, janela do RF-12)
+  ok   lead com teto esgotado nao gasta leitura nem LLM
+  ok   post seguro vira candidato e NAO entra no ledger
+  ok   post reprovado vira screened_out no ledger pela RPC (contrato #16)
+  ok   nenhuma escrita direta em ob_eng_actions nem em ob_activities
+  ok   LGPD: o texto integral do post nunca e persistido
+  ok   resumo acima de 280 e cortado antes do CHECK do banco
+  ok   triagem desligada libera sem chamar o LLM
+  ok   post ja reagido nao volta para a triagem (filtro pelo ledger)
+  ok   post ja reprovado (screened_out) tambem nao volta
+  ok   reacao que falhou continua candidata (retry do tick)
+  ok   cache por post_id reusa o veredito de outro target sem chamar o LLM
+  ok   cache de veredito NEGATIVO tambem grava screened_out para este lead
+  ok   perfil sem posts: no-op, sentinela no_posts, alvo segue ativo
+  ok   sentinela antiga e limpa quando o lead volta a ter post (contrato #4)
+  ok   post sem texto nao vira candidato NEM veredito permanente (v3)
+  ok   perfil nao resolvido marca no_profile sem derrubar a rotina
+  ok   conta caida no lookup nao vira no_profile (preserva o alvo)
+  ok   falha ao listar posts devolve 200 (a rotina segue)
+  ok   erro do LLM nao grava nada e deixa o post para a proxima varredura
+  ok   HTTP != 2xx do OpenRouter tem o mesmo tratamento
+  ok   JSON invalido do LLM tambem nao vira veredito
+  ok   dry_run nao chama LLM nem escreve nada
+67 passaram, 0 falharam
+
+## DEPOIS: engage (so as linhas de resultado)
+  ok   01 metodo diferente de POST devolve 405
+  ok   02 sem LI_PUSH_SECRET configurado a edge FALHA FECHADA (403)
+  ok   03 segredo errado devolve 401 e nao toca banco nem provedor
+  ok   04 acao desconhecida devolve 400
+  ok   05 corpo sem ids validos devolve 400
+  ok   06 engajamento inexistente devolve 404 sem chamar provedor
+  ok   07 texto bom em pt-BR passa em todas as regras
+  ok   08 texto bom em ingles passa em todas as regras
+  ok   09 canario curto_demais (menos de 30 caracteres)
+  ok   10 canario longo_demais (mais de 300 caracteres)
+  ok   11 canario quebra_de_linha (\n e U+2028)
+  ok   12 canario mais_de_duas_frases
+  ok   13b canario url com TLD generico (.io, .dev, .ai, .net) e sem falso positivo em versao ou sigla (review m6)
+  ok   13 canario url (http, www e dominio .com.br)
+  ok   14 canario arroba (@ e @ de largura total)
+  ok   15 canario hashtag
+  ok   16 canario emoji (pictografico, bandeira e seletor de variacao)
+  ok   17 canario travessao (em dash, en dash, ' - ' e '--')
+  ok   18 hifen dentro de palavra composta NAO e travessao
+  ok   19 canario marca (Luby e Nearsmarter, com e sem caixa)
+  ok   20 canario servico (nearshore, outsourcing, nossos servicos, we help)
+  ok   21 canario chamada (vamos conversar, trocar ideia, let's connect, DM)
+  ok   22 canario placeholder ([colchetes] e {chaves})
+  ok   23 tone_hint e texto do post nunca sao reinterpretados como placeholder (uma passada)
+  ok   23b dado nunca forma a marca do prompt: <<<FIM>>> no post vira <<FIM>> (e so tres ou mais sinais)
+  ok   24 422 errors/invalid_post e falha do POST; 422 de outro type nao e
+  ok   25 404 de RECURSO e falha do post; 404 de ROTA (sem type) e configuracao
+  ok   26 tabela da decisao 4: uma linha por origem
+  ok   27 triagem de comentario: parse estrito e RF-31 na decisao
+  ok   27b verdict x family incoerentes resolvem para o lado MAIS restritivo, nunca para erro (review M3)
+  ok   28 juiz: exige os quatro booleanos e contradicao reprova
+  ok   28b juiz v5: trecho listado fora da publicacao reprova mesmo com os quatro booleanos true
+  ok   29 idioma do passo: normaliza codigo e recusa o que nao e idioma (RF-38)
+  ok   30 repost com author.id do dono do perfil so cai pelo filtro de repost (fixture da 1.0)
+  ok   31 ugcPost autoral com id diferente do social_id: a edge usa o social_id
+  ok   32 ordena por parsed_datetime e ignora a ordem da Unipile (#126)
+  ok   33 post de ano anterior (corte fixo) fica fora (#122)
+  ok   34 60 dias medidos em HORAS: 1439 h entra, 1441 h fica fora (so comentario)
+  ok   35 user_reacted ausente conta como vazio; presente tira o post da curtida
+  ok   36 can_react false fica fora; can_post_comments so libera com true explicito
+  ok   37 outro autor e autor nulo ficam fora (autoria estrita)
+  ok   38 sem social_id, sem texto e post ja tentado ficam fora
+  ok   39 curtida: triagem do v1 e triagem de comentario aprovam e grava ready, sem redator nem juiz
+  ok   39b curtida da cadencia: v1 aprova mas a triagem de comentario diz DURO (fora do B2B) -> descarte; LEVE nao barra; triagem indisponivel nao grava nada (decisao 7)
+  ok   40 comentario: as duas triagens, redator e juiz aprovam, e o ready leva texto e idioma
+  ok   41 idioma do PASSO vale sobre post em outra lingua: redator e juiz recebem pt-BR
+  ok   41b post que fecha o bloco de dados: os tres prompts novos recebem a marca neutralizada; a triagem v1 recebe o texto como o v1
+  ok   42 e o contrario: passo en-US sobre post em portugues
+  ok   43 passo de comentario SEM language: pulado com li_engage:sem_idioma e nenhuma chamada
+  ok   44 tone_hint pedindo emoji e link: o redator recebe, mas o validador reprova e nada fica pronto
+  ok   45 juiz reprova o primeiro post e o segundo post fica pronto (RF-37)
+  ok   46 falha de IA (triagem de comentario 500) nao grava veredito nem descarte (#25)
+  ok   46b timeout do LLM e envelope do OpenRouter que nao e JSON: barreira indisponivel, nada gravado, nada vazado
+  ok   47 JSON ilegivel do redator nao vira descarte nem ready
+  ok   48 prompt de comentario inativo FALHA FECHADA: nenhum texto sai (sem fallback)
+  ok   49 reprovacao da ROTINA em ob_eng_post_candidates vale para a curtida, sem LLM (RF-34)
+  ok   50 veredito DURO de comentario em cache barra a curtida naquele post (RF-33)
+  ok   51 cache de triagem de comentario invalido por MODELO: chama o LLM de novo (#30)
+  ok   52 cache invalido por PROMPT editado depois do veredito: chama o LLM de novo (#30)
+  ok   52b o cache e carimbado no instante em que o prompt foi LIDO, nao quando o LLM respondeu (review m4, #30)
+  ok   53 cache VALIDO (mesmo modelo, posterior ao prompt) nao chama o LLM
+  ok   54 triagem ok SEM confianca vale como leve: descarte nao_avaliavel (RF-31)
+  ok   55 idioma do post nao identificado: descarte leve, sem redator
+  ok   50b triagem leve+tema_sensivel vira DURO no cache, e a curtida no mesmo post e barrada (review M3, RF-33)
+  ok   56 no maximo 3 posts tentados por passo; o quarto nem e triado
+  ok   56b post com mais de 500 comentarios sai de graca no preparo do comentario, antes da IA (review m1)
+  ok   57 tentativas anteriores do passo contam no teto de 3
+  ok   58 perfil sem publicacoes: pulado com li_engage:sem_publicacao, sem LLM
+  ok   59 so descartes gratuitos: pulado com os contadores, sem LLM e sem linha por post
+  ok   60 sem provider_id no li_outbox: lookup com notify=FALSE grava provider_id e network_distance
+  ok   61 perfil nao encontrado no lookup: pulado com li_engage:perfil_nao_encontrado
+  ok   62 campanha pausada, chave desligada ou matricula inativa: nada lido do LinkedIn, nada escrito
+  ok   63 passo ja preparado (ready existente): no-op, sem ler posts
+  ok   64 401 global ao listar posts GRITA (502), sem ledger e sem sentinela (#29)
+  ok   65 conta que ja curtiu o post pela rotina ou comentou pelo ledger nao usa o post de novo
+  ok   66 orcamento de 110 s: sem tempo para redator e juiz, para sem gravar nada
+  ok   67 visita: GET /users com notify=TRUE, grava identidade no li_outbox e done
+  ok   68 notify=true so existe na visita: nenhuma outra acao manda notify=true
+  ok   69 visita a perfil inexistente: pulada com perfil_nao_encontrado (visita pode ser pulada depois da reserva)
+  ok   70 campanha pausada DEPOIS do disparo: nenhuma chamada ao provedor e a linha fica queued (#69)
+  ok   71 reivindicacao falha (linha ja in_flight ou done): nenhuma chamada ao provedor
+  ok   72 duas entregas da mesma linha: a segunda nao reivindica e nao chama o provedor
+  ok   72b corrida: a linha estava queued na leitura, mas outra entrega reivindicou antes; nada sai
+  ok   73 curtida: POST /posts/reaction com o valor nu da v1 e done
+  ok   74 decisao 4, POST: 422 invalid_post vira failed com noop e familia contexto_post
+  ok   75 decisao 4, CONTA INDISPONIVEL: requeue + evento classe indisponivel, nunca failed
+  ok   76 decisao 4, CONTA RECUSOU (429): requeue + trava do dia, sem escrever em li_senders
+  ok   77 401 cru na curtida GRITA: 502 unipile_auth, requeue recusou com grita (#29)
+  ok   78 5xx na curtida: requeue transitorio sem trava (curtir de novo nao tem dano)
+  ok   79 retentativa com post de ano anterior: failed fora_da_data e nenhum POST
+  ok   80 ja reagido no provedor: done com noop already_reacted (a curtida existe)
+  ok   81 comentario: pre-conferencia provada sem o nosso, POST multipart e done com comment_id
+  ok   82 pre-conferencia POSITIVA com o nosso fora da primeira posicao: done SEM POST
+  ok   82b BUG-02: pre-conferencia com texto DIVERGENTE guarda o que a campanha ia publicar
+  ok   83 pre-conferencia NAO provada, pagina com status 500: sem POST e a linha volta para a fila
+  ok   83b pre-conferencia NAO provada, listagem 201: so 200 prova, e nao sai POST (review m7, mutante A)
+  ok   84 pre-conferencia NAO provada, 200 sem items em array: sem POST
+  ok   85 pre-conferencia NAO provada, paginas esgotadas com cursor restante: sem POST, failed sem custo
+  ok   86 pre-conferencia em duas paginas: le ate cursor nulo e so entao publica
+  ok   86b campanha pausada DURANTE a pre-conferencia: a reconferencia colada no POST barra o ato e a linha volta para a fila (review m3, #69)
+  ok   87 TIMEOUT depois do POST vira uncertain, e a reentrega NAO faz segundo POST
+  ok   87b linha na fila sem texto, sem idioma ou com texto que o validador reprova: failed SEM noop e nenhuma chamada a Unipile (review M1, RF-37)
+  ok   88 5xx depois do POST tambem vira uncertain
+  ok   89 201 sem comment_id nao e done: vira uncertain
+  ok   90 decisao 4 no comentario: 422 invalid_post vira failed com noop (a vaga queima sem custo)
+  ok   91 decisao 5: 422 de type desconhecido 1a vez requeue marcado; 2a vez failed; a pre-conferencia roda entre as duas
+  ok   91b 429 e depois 422 desconhecido na mesma linha: o 422 conta so a propria classe, e a 1a ocorrencia ainda adia (review m7, mutante D)
+  ok   92 429 no comentario: requeue recusou e trava do dia do COMENTARIO (8 de 8)
+  ok   93 retentativa de comentario com post de 61 dias: failed fora_da_data, nenhum GET nem POST
+  ok   94 conta sem provider_id nao prova a pre-conferencia: grita, adia e nao publica
+  ok   95 404 de ROTA no POST (Cannot POST): grita rota_inexistente e adia, nunca failed
+  ok   96 erro interno DEPOIS do POST aceito: o comentario vira uncertain, nunca requeue
+  ok   97 reconcile acha o nosso comentario e grava done com achado_por=reconcile — que NAO e linha herdada (C1 do review de 2026-10-01)
+  ok   98 reconcile: 3 buscas sem achar DENTRO de 1 h seguem uncertain; depois de 1 h, failed (vaga queimada)
+  ok   99b reconcile com 401 cru na listagem GRITA: 502 unipile_auth e log de erro, e a linha segue uncertain (review m5, #29)
+  ok   99 reconcile com busca nao provada nao conta como busca sem achar
+  ok   100 reconcile de linha que nao esta uncertain e no-op, sem ler o LinkedIn
+  ok   101 reconcile sobre post apagado (404 resource_not_found): failed, a vaga segue queimada
+  ok   102 nenhum texto de post em escrita nenhuma nem em log (prepare de comentario completo)
+  ok   102c o texto que o MODELO escreve sobre o post (motivo, resumo, motivo do juiz) nunca e gravado: cache e ledger so com decisao e codigo (review M2, LGPD)
+  ok   102b JSON quebrado que ecoa o post: o erro do parser (que cita a resposta) nao chega ao log nem ao corpo
+  ok   103 nenhuma escrita direta no ledger, em ob_activities, em li_senders ou no uso de cota
+  ok   104 toda chamada ao LLM leva o modelo e a temperatura do banco, com deny fixo
+  ok   105 normalizePost: mesma saida na ob-eng-scan-posts e na ob-li-engage
+  ok   106 pickPosts: mesma saida nas duas edges, com e sem corte, since e backfill
+  ok   107 classifyLiError: mesma classe nas tres edges para toda a tabela de corpos de erro
+  ok   108 parseScreening do v1: mesma saida e mesmos erros nas duas edges (RF-34)
+  ok   109 fallback do prompt eng-screen-post-v1 e modelo padrao: texto identico ao da ob-eng-scan-posts
+  ok   110 REACTIONS e v1Reaction: mesmo vocabulario da unipile-push (#14)
+  ok   111 curtida com conta indisponivel e depois concluida (o adiamento nao queima nada)
+  ok   112 visita pulada por perfil inexistente depois da reserva
+  ok   112b visita com 4xx de type desconhecido duas vezes: requeue com trava e depois failed (o passo da 5.0 encerra, review M1)
+  ok   112c 422 invalid_recipient e do LEAD: origem lead, sem classe de adiamento e sem grito; nao e falha de post
+  ok   112d visita com 422 invalid_recipient: skipped na 1a, sem li_engage_deferred, sem trava do dia, sem grito
+  ok   112e 422 de type desconhecido DE VERDADE na visita continua adiando com trava (decisao 5 intacta)
+  ok   112f curtida e comentario com 422 invalid_recipient: failed com noop na 1a (fora da taxa do alerta), sem adiamento
+  ok   112g preparo: lookup do perfil com 422 invalid_recipient pula o passo (antes: no-op e preparo de novo para sempre)
+  ok   112h review m4: preparo com provider_id ja gravado e a LISTAGEM de posts com 422 invalid_recipient pula o passo
+  ok   112i review M1: curtida/comentario com 422 invalid_recipient e a leitura seguinte em 200: o preparo pula o passo sem ler, sem IA e sem novo post
+  ok   112j a parada do M1 e so do invalid_recipient: outra falha de post no passo (invalid_post) segue para o proximo post
+  ok   113 curtida preparada com descarte da triagem do v1 e depois ready no segundo post
+  ok   119 watch: resposta do LEAD achada pelo autor, registrada e avisada UMA vez, com os dois textos
+  ok   120 watch: resposta de terceiro e da propria conta nao registram nem avisam, e a leitura PROVADA fica carimbada (watch_read); lead igual a conta nao conta
+  ok   121 watch: comentario ou post sumido (404 resource_not_found, 422 invalid_post) encerra o acompanhamento sem aviso
+  ok   122 aviso: template do banco = padrao do codigo; todo placeholder preenchido; os dois textos; dentro de 1990
+  ok   123 LGPD: o texto da resposta so vai ao Discord (nem ledger, nem log, nem corpo da resposta da edge)
+  ok   124 retentativa do aviso RELE a thread e posta o texto lido agora (nada foi guardado)
+  ok   125 reivindica ANTES do POST, e o POST nao chama o canal com mencao
+  ok   126 fetch do Discord que LANCA desfaz a reivindicacao, e a resposta continua registrada (#92)
+  ok   127 lote parcial: o que o Discord aceitou fica, so o que falhou volta, e os seguintes nem sao reivindicados (#95)
+  ok   128 timeout do Discord: o POST leva sinal de aborto e o TimeoutError desfaz a reivindicacao
+  ok   129 401/403 cru da Unipile grita: 502, log de erro, e o resto do lote nao e lido
+  ok   130 leitura nao provada: a edge nao escreve nada, nem na ULTIMA checagem (o despacho ja a deixou devida em 1 h), e nao conclui 'sem resposta'
+  ok   131 resposta do lead na pagina 2 e achada; com varias, vale a primeira, pela data e depois pelo id
+  ok   132 corpo da watch: engagement_ids obrigatorio, uuid, sem repeticao, no maximo 10
+  ok   133 deteccao com conta inativa ou lead sem provider_id: nenhuma leitura na Unipile
+  ok   134 mercado sem webhook: a resposta e registrada e o aviso nao e reivindicado; na retentativa nem le
+  ok   135 fora do acompanhamento nada e lido: linha nao done, sem comment_id, ja avisada, sumida, curtida, inexistente
+  ok   136 comentario sumido DEPOIS da resposta: o aviso pendente sai assim mesmo, sem o texto que nao da mais para ler
+  ok   137 leitura PROVADA da ULTIMA checagem (depois dos 14 dias) encerra a agenda: watch_read e agenda_cumprida (review M1)
+  ok   138 falhas fora da leitura (grito de outro item, orcamento de tempo, excecao) nao escrevem nada na ULTIMA checagem: a retentativa e do despacho (review M1)
+  ok   139 retentativa do aviso com o comentario sumido: posta sem reler a thread, e o Discord recusando desfaz (review m1)
+  ok   140 retentativa do aviso com a conta inativa ou o lead sem provider_id: posta sem o texto, dizendo por que, e sem ler (review m1)
+  ok   141 429 da Unipile para o lote DESTA conta, sem gritar; outra conta no mesmo lote segue (review m3)
+  ok   142 orcamento: pagina que nao cabe ate 120 s nem comeca; aviso sem folga para o POST nao e reivindicado e fica pendente (review m3)
+  ok   143 Discord: 1 s entre POSTs do mesmo lote; 429 com retry_after curto e tentado UMA vez; longo ou repetido desfaz (review m1)
+  ok   144 aviso abandonado pelo cron (prazo ou opt-out) nao e lido nem postado; abandonado na corrida, o claim e no-op e nada sai (decisao 12)
+  ok   145 corpo: limit acima de 3, zero, fracionado ou texto, e campaign_id invalido sao recusados (400) sem ler nada; limit ausente vale 3
+  ok   146 campanha PAUSADA e chave desligada: 3 exemplos aprovados, no idioma do passo sobre post em ingles, com link e resumo, sem o texto do post; para no limite
+  ok   147 nenhuma escrita alem da reserva de leitura, nenhuma rota de escrita: lookup sem notificacao, cache vazio e juiz reprovando o primeiro post
+  ok   148 texto reprovado NUNCA vira exemplo: validador e juiz reprovam os tres posts, a previa diz por que e nenhum desses textos aparece
+  ok   149 no maximo 10 leads tentados: 12 leads sem publicacao dao 10 reservas e param com o motivo
+  ok   150 balde de leitura vazio: devolve o que ja saiu e diz por que, sem esperar; a outra conta segue
+  ok   151 opt-out, URL suprimida, conta inativa e matricula sem conta ficam de fora SEM gastar leitura; o seguinte vira exemplo
+  ok   152 IA fora do ar no meio: a previa para com barreira_indisponivel e devolve o exemplo que ja tinha
+  ok   153 cache: aprovacao do cache faz a previa triar de novo para ter o resumo, sem gravar; reprovacao do cache vale sem LLM
+  ok   154 campanha inexistente (404), sem passo de comentario (409) e passo de comentario sem idioma (409): sem ler lead nem chamar provedor
+  ok   155 401 cru da Unipile na leitura: erro de configuracao grita (502) e para, com o parcial e sem gravar
+  ok   156 A/B: cada matricula usa o primeiro passo de comentario da SUA sequencia; o exemplo sai no idioma daquele passo (en-US sobre post em portugues)
+  ok   157 orcamento (review M2): pagina de posts que nao cabe ate 120 s nem comeca, e a previa devolve o parcial em vez de morrer na parede
+  ok   158 review m4: com a janela de 100 matriculas cheia, a parada e matriculas_varridas (e nao leads_esgotados)
+  ok   159 review m6: a trava do li_outbox fica no proprio sink (saveProfileIdentity), nao no chamador
+  ok   114 os cenarios capturados cobrem cada linha da decisao 4 e o 422 da decisao 5
+  ok   115 nenhum corpo capturado leva texto de post
+  ok   116a os cenarios de watch capturados cobrem resposta, aviso que falhou, retentativa, sumido, terceiros e a ultima leitura provada e nao provada
+  ok   116 o JSON versionado e identico aos corpos capturados agora
+  ok   117 a suite de banco 024 embute exatamente os mesmos corpos
+  ok   116b o JSON versionado da watch e identico aos corpos capturados agora
+  ok   117b a suite de banco 029 embute exatamente os mesmos corpos da watch
+  ok   117c a suite de banco 031 (status) embute exatamente o recorte dos corpos capturados agora, sem cenario perdido
+  ok   118 o harness carregou o index.ts de PRODUCAO (e nao outra copia)
+191 passaram, 0 falharam (191 de 191 esperadas)
+
+## DEPOIS: engage-mut (so as linhas de resultado)
+PEGO     pre-conferencia: paginas esgotadas viram 'nao achei'  ->  85 pre-conferencia NAO provada, paginas esgotadas com cursor re | 99 reconcile com busca nao provada nao conta como busca sem ach
+PEGO     pre-conferencia: 200 sem items vira lista vazia  ->  84 pre-conferencia NAO provada, 200 sem items em array: sem POS
+PEGO     pre-conferencia: pagina com status != 200 e ignorada  ->  83 pre-conferencia NAO provada, pagina com status 500: sem POST | 83b pre-conferencia NAO provada, listagem 201: so 200 prova, e  | 99b reconcile com 401 cru na listagem GRITA: 502 unipile_auth e
+PEGO     pre-conferencia: qualquer 2xx prova (mutante A do review)  ->  83b pre-conferencia NAO provada, listagem 201: so 200 prova, e 
+PEGO     pre-conferencia: achou o nosso e publica mesmo assim  ->  82 pre-conferencia POSITIVA com o nosso fora da primeira posica | 82b BUG-02: pre-conferencia com texto DIVERGENTE guarda o que a
+PEGO     texto divergente: o que a campanha ia publicar nao e guardado (v8, BUG-02)  ->  82b BUG-02: pre-conferencia com texto DIVERGENTE guarda o que a
+PEGO     texto divergente: o texto guardado vai a 1250 e aproxima o payload do teto de 2 KB (BUG-12)  ->  82b BUG-02: pre-conferencia com texto DIVERGENTE guarda o que a
+PEGO     lookup do preparo notifica o lead  ->  60 sem provider_id no li_outbox: lookup com notify=FALSE grava  | 68 notify=true so existe na visita: nenhuma outra acao manda no | 147 nenhuma escrita alem da reserva de leitura, nenhuma rota de
+PEGO     reivindicacao ignora o no-op  ->  72b corrida: a linha estava queued na leitura, mas outra entreg
+PEGO     reconferencia nao olha a campanha  ->  62 campanha pausada, chave desligada ou matricula inativa: nada | 70 campanha pausada DEPOIS do disparo: nenhuma chamada ao prove | 86b campanha pausada DURANTE a pre-conferencia: a reconferencia
+PEGO     reconferencia nao olha a chave  ->  62 campanha pausada, chave desligada ou matricula inativa: nada
+PEGO     reconferencia colada no POST removida (review m3)  ->  86b campanha pausada DURANTE a pre-conferencia: a reconferencia | 114 os cenarios capturados cobrem cada linha da decisao 4 e o 4
+PEGO     linha da fila publicada sem revalidar texto e idioma (review M1)  ->  87b linha na fila sem texto, sem idioma ou com texto que o vali | 114 os cenarios capturados cobrem cada linha da decisao 4 e o 4
+PEGO     422 desconhecido sem limite de duas tentativas  ->  91 decisao 5: 422 de type desconhecido 1a vez requeue marcado;  | 112b visita com 4xx de type desconhecido duas vezes: requeue co | 114 os cenarios capturados cobrem cada linha da decisao 4 e o 4
+PEGO     contagem do 422 sem filtrar a classe (mutante D do review)  ->  91b 429 e depois 422 desconhecido na mesma linha: o 422 conta s
+PEGO     invalid_recipient volta a ser 422 desconhecido (adia e trava as visitas da conta no dia)  ->  112c 422 invalid_recipient e do LEAD: origem lead, sem classe d | 112d visita com 422 invalid_recipient: skipped na 1a, sem li_en | 112f curtida e comentario com 422 invalid_recipient: failed com
+PEGO     classificador do lead aceita qualquer status com o type  ->  112c 422 invalid_recipient e do LEAD: origem lead, sem classe d
+PEGO     invalid_recipient lido como falha de POST (reconcile e watch dariam o post por sumido)  ->  112c 422 invalid_recipient e do LEAD: origem lead, sem classe d | 112f curtida e comentario com 422 invalid_recipient: failed com
+PEGO     origem lead sem ramo proprio: cai no adiamento por conta  ->  112d visita com 422 invalid_recipient: skipped na 1a, sem li_en | 112f curtida e comentario com 422 invalid_recipient: failed com | 112i review M1: curtida/comentario com 422 invalid_recipient e 
+PEGO     visita com perfil inalcancavel vira failed (com noop) em vez de pulo  ->  112d visita com 422 invalid_recipient: skipped na 1a, sem li_en
+PEGO     curtida/comentario com perfil inalcancavel sem noop (entra na taxa do alerta)  ->  112f curtida e comentario com 422 invalid_recipient: failed com | 112i review M1: curtida/comentario com 422 invalid_recipient e 
+PEGO     preparo: perfil inalcancavel na leitura vira no-op (preparo de novo para sempre)  ->  112g preparo: lookup do perfil com 422 invalid_recipient pula o | 112h review m4: preparo com provider_id ja gravado e a LISTAGEM
+PEGO     review M1: preparo ignora a linha failed com noop invalid_recipient (outro post, IA e outra vaga do dia)  ->  112i review M1: curtida/comentario com 422 invalid_recipient e 
+PEGO     review M1: qualquer failed do passo encerra como perfil inalcancavel  ->  112j a parada do M1 e so do invalid_recipient: outra falha de p
+PEGO     timeout depois do POST vira requeue  ->  87 TIMEOUT depois do POST vira uncertain, e a reentrega NAO faz | 88 5xx depois do POST tambem vira uncertain | 114 os cenarios capturados cobrem cada linha da decisao 4 e o 4
+PEGO     422 invalid_post deixa de ser falha do post  ->  24 422 errors/invalid_post e falha do POST; 422 de outro type n | 26 tabela da decisao 4: uma linha por origem | 74 decisao 4, POST: 422 invalid_post vira failed com noop e fam
+PEGO     LLM sem data_collection deny  ->  102 nenhum texto de post em escrita nenhuma nem em log (prepare
+PEGO     validador sem a regra de emoji  ->  16 canario emoji (pictografico, bandeira e seletor de variacao) | 44 tone_hint pedindo emoji e link: o redator recebe, mas o vali
+PEGO     validador sem os TLDs genericos (review m6)  ->  13b canario url com TLD generico (.io, .dev, .ai, .net) e sem f
+PEGO     passo sem idioma cai no fallback  ->  43 passo de comentario SEM language: pulado com li_engage:sem_i
+PEGO     RF-31: confianca ignorada  ->  27 triagem de comentario: parse estrito e RF-31 na decisao | 54 triagem ok SEM confianca vale como leve: descarte nao_avalia
+PEGO     verdict x family incoerentes aceitos como vieram (review M3)  ->  27b verdict x family incoerentes resolvem para o lado MAIS rest | 50b triagem leve+tema_sensivel vira DURO no cache, e a curtida 
+PEGO     cache de triagem sempre valido  ->  51 cache de triagem de comentario invalido por MODELO: chama o  | 52 cache invalido por PROMPT editado depois do veredito: chama 
+PEGO     cache carimbado depois do LLM, e nao na leitura do prompt (review m4)  ->  52b o cache e carimbado no instante em que o prompt foi LIDO, n
+PEGO     cache grava o resumo que o modelo escreveu (review M2)  ->  102c o texto que o MODELO escreve sobre o post (motivo, resumo,
+PEGO     descarte grava o motivo livre do juiz (review M2)  ->  102c o texto que o MODELO escreve sobre o post (motivo, resumo,
+PEGO     trava de 60 dias removida na retentativa  ->  93 retentativa de comentario com post de 61 dias: failed fora_d
+PEGO     post com comentarios demais chega a IA (review m1)  ->  56b post com mais de 500 comentarios sai de graca no preparo do
+PEGO     curtida da cadencia ignora o duro da triagem de comentario (decisao 7)  ->  39b curtida da cadencia: v1 aprova mas a triagem de comentario 
+PEGO     reprovacao da rotina ignorada na curtida  ->  49 reprovacao da ROTINA em ob_eng_post_candidates vale para a c
+PEGO     teto de 3 posts por passo removido  ->  56 no maximo 3 posts tentados por passo; o quarto nem e triado | 57 tentativas anteriores do passo contam no teto de 3
+PEGO     conta indisponivel vira failed  ->  75 decisao 4, CONTA INDISPONIVEL: requeue + evento classe indis | 76 decisao 4, CONTA RECUSOU (429): requeue + trava do dia, sem  | 77 401 cru na curtida GRITA: 502 unipile_auth, requeue recusou 
+PEGO     juiz ignorado  ->  45 juiz reprova o primeiro post e o segundo post fica pronto (R | 57 tentativas anteriores do passo contam no teto de 3 | 102c o texto que o MODELO escreve sobre o post (motivo, resumo,
+PEGO     lista do juiz v5 ignorada: trecho fora da publicacao aprovado  ->  28b juiz v5: trecho listado fora da publicacao reprova mesmo co
+PEGO     reconcile falha sem esperar 1 h  ->  98 reconcile: 3 buscas sem achar DENTRO de 1 h seguem uncertain
+PEGO     reconcile nao grita com 401 cru (review m5)  ->  99b reconcile com 401 cru na listagem GRITA: 502 unipile_auth e
+PEGO     erro interno depois do POST vira requeue  ->  96 erro interno DEPOIS do POST aceito: o comentario vira uncert
+PEGO     marca do prompt nao neutralizada no redator  ->  41b post que fecha o bloco de dados: os tres prompts novos rece
+PEGO     marca do prompt nao neutralizada na triagem de comentario  ->  41b post que fecha o bloco de dados: os tres prompts novos rece
+PEGO     erro do JSON.parse (com trecho da resposta) volta ao log  ->  102b JSON quebrado que ecoa o post: o erro do parser (que cita 
+PEGO     timeout do LLM vira erro generico  ->  46b timeout do LLM e envelope do OpenRouter que nao e JSON: bar
+PEGO     watch: resposta de terceiro conta como do lead  ->  119 watch: resposta do LEAD achada pelo autor, registrada e avi | 120 watch: resposta de terceiro e da propria conta nao registra | 116a os cenarios de watch capturados cobrem resposta, aviso que
+PEGO     watch: lead igual a conta conta como resposta  ->  120 watch: resposta de terceiro e da propria conta nao registra
+PEGO     watch: com varias respostas vale a ultima, e nao a primeira  ->  131 resposta do lead na pagina 2 e achada; com varias, vale a p
+PEGO     watch: leitura nao provada (200 sem items) vira 'sem resposta'  ->  130 leitura nao provada: a edge nao escreve nada, nem na ULTIMA | 116a os cenarios de watch capturados cobrem resposta, aviso que
+PEGO     watch: paginas esgotadas viram 'sem resposta'  ->  130 leitura nao provada: a edge nao escreve nada, nem na ULTIMA
+PEGO     watch: aviso sem reivindicar antes do POST  ->  119 watch: resposta do LEAD achada pelo autor, registrada e avi | 124 retentativa do aviso RELE a thread e posta o texto lido ago | 125 reivindica ANTES do POST, e o POST nao chama o canal com me
+PEGO     watch: fetch do Discord sem try/catch  ->  126 fetch do Discord que LANCA desfaz a reivindicacao, e a resp | 128 timeout do Discord: o POST leva sinal de aborto e o Timeout | 116a os cenarios de watch capturados cobrem resposta, aviso que
+PEGO     watch: POST ao Discord sem timeout  ->  128 timeout do Discord: o POST leva sinal de aborto e o Timeout
+PEGO     watch: falha no Discord nao desfaz a reivindicacao  ->  126 fetch do Discord que LANCA desfaz a reivindicacao, e a resp | 127 lote parcial: o que o Discord aceitou fica, so o que falhou | 128 timeout do Discord: o POST leva sinal de aborto e o Timeout
+PEGO     watch: lote segue postando depois da falha (#95)  ->  126 fetch do Discord que LANCA desfaz a reivindicacao, e a resp | 127 lote parcial: o que o Discord aceitou fica, so o que falhou | 128 timeout do Discord: o POST leva sinal de aborto e o Timeout
+PEGO     watch: texto da resposta vai ao ledger (LGPD)  ->  119 watch: resposta do LEAD achada pelo autor, registrada e avi | 123 LGPD: o texto da resposta so vai ao Discord (nem ledger, ne | 125 reivindica ANTES do POST, e o POST nao chama o canal com me
+PEGO     watch: retentativa do aviso usa texto guardado em vez de reler a thread  ->  124 retentativa do aviso RELE a thread e posta o texto lido ago | 136 comentario sumido DEPOIS da resposta: o aviso pendente sai  | 144 aviso abandonado pelo cron (prazo ou opt-out) nao e lido ne
+PEGO     watch: aviso chama o canal com @everyone  ->  125 reivindica ANTES do POST, e o POST nao chama o canal com me
+PEGO     watch: 401 cru nao para o lote  ->  129 401/403 cru da Unipile grita: 502, log de erro, e o resto d | 138 falhas fora da leitura (grito de outro item, orcamento de t
+PEGO     watch: leitura provada sem resposta nao grava watch_read (review M1)  ->  120 watch: resposta de terceiro e da propria conta nao registra | 137 leitura PROVADA da ULTIMA checagem (depois dos 14 dias) enc | 141 429 da Unipile para o lote DESTA conta, sem gritar; outra c
+PEGO     watch: 429 da Unipile nao para o lote da conta (review m3)  ->  141 429 da Unipile para o lote DESTA conta, sem gritar; outra c
+PEGO     watch: pagina de leitura comeca sem caber no orcamento (review m3)  ->  142 orcamento: pagina que nao cabe ate 120 s nem comeca; aviso 
+PEGO     watch: aviso reivindicado sem folga para o POST (review m3)  ->  142 orcamento: pagina que nao cabe ate 120 s nem comeca; aviso 
+PEGO     watch: retentativa do aviso com comentario sumido rele a thread (review m1)  ->  139 retentativa do aviso com o comentario sumido: posta sem rel
+PEGO     watch: retentativa do aviso com conta inativa tenta ler (review m1)  ->  140 retentativa do aviso com a conta inativa ou o lead sem prov
+PEGO     watch: POSTs ao Discord sem espaco (review m1)  ->  143 Discord: 1 s entre POSTs do mesmo lote; 429 com retry_after
+PEGO     watch: 429 do Discord sem nova tentativa (review m1)  ->  143 Discord: 1 s entre POSTs do mesmo lote; 429 com retry_after
+PEGO     watch: aviso abandonado pelo cron e lido e postado (decisao 12)  ->  144 aviso abandonado pelo cron (prazo ou opt-out) nao e lido ne
+PEGO     watch: comentario sumido nao encerra o acompanhamento  ->  121 watch: comentario ou post sumido (404 resource_not_found, 4 | 136 comentario sumido DEPOIS da resposta: o aviso pendente sai  | 116a os cenarios de watch capturados cobrem resposta, aviso que
+PEGO     watch: aviso sem cortar no limite do Discord  ->  122 aviso: template do banco = padrao do codigo; todo placehold
+PEGO     preview: grava o veredito no cache de triagem  ->  147 nenhuma escrita alem da reserva de leitura, nenhuma rota de | 152 IA fora do ar no meio: a previa para com barreira_indisponi | 153 cache: aprovacao do cache faz a previa triar de novo para t
+PEGO     preview: grava o provider_id do lookup no li_outbox (guarda no sink, review m6)  ->  147 nenhuma escrita alem da reserva de leitura, nenhuma rota de | 159 review m6: a trava do li_outbox fica no proprio sink (saveP
+PEGO     preview: pagina de posts sem o teto de leitura (review M2)  ->  157 orcamento (review M2): pagina de posts que nao cabe ate 120
+PEGO     preview: janela de varredura cheia continua sendo leads_esgotados (review m4)  ->  158 review m4: com a janela de 100 matriculas cheia, a parada e
+PEGO     preview: sem o teto de 10 leads tentados  ->  149 no maximo 10 leads tentados: 12 leads sem publicacao dao 10 | 158 review m4: com a janela de 100 matriculas cheia, a parada e
+PEGO     preview: aceita limit acima de 3  ->  145 corpo: limit acima de 3, zero, fracionado ou texto, e campa
+PEGO     preview: le lead com opt-out  ->  151 opt-out, URL suprimida, conta inativa e matricula sem conta | 158 review m4: com a janela de 100 matriculas cheia, a parada e
+PEGO     preview: le sem reservar leitura  ->  147 nenhuma escrita alem da reserva de leitura, nenhuma rota de | 150 balde de leitura vazio: devolve o que ja saiu e diz por que
+PEGO     preview: conta sem balde continua pedindo reserva  ->  150 balde de leitura vazio: devolve o que ja saiu e diz por que
+PEGO     preview: aprovacao do cache sem triar de novo (exemplo sem resumo)  ->  153 cache: aprovacao do cache faz a previa triar de novo para t
+PEGO     preview: le URL suprimida  ->  151 opt-out, URL suprimida, conta inativa e matricula sem conta
+PEGO     preview: grito da Unipile nao para a previa  ->  155 401 cru da Unipile na leitura: erro de configuracao grita (
+PEGO     preview: exemplo fora do idioma do passo  ->  146 campanha PAUSADA e chave desligada: 3 exemplos aprovados, n | 156 A/B: cada matricula usa o primeiro passo de comentario da S
+PEGO     preview: passo de comentario sem idioma nao e acusado  ->  154 campanha inexistente (404), sem passo de comentario (409) e
+90 de 90 mutantes pegos
+
+## DEPOIS: cx020 (so as linhas de resultado)
+  ok   01 sem header / segredo errado / LI_PUSH_SECRET ausente: recusa ANTES de banco e OpenRouter
+  ok   02 pedido invalido: acao desconhecida (voice e copy existem desde a 6.0 - suite 027), round_id, dry_run, limite
+  ok   03 dry_run e o PADRAO: so a foto da fila e a projecao, nenhuma chamada ao modelo nem escrita
+  ok   04 OPENROUTER_API_KEY ausente (gravando): secret_ausente antes de reservar qualquer item
+  ok   05 prompt ausente, inativo ou sem os marcadores: prompt_ausente (configuracao), nada reservado
+  ok   06 pontua o lote: um pedido por pessoa, nota+justificativa no apply, e sem ninguem na fila FECHA a pontuacao (corte)
+  ok   07 o pedido ao OpenRouter: modelo e temperatura do BANCO, saida estruturada estrita, data_collection deny, chave no header
+  ok   07b capacidades: modelo cujos provedores NAO aceitam temperature -> o campo nao vai (o caso do Haiku 5.5); a consulta e publica, sem chave
+  ok   07c capacidades: modelo fora do ar, sem provedor com saida estruturada ou consulta em silencio PARAM antes de reservar qualquer pessoa
+  ok   08 oferta do LOTE (o offer_snapshot que a claim devolve), nunca outra
+  ok   09 barreira: a boa passa; nota fora da faixa, nao inteira ou em texto reprova
+  ok   10 barreira: justificativa vazia, longa, com duas frases, ponto e virgula, quebra de linha ou emoji reprova
+  ok   11 barreira: evidencia ausente, de campo invalido ou que nao esta no campo citado reprova
+  ok   12 barreira: termo proprio, sigla ou numero que o enriquecimento nao mostra reprova (empresa, cargo, tecnologia, porte)
+  ok   13 barreira: empresa de OUTRO perfil da rodada citada como nome proprio reprova, mesmo no comeco da frase
+  ok   14 barreira: saida inaproveitavel e sem_saida_util (nao reprovacao): vazia, nao-JSON, lista, sem campos; cerca ```json e aceita
+  ok   15 reprovado e sem_saida_util vao ao apply PAGOS e com motivo (voltam a fila); a resposta traz so contadores
+  ok   16 erro de configuracao do OpenRouter (401/402/404/400) PARA tudo: nada pago, reservas devolvidas, natureza configuracao
+  ok   12b review M1: vocabulario da OFERTA atribuido a pessoa, empresa inventada (inclusive na 1a palavra) e numero inventado REPROVAM; pais em pt-BR, LinkedIn e mes PASSAM
+  ok   12c o JUIZ: lista nao vazia reprova (juiz_sem_lastro, contado); juiz ilegivel, cortado ou em silencio = juiz_indisponivel (pago, nao conta); juiz recusado pela chave para tudo
+  ok   15a saida cortada de UMA pessoa num lote grande e dela (resposta_longa_demais, contada) e nao para a chamada (review M2)
+  ok   15d lote pequeno (1-2 pessoas, fim da fila) sem saida util NAO e 'o lote inteiro' (review m3)
+  ok   15b saida CORTADA pelo limite (conteudo vazio, limite de saida esgotado): configuracao, para na 1a onda, paga e registrada com o motivo que nao conta tentativa
+  ok   15c o lote INTEIRO sem saida util (mesmo erro em todos): para na 1a onda, nomeado, sem gastar as 3 tentativas de todo mundo
+  ok   16a o 404 tem TRES causas, decididas pela mensagem do provedor (que vem no detalhe, cortada); a resposta nao duplica custo
+  ok   16b erro de configuracao em PARTE do lote tambem PARA (nao abre o lote seguinte); o que saiu pago e gravado
+  ok   17 erro passageiro SEM custo no lote inteiro (429, 5xx, rede): para, devolve as reservas, reinvocar
+  ok   17b silencio e 200 sem choices sao PAGOS e CONTADOS (o OpenRouter cobra o pedido nao-streaming abortado): sem_resposta_paga, custo estimado, nunca liberado (review M2)
+  ok   17c 403 de MODERACAO e da pessoa (reprovado/moderacao, contado), nao da chave; 503 de ROTEAMENTO e configuracao (review M2)
+  ok   18 erro passageiro em PARTE do lote: segue, o que deu certo e gravado, o resto volta a fila
+  ok   19 custo: usage.cost quando vem; sem ele, ESTIMADO PARA CIMA (preco teto) e marcado - nunca zero
+  ok   20 limite: pontua ate o limite (lotes de 10), e com gente na fila responde reinvocar sem fechar o corte
+  ok   21 teto de tempo: passado o orcamento, nao abre lote novo e pede reinvocar
+  ok   22 erro do banco nomeado: recusa 22023 com codigo, PGRST001 transitorio, SQLSTATE de SQL e configuracao
+  ok   23 LGPD: nada do perfil nem da justificativa em log ou na resposta; nome da pessoa nunca vai ao modelo
+  ok   24 norm/contem: acento, caixa e pontuacao fora; so palavra inteira casa
+  ok   25 ponteiro: os prompts da nota e do juiz vem de ob_cx_prompts_vigentes (lido uma vez, ANTES de reservar); a resposta diz quais
+  ok   26 ponteiro sem o uso, com id fora do padrao ou ilegivel = prompt_ausente; ponteiro com erro de banco = nomeado - nada reservado, nenhum id padrao
+  ok   27 site na barreira da nota: o TRECHO e lastro (campo 'site', e na frase); o FATO do gancho, o motivo e o trecho com nome de pessoa NAO
+  ok   28 a NOTA e o JUIZ recebem o LASTRO da pessoa: o site com os trechos, sem o fato do gancho, sem o motivo e sem o trecho com nome de pessoa
+  ok   29 paraLastro: lista fechada de chaves, idempotente, nao mexe na pessoa sem site nem no objeto original
+  ok   30 X4 do review da 6.0: o caminho da URL do gancho NAO e lastro - nem como evidencia 'site', nem na frase; o trecho segue valendo
+  ok   31 m6 do review da 6.0: codigo interno na justificativa reprova (snake_case, campo do objeto, o 'nivel' da aderencia, bom alvo, gancho, aderencia)
+  ok   32 m2 do review da 6.0: o id do ponteiro tem o PREFIXO do uso - nota apontando para prompt de copy, de juiz ou com sufixo = prompt_ausente, nada reservado
+  ok   33 m2 do review da 6.0: cada resultado do lote leva os prompts usados (o apply da 052b os grava no evento pontuacao_lote)
+45 ok, 0 falhas
+
+## DEPOIS: cx027 (so as linhas de resultado)
+  ok   01 voice e copy sem header / segredo errado: recusa ANTES de banco, Unipile e OpenRouter
+  ok   02 pedido invalido: exemplos (tipo, quantidade, vazio, tamanho, total), refazer, toques e limite_caracteres
+  ok   03 voice sem dry_run SIMULA: nao reserva leitura, nao le posts, nao chama modelo, nao grava
+  ok   04 cartao APROVADO e REUSADO: nada lido, nada pago (mesmo com dry_run:false e exemplos novos); refazer constroi outro
+  ok   05 rascunho existente e reusado sem exemplo novo (cache); com exemplo novo, constroi outro
+  ok   06 cartao COM post: le os posts da PROPRIA conta (provider_id, account_id, limit), so o texto proprio vai ao modelo
+  ok   07 cartao SEM post: so com os exemplos colados - nao e erro (origem diz sem_post)
+  ok   08 sem post E sem exemplo: sem_material_de_voz (422) - a voz nunca e inventada; nenhum modelo, nada gravado
+  ok   09 balde de leitura: interval = leitura_sem_cota (transitorio), inactive = conta_inativa; Unipile nao e chamada
+  ok   10 conta sem provider_id: conta_sem_provider_id (configuracao), sem gastar ficha de leitura
+  ok   11 erros da Unipile nomeados pela natureza (o tipo do erro vai no detalhe, o corpo nao)
+  ok   12 UNIPILE_DSN/UNIPILE_API_KEY ausente: secret_ausente (configuracao), nenhuma chamada
+  ok   13 cartao fora da regra: cartao_reprovado (chave faltando, emoji, link, lista longa, colchete), custo REGISTRADO, nada gravado
+  ok   14 OpenRouter: 402 nao pago (sem registro); silencio PAGO (registrado, estimado para cima) e nomeado
+  ok   15 voice: rodada inexistente (404) e rodada terminal (fase_invalida), sem Unipile
+  ok   16 copy sem dry_run SIMULA: projecao com estimativa de partida; start e claim so em dry_run; nenhum modelo
+  ok   17 copy de verdade: start com os parametros, 1 redator + 1 juiz por pessoa, {{nome}} trocado so DEPOIS - o nome NUNCA vai ao modelo
+  ok   18 copy sem toques/limite_caracteres: NAO chama start (vale o fixado na rodada)
+  ok   19 pessoa sem nome utilizavel: redator recebe 'sem nome'; {{nome}} nesse caso reprova (nome_sem_dado)
+  ok   20 barreira deterministica: o texto bom passa, com acento, aspas, ponto e virgula, virgula e 'uns 15 minutos'
+  ok   21 barreira: formato (emoji, hashtag, placeholder chave/colchete, teto COM o nome, simbolo de formula, CR, controle)
+  ok   22 barreira: estranho, historia inventada, link, folheto, idioma trocado, toques errados
+  ok   22b link (review M3): ASP.NET/VB.NET do PERFIL e lastro; encurtador, dominio com caminho e o site da empresa reprovam
+  ok   23 barreira de LASTRO: empresa/cargo inventado, numero sem dado, empresa de outro perfil; termo da oferta e mes passam
+  ok   24 regra de formato = ob_cx_copy_formato do banco: os MESMOS 27 casos dao os MESMOS motivos
+  ok   25 juiz do copy: lista sem lastro, estranho, historia, folheto e idioma reprovam; ilegivel = juiz_indisponivel
+  ok   26 copy: 401 do OpenRouter para tudo (configuracao); lote inteiro em 429 para e pede reinvocar
+  ok   27 copy: falha do apply nao perde o dinheiro (custo pelo caminho da rodada, purpose copy)
+  ok   28 copy: teto de tempo - nenhum lote novo depois de 25 s
+  ok   29 preencher e de UMA passada: marcador dentro do perfil nao e expandido; {{nome}} sem valor fica
+  ok   30 limparNome: 1a palavra so de letras; emoji, titulo com ponto e vazio viram 'sem nome'
+  ok   31 a acao invalida lista as tres; score continua com a falha propria (action no corpo da resposta)
+  ok   32 M2 do review da 1.0: com a OFERTA no formato 2 de verdade, frase inventada da REGUA (200, ERP, 1995, 12 meses) reprova; o que a oferta RESOLVE passa
+  ok   33 site na barreira da copy: o TRECHO do gancho e lastro; o FATO, o motivo, o nome de pessoa do trecho e o endereco do site NAO
+  ok   34 o REDATOR e o JUIZ recebem a pessoa da COPY (v9, M2 e m5 do review da 6.0): o trecho - nunca o fato, a URL, a aderencia, o motivo ou o nome de pessoa; a oferta inteira (regua) so o redator
+  ok   35 ponteiro no copy e na voz: os prompts sao os que ob_cx_prompts_vigentes aponta; sem o uso = prompt_ausente ANTES de reservar ou ler
+  ok   36 X1 do review da 6.0: nome e ano que so estao no CAMINHO da URL do gancho reprovam (a URL nao e lastro); o trecho segue valendo
+  ok   37 fato_datado (M2 do review da 6.0): ano que ja passou dito como NOVIDADE reprova - mesmo com o ano no trecho; como historia passa
+  ok   38 m6 do review da 6.0: codigo interno na copy reprova (snake_case, bom alvo, aderencia, gancho, o 'nivel' da aderencia)
+  ok   39 o JUIZ estruturado (M2 do review da 6.0): cada afirmacao sobre a empresa com UM trecho do site, conferido pela edge
+  ok   40 a 3a tentativa vai SEM os ganchos (M2 do review da 6.0): redator e juiz nao veem o trecho do gancho, e a barreira o tira do lastro
+  ok   41 paraCopy (m5 do review da 6.0): da empresa so os trechos de setor/vende/publico e dos ganchos - sem aderencia, bom alvo, mercado, porte minimo, fato e URL; idempotente
+  ok   42 m2 do review da 6.0: o copy com o PREFIXO do uso (copy -> prompt da nota = prompt_ausente) e os prompts em cada resultado do lote
+43 ok, 0 falhas
+
+## DEPOIS: cx020-mut (so as linhas de resultado)
+  morto    sem a trava do header (falha fechada)
+  morto    score sem dry_run passa a GASTAR (dry_run deixa de ser o padrao)
+  morto    o perfil vai ao OpenRouter SEM data_collection deny (LGPD)
+  morto    temperature vai sempre no pedido (o Haiku 5.5 recusa: 404 sem provedor)
+  morto    as capacidades do modelo sao ignoradas (temperature vai mesmo sem o modelo aceitar)
+  morto    falha na consulta de capacidades nao para (reserva e chama o modelo do mesmo jeito)
+  morto    provedor SEM saida estruturada conta como capaz
+  morto    saida cortada pelo limite vira 'resposta_vazia' (queima as tentativas da pessoa e nao para)
+  morto    o lote inteiro sem saida util nao para (gasta as 3 tentativas de todo mundo no mesmo erro)
+  morto    o raciocinio volta na resposta (LGPD: pode citar o perfil)
+  morto    limite de saida de volta a 400 (o raciocinio come tudo)
+  morto    review M1: o vocabulario da OFERTA volta a valer como lastro da pessoa
+  morto    review M1: a 1a palavra deixa de ser conferida
+  morto    review M1: o juiz e ignorado (lista nao vazia passa)
+  morto    review M1: juiz em silencio deixa a nota valer
+  morto    review M1: pais em pt-BR deixa de casar com o perfil em ingles
+  morto    review M2: silencio volta a ser liberado sem custo (laco pagando sem registro)
+  morto    review M2: 403 de moderacao volta a ser chave_recusada (trava a rodada)
+  morto    review M2: 503 de roteamento volta a ser passageiro
+  morto    review M2: saida cortada de UMA pessoa para a chamada inteira
+  morto    review M2: falha do apply perde o custo pago (sem registro pelo caminho da rodada)
+  morto    review m3: lote de 1-2 pessoas sem saida util para tudo
+  morto    sem saida estruturada (o modelo devolve o que quiser)
+  morto    modelo fixo no codigo, nao o do banco (trocar modelo vira redeploy)
+  morto    a barreira nao confere o lastro das evidencias
+  morto    a barreira aceita evidencia de OUTRO campo (procura no perfil inteiro)
+  morto    a barreira nao procura termo proprio sem lastro
+  morto    a barreira nao procura empresa de outro perfil
+  morto    mais de uma frase passa
+  morto    abreviatura (S.A.) parte a frase
+  morto    nota fora da faixa passa
+  morto    justificativa longa passa
+  morto    emoji passa
+  morto    saida nao-JSON vira 'ok' em vez de sem_saida_util
+  morto    custo sem usage.cost vira ZERO (custo desconhecido nao e zero)
+  morto    erro de configuracao (401) nao para o laco
+  morto    lote inteiro em erro passageiro nao para (laco batendo no 429)
+  morto    401 do OpenRouter classificado como passageiro
+  morto    404 de politica de dados vira 'modelo retirado' (diagnostico errado: trocaria o modelo a toa)
+  morto    a mensagem do provedor some do detalhe da falha
+  morto    404 (modelo retirado) vira 'pedido_recusado'
+  morto    fecha o corte com gente ainda na fila
+  morto    sem teto de tempo (passa da parede de 150 s)
+  morto    prompt sem os marcadores aceito (o modelo nao recebe oferta nem pessoa)
+  morto    v8: site sai de CAMPOS (a evidencia do site e recusada e some do esquema)
+  morto    v8: o FATO do gancho volta a ser lastro (paraLastro guarda o fato)
+  morto    v9 (X4 do review da 6.0): a URL do gancho volta a ser lastro (o caminho dela prova evidencia e frase)
+  morto    v8: trecho com cargo + nome de pessoa vira lastro
+  morto    v8: a barreira da nota confere contra a pessoa INTEIRA (fato e motivo viram lastro)
+  morto    v8: a nota e o juiz recebem a pessoa inteira (fato, motivo e nome de pessoa vao ao modelo)
+  morto    v8: o campo 'site' le a pessoa inteira
+  morto    v8: o ponteiro sem o uso cai num id padrao em silencio
+  morto    v8: o ponteiro aceita id fora do padrao
+  morto    v9 (m2b do review da 6.0): o ponteiro aceita prompt de OUTRO uso (score -> ob_cx_copy_v2)
+  morto    v9 (m6 do review da 6.0): codigo interno na justificativa passa (software_produto, nivel medio)
+  morto    v9 (m2a do review da 6.0): o lote da nota vai ao apply sem os prompts usados (a medida volta a se atribuir pelo relogio)
+  morto    v8: erro de banco no ponteiro vira 'sem ponteiro' (diagnostico errado)
+  morto    chave do OpenRouter checada so depois de reservar itens
+58 de 58 mutantes pegos
+
+## DEPOIS: cx027-mut (so as linhas de resultado)
+  morto    voice sem dry_run passa a LER e PAGAR (dry_run deixa de simular)
+  morto    cartao aprovado deixa de ser reusado (a rodada seguinte paga de novo)
+  morto    review m4a: exemplos colados no cartao aprovado somem em silencio
+  morto    rascunho deixa de ser cache (cada chamada paga um cartao)
+  morto    repost e post de outro autor viram voz do dono
+  morto    sem post e sem exemplo, inventa voz assim mesmo
+  morto    le os posts sem reservar a ficha de leitura da conta
+  morto    reserva negada e ignorada (le mesmo sem ficha)
+  morto    conta sem provider_id segue (le o perfil de ninguem)
+  morto    custo do cartao entra como se fosse da nota
+  morto    a origem do cartao guarda o TEXTO dos posts (LGPD)
+  morto    cartao com emoji passa
+  morto    cartao com link passa
+  morto    cartao com lista longa passa
+  morto    401 da Unipile vira passageiro (rotacionaria nada, tentaria para sempre)
+  morto    silencio da Unipile vira falha de rede (diagnostico errado)
+  morto    o corpo do erro da Unipile vaza na resposta
+  morto    200 sem items vira 'conta sem post' (lista vazia como sem dados)
+  morto    exemplos sem teto total
+  morto    copy sem dry_run passa a GASTAR
+  morto    o primeiro NOME vai ao modelo (LGPD)
+  morto    o juiz recebe o texto JA com o nome
+  morto    a regra de formato nao roda no copy
+  morto    o teto conta o texto SEM o nome (o gen-li-copy cortaria a mensagem)
+  morto    caractere astral deixa de ser emoji (e o tamanho deixa de bater com o banco)
+  morto    review m1: emoji de apresentacao padrao do plano basico (relogio, quadrado) passa
+  morto    review m1: invisiveis (ZWSP, inversao bidi, BOM) passam
+  morto    hashtag passa
+  morto    placeholder de colchete passa ([Nome])
+  morto    texto que comeca com simbolo de formula passa (a planilha poria apostrofo e o texto nao voltaria igual)
+  morto    frase de quem nao se conhece passa
+  morto    historia em comum inventada passa
+  morto    link passa
+  morto    review M3: ASP.NET do perfil volta a reprovar como link
+  morto    review M3: encurtador (bit.ly, lnkd.in) passa
+  morto    review M3: o site da empresa vira lastro (endereco de verdade passa)
+  morto    review M3: dominio com caminho passa quando o nome esta no perfil
+  morto    lista (folheto) passa
+  morto    idioma trocado passa
+  morto    termo sem lastro (empresa, numero) passa
+  morto    'uns 15 minutos' vira fato sem lastro (reprova texto bom)
+  morto    empresa de outro perfil passa
+  morto    o juiz e ignorado
+  morto    juiz ilegivel deixa o texto valer
+  morto    review M1: 403 de moderacao do juiz volta a ser juiz_indisponivel (laco pago, nunca conta)
+  morto    review M1: juiz cortado volta a ser juiz_indisponivel (laco pago, nao para)
+  morto    o juiz so olha a lista (estranho passa)
+  morto    os parametros da rodada nao sao fixados na 1a chamada
+  morto    troca de marcadores em varias passadas (o perfil injeta marcador)
+  morto    sem teto de tempo no copy (passa da parede)
+  morto    falha do apply registra o custo como nota
+  morto    M2 da 1.0: a OFERTA inteira volta ao corpus da copy (a regua vira lastro: 200, ERP, 1995, 12 meses passam)
+  morto    v8: o FATO do gancho (e o motivo, e o trecho com nome de pessoa) volta ao corpus da copy
+  morto    v8: o juiz do copy recebe a pessoa INTEIRA (fato, motivo, nome de pessoa, URL)
+  morto    v8: o juiz do copy recebe a OFERTA inteira (a regua vira lastro para ele)
+  morto    v9 (M2-1 do review da 6.0): o REDATOR volta a ver a pessoa crua (o fato do gancho, a URL, a aderencia)
+  morto    v9 (X1 do review da 6.0): a URL do gancho volta a ser lastro da copy
+  morto    v9 (M2-4): a 3a tentativa leva os ganchos de novo (o laco procura o sim do juiz)
+  morto    v9 (M2-3): a edge nao confere o trecho que o juiz cita
+  morto    v9 (M2-3): um pedaco de 1 palavra do trecho basta
+  morto    v9 (M2-3): o juiz confere contra a pessoa crua (o fato do gancho vira trecho)
+  morto    v9 (M2-5): fato_datado desligado (o lancamento de 2021 vira novidade)
+  morto    v9 (M2-5): o ano corrente conta como passado
+  morto    v9 (m6): codigo interno na copy passa
+  morto    v9 (m5): a copy volta a ver a aderencia e o bom alvo (a evidencia da aderencia vira lastro)
+  morto    v9 (m5): a copy volta a ver mercado e porte minimo (a regua vira lastro)
+  morto    v9 (m2a): o lote da copy vai ao apply sem os prompts usados
+  morto    v8: ofertaLastro devolve a oferta inteira
+  morto    v8: o copy le o prompt da voz no lugar do redator (o ponteiro ignorado)
+  morto    nome com emoji ou titulo entra no texto
+70 de 70 mutantes pegos
+
+## DEPOIS: gen-harness (so as linhas de resultado)
+ok   li sucesso: 200, copy_ready, texto do modelo gravado
+ok   li sucesso: tentativa intacta
+ok   li sucesso: pedido com max_tokens 1024 e o modelo do prompt_configs
+ok   li sucesso: registro ok com tokens, custo, max_tokens, acao e ref_id
+ok   li sucesso: logs: sem dado de pessoa/segredo (achou: nada)
+ok   li sucesso: a chamada ao OpenRouter usa o timeout de 60 s (OPENROUTER_TIMEOUT_MS)
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): llm_raw_output so com codigos (O1)
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): registro sem_credito/configuracao http 402
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): error_reason "gen_copy: openrouter sem_credito (402)"
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): tentativa NAO somada (falha da conta, K13.2)
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): resposta 503 com o codigo, sem "sample"
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): nada de "LLM sem campo util"
+ok   li 200 com error 402 no corpo (o caso de 21/10 e 23/11): logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 402 sem credito: llm_raw_output so com codigos (O1)
+ok   li 402 sem credito: registro sem_credito/configuracao http 402
+ok   li 402 sem credito: error_reason "gen_copy: openrouter sem_credito (402)"
+ok   li 402 sem credito: tentativa NAO somada (falha da conta, K13.2)
+ok   li 402 sem credito: resposta 503 com o codigo, sem "sample"
+ok   li 402 sem credito: nada de "LLM sem campo util"
+ok   li 402 sem credito: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 402 em voo COM Retry-After: llm_raw_output so com codigos (O1)
+ok   li 402 em voo COM Retry-After: registro orcamento_em_voo/transitorio http 402
+ok   li 402 em voo COM Retry-After: error_reason "gen_copy: openrouter orcamento_em_voo (402)"
+ok   li 402 em voo COM Retry-After: tentativa somada
+ok   li 402 em voo COM Retry-After: resposta 422 com o codigo, sem "sample"
+ok   li 402 em voo COM Retry-After: nada de "LLM sem campo util"
+ok   li 402 em voo COM Retry-After: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 402 em voo SEM Retry-After: llm_raw_output so com codigos (O1)
+ok   li 402 em voo SEM Retry-After: registro sem_credito/configuracao http 402
+ok   li 402 em voo SEM Retry-After: error_reason "gen_copy: openrouter sem_credito (402)"
+ok   li 402 em voo SEM Retry-After: tentativa NAO somada (falha da conta, K13.2)
+ok   li 402 em voo SEM Retry-After: resposta 503 com o codigo, sem "sample"
+ok   li 402 em voo SEM Retry-After: nada de "LLM sem campo util"
+ok   li 402 em voo SEM Retry-After: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 402 limite da chave: llm_raw_output so com codigos (O1)
+ok   li 402 limite da chave: registro limite_da_chave/configuracao http 402
+ok   li 402 limite da chave: error_reason "gen_copy: openrouter limite_da_chave (402)"
+ok   li 402 limite da chave: tentativa NAO somada (falha da conta, K13.2)
+ok   li 402 limite da chave: resposta 503 com o codigo, sem "sample"
+ok   li 402 limite da chave: nada de "LLM sem campo util"
+ok   li 402 limite da chave: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 limite da chave: llm_raw_output so com codigos (O1)
+ok   li 403 limite da chave: registro limite_da_chave/configuracao http 403
+ok   li 403 limite da chave: error_reason "gen_copy: openrouter limite_da_chave (403)"
+ok   li 403 limite da chave: tentativa NAO somada (falha da conta, K13.2)
+ok   li 403 limite da chave: resposta 503 com o codigo, sem "sample"
+ok   li 403 limite da chave: nada de "LLM sem campo util"
+ok   li 403 limite da chave: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 orcamento de guardrail: llm_raw_output so com codigos (O1)
+ok   li 403 orcamento de guardrail: registro orcamento/configuracao http 403
+ok   li 403 orcamento de guardrail: error_reason "gen_copy: openrouter orcamento (403)"
+ok   li 403 orcamento de guardrail: tentativa NAO somada (falha da conta, K13.2)
+ok   li 403 orcamento de guardrail: resposta 503 com o codigo, sem "sample"
+ok   li 403 orcamento de guardrail: nada de "LLM sem campo util"
+ok   li 403 orcamento de guardrail: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 moderacao: llm_raw_output so com codigos (O1)
+ok   li 403 moderacao: registro pedido_recusado/configuracao http 403
+ok   li 403 moderacao: error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 moderacao: tentativa somada
+ok   li 403 moderacao: resposta 422 com o codigo, sem "sample"
+ok   li 403 moderacao: nada de "LLM sem campo util"
+ok   li 403 moderacao: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 401 chave recusada: llm_raw_output so com codigos (O1)
+ok   li 401 chave recusada: registro chave_recusada/configuracao http 401
+ok   li 401 chave recusada: error_reason "gen_copy: openrouter chave_recusada (401)"
+ok   li 401 chave recusada: tentativa NAO somada (falha da conta, K13.2)
+ok   li 401 chave recusada: resposta 503 com o codigo, sem "sample"
+ok   li 401 chave recusada: nada de "LLM sem campo util"
+ok   li 401 chave recusada: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 404 modelo indisponivel: llm_raw_output so com codigos (O1)
+ok   li 404 modelo indisponivel: registro modelo_indisponivel/configuracao http 404
+ok   li 404 modelo indisponivel: error_reason "gen_copy: openrouter modelo_indisponivel (404)"
+ok   li 404 modelo indisponivel: tentativa NAO somada (falha da conta, K13.2)
+ok   li 404 modelo indisponivel: resposta 503 com o codigo, sem "sample"
+ok   li 404 modelo indisponivel: nada de "LLM sem campo util"
+ok   li 404 modelo indisponivel: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 404 sem endpoints para o modelo: llm_raw_output so com codigos (O1)
+ok   li 404 sem endpoints para o modelo: registro modelo_indisponivel/configuracao http 404
+ok   li 404 sem endpoints para o modelo: error_reason "gen_copy: openrouter modelo_indisponivel (404)"
+ok   li 404 sem endpoints para o modelo: tentativa NAO somada (falha da conta, K13.2)
+ok   li 404 sem endpoints para o modelo: resposta 503 com o codigo, sem "sample"
+ok   li 404 sem endpoints para o modelo: nada de "LLM sem campo util"
+ok   li 404 sem endpoints para o modelo: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 400 pedido recusado: llm_raw_output so com codigos (O1)
+ok   li 400 pedido recusado: registro pedido_recusado/configuracao http 400
+ok   li 400 pedido recusado: error_reason "gen_copy: openrouter pedido_recusado (400)"
+ok   li 400 pedido recusado: tentativa somada
+ok   li 400 pedido recusado: resposta 422 com o codigo, sem "sample"
+ok   li 400 pedido recusado: nada de "LLM sem campo util"
+ok   li 400 pedido recusado: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 429 limite de requisicoes: llm_raw_output so com codigos (O1)
+ok   li 429 limite de requisicoes: registro limite_de_requisicoes/transitorio http 429
+ok   li 429 limite de requisicoes: error_reason "gen_copy: openrouter limite_de_requisicoes (429)"
+ok   li 429 limite de requisicoes: tentativa somada
+ok   li 429 limite de requisicoes: resposta 422 com o codigo, sem "sample"
+ok   li 429 limite de requisicoes: nada de "LLM sem campo util"
+ok   li 429 limite de requisicoes: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 502 com corpo HTML: llm_raw_output so com codigos (O1)
+ok   li 502 com corpo HTML: registro provedor_fora/transitorio http 502
+ok   li 502 com corpo HTML: error_reason "gen_copy: openrouter provedor_fora (502)"
+ok   li 502 com corpo HTML: tentativa somada
+ok   li 502 com corpo HTML: resposta 422 com o codigo, sem "sample"
+ok   li 502 com corpo HTML: nada de "LLM sem campo util"
+ok   li 502 com corpo HTML: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 503 com error: llm_raw_output so com codigos (O1)
+ok   li 503 com error: registro provedor_fora/transitorio http 503
+ok   li 503 com error: error_reason "gen_copy: openrouter provedor_fora (503)"
+ok   li 503 com error: tentativa somada
+ok   li 503 com error: resposta 422 com o codigo, sem "sample"
+ok   li 503 com error: nada de "LLM sem campo util"
+ok   li 503 com error: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 200 com error sem codigo numerico: llm_raw_output so com codigos (O1)
+ok   li 200 com error sem codigo numerico: registro provedor_fora/transitorio http 200
+ok   li 200 com error sem codigo numerico: error_reason "gen_copy: openrouter provedor_fora (200)"
+ok   li 200 com error sem codigo numerico: tentativa somada
+ok   li 200 com error sem codigo numerico: resposta 422 com o codigo, sem "sample"
+ok   li 200 com error sem codigo numerico: nada de "LLM sem campo util"
+ok   li 200 com error sem codigo numerico: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 200 corpo ilegivel: llm_raw_output so com codigos (O1)
+ok   li 200 corpo ilegivel: registro resposta_sem_campo/transitorio http 200
+ok   li 200 corpo ilegivel: error_reason "gen_copy: openrouter resposta_sem_campo (200)"
+ok   li 200 corpo ilegivel: tentativa somada
+ok   li 200 corpo ilegivel: resposta 422 com o codigo, sem "sample"
+ok   li 200 corpo ilegivel: nada de "LLM sem campo util"
+ok   li 200 corpo ilegivel: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 200 sem choices: llm_raw_output so com codigos (O1)
+ok   li 200 sem choices: registro resposta_sem_campo/transitorio http 200
+ok   li 200 sem choices: error_reason "gen_copy: openrouter resposta_sem_campo (200)"
+ok   li 200 sem choices: tentativa somada
+ok   li 200 sem choices: resposta 422 com o codigo, sem "sample"
+ok   li 200 sem choices: nada de "LLM sem campo util"
+ok   li 200 sem choices: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li timeout: llm_raw_output so com codigos (O1)
+ok   li timeout: registro tempo_esgotado/transitorio http null
+ok   li timeout: error_reason "gen_copy: openrouter tempo_esgotado (sem_http)"
+ok   li timeout: tentativa somada
+ok   li timeout: resposta 422 com o codigo, sem "sample"
+ok   li timeout: nada de "LLM sem campo util"
+ok   li timeout: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li falha de rede: llm_raw_output so com codigos (O1)
+ok   li falha de rede: registro falha_de_rede/transitorio http null
+ok   li falha de rede: error_reason "gen_copy: openrouter falha_de_rede (sem_http)"
+ok   li falha de rede: tentativa somada
+ok   li falha de rede: resposta 422 com o codigo, sem "sample"
+ok   li falha de rede: nada de "LLM sem campo util"
+ok   li falha de rede: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 content_policy_violation: llm_raw_output so com codigos (O1)
+ok   li 403 content_policy_violation: registro pedido_recusado/configuracao http 403
+ok   li 403 content_policy_violation: error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 content_policy_violation: tentativa somada
+ok   li 403 content_policy_violation: resposta 422 com o codigo, sem "sample"
+ok   li 403 content_policy_violation: nada de "LLM sem campo util"
+ok   li 403 content_policy_violation: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 refusal: llm_raw_output so com codigos (O1)
+ok   li 403 refusal: registro pedido_recusado/configuracao http 403
+ok   li 403 refusal: error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 refusal: tentativa somada
+ok   li 403 refusal: resposta 422 com o codigo, sem "sample"
+ok   li 403 refusal: nada de "LLM sem campo util"
+ok   li 403 refusal: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 guardrail prompt injection (patterns): llm_raw_output so com codigos (O1)
+ok   li 403 guardrail prompt injection (patterns): registro pedido_recusado/configuracao http 403
+ok   li 403 guardrail prompt injection (patterns): error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 guardrail prompt injection (patterns): tentativa somada
+ok   li 403 guardrail prompt injection (patterns): resposta 422 com o codigo, sem "sample"
+ok   li 403 guardrail prompt injection (patterns): nada de "LLM sem campo util"
+ok   li 403 guardrail prompt injection (patterns): logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 com reasons e mensagem 'Forbidden': llm_raw_output so com codigos (O1)
+ok   li 403 com reasons e mensagem 'Forbidden': registro pedido_recusado/configuracao http 403
+ok   li 403 com reasons e mensagem 'Forbidden': error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 com reasons e mensagem 'Forbidden': tentativa somada
+ok   li 403 com reasons e mensagem 'Forbidden': resposta 422 com o codigo, sem "sample"
+ok   li 403 com reasons e mensagem 'Forbidden': nada de "LLM sem campo util"
+ok   li 403 com reasons e mensagem 'Forbidden': logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 sem sinal nenhum: llm_raw_output so com codigos (O1)
+ok   li 403 sem sinal nenhum: registro pedido_recusado/configuracao http 403
+ok   li 403 sem sinal nenhum: error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 sem sinal nenhum: tentativa somada
+ok   li 403 sem sinal nenhum: resposta 422 com o codigo, sem "sample"
+ok   li 403 sem sinal nenhum: nada de "LLM sem campo util"
+ok   li 403 sem sinal nenhum: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 guardrail com 'Forbidden' na mensagem: llm_raw_output so com codigos (O1)
+ok   li 403 guardrail com 'Forbidden' na mensagem: registro pedido_recusado/configuracao http 403
+ok   li 403 guardrail com 'Forbidden' na mensagem: error_reason "gen_copy: openrouter pedido_recusado (403)"
+ok   li 403 guardrail com 'Forbidden' na mensagem: tentativa somada
+ok   li 403 guardrail com 'Forbidden' na mensagem: resposta 422 com o codigo, sem "sample"
+ok   li 403 guardrail com 'Forbidden' na mensagem: nada de "LLM sem campo util"
+ok   li 403 guardrail com 'Forbidden' na mensagem: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 403 chave desativada: llm_raw_output so com codigos (O1)
+ok   li 403 chave desativada: registro chave_recusada/configuracao http 403
+ok   li 403 chave desativada: error_reason "gen_copy: openrouter chave_recusada (403)"
+ok   li 403 chave desativada: tentativa NAO somada (falha da conta, K13.2)
+ok   li 403 chave desativada: resposta 503 com o codigo, sem "sample"
+ok   li 403 chave desativada: nada de "LLM sem campo util"
+ok   li 403 chave desativada: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 400 parametro nao suportado: llm_raw_output so com codigos (O1)
+ok   li 400 parametro nao suportado: registro modelo_indisponivel/configuracao http 400
+ok   li 400 parametro nao suportado: error_reason "gen_copy: openrouter modelo_indisponivel (400)"
+ok   li 400 parametro nao suportado: tentativa NAO somada (falha da conta, K13.2)
+ok   li 400 parametro nao suportado: resposta 503 com o codigo, sem "sample"
+ok   li 400 parametro nao suportado: nada de "LLM sem campo util"
+ok   li 400 parametro nao suportado: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 400 politica de dados: llm_raw_output so com codigos (O1)
+ok   li 400 politica de dados: registro modelo_indisponivel/configuracao http 400
+ok   li 400 politica de dados: error_reason "gen_copy: openrouter modelo_indisponivel (400)"
+ok   li 400 politica de dados: tentativa NAO somada (falha da conta, K13.2)
+ok   li 400 politica de dados: resposta 503 com o codigo, sem "sample"
+ok   li 400 politica de dados: nada de "LLM sem campo util"
+ok   li 400 politica de dados: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 503 roteamento: llm_raw_output so com codigos (O1)
+ok   li 503 roteamento: registro modelo_indisponivel/configuracao http 503
+ok   li 503 roteamento: error_reason "gen_copy: openrouter modelo_indisponivel (503)"
+ok   li 503 roteamento: tentativa NAO somada (falha da conta, K13.2)
+ok   li 503 roteamento: resposta 503 com o codigo, sem "sample"
+ok   li 503 roteamento: nada de "LLM sem campo util"
+ok   li 503 roteamento: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 200 com choices[0].error e conteudo parcial: llm_raw_output so com codigos (O1)
+ok   li 200 com choices[0].error e conteudo parcial: registro provedor_fora/transitorio http 502
+ok   li 200 com choices[0].error e conteudo parcial: error_reason "gen_copy: openrouter provedor_fora (502, erro no meio da geracao)"
+ok   li 200 com choices[0].error e conteudo parcial: tentativa somada
+ok   li 200 com choices[0].error e conteudo parcial: resposta 422 com o codigo, sem "sample"
+ok   li 200 com choices[0].error e conteudo parcial: nada de "LLM sem campo util"
+ok   li 200 com choices[0].error e conteudo parcial: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 200 com finish_reason error: llm_raw_output so com codigos (O1)
+ok   li 200 com finish_reason error: registro provedor_fora/transitorio http 200
+ok   li 200 com finish_reason error: error_reason "gen_copy: openrouter provedor_fora (200, erro no meio da geracao)"
+ok   li 200 com finish_reason error: tentativa somada
+ok   li 200 com finish_reason error: resposta 422 com o codigo, sem "sample"
+ok   li 200 com finish_reason error: nada de "LLM sem campo util"
+ok   li 200 com finish_reason error: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li 200 cortada no max_tokens (finish_reason length): llm_raw_output so com codigos (O1)
+ok   li 200 cortada no max_tokens (finish_reason length): registro resposta_sem_campo/transitorio http 200
+ok   li 200 cortada no max_tokens (finish_reason length): error_reason "gen_copy: openrouter resposta_sem_campo (200, cortada no max_tokens)"
+ok   li 200 cortada no max_tokens (finish_reason length): tentativa somada
+ok   li 200 cortada no max_tokens (finish_reason length): resposta 422 com o codigo, sem "sample"
+ok   li 200 cortada no max_tokens (finish_reason length): nada de "LLM sem campo util"
+ok   li 200 cortada no max_tokens (finish_reason length): logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   li campo vazio: resposta_sem_campo com tokens, tentativa somada, 422
+ok   li campo vazio: logs e resposta: sem dado de pessoa/segredo (achou: nada)
+ok   li freio: 2a chamada com sem_credito aberto NAO vai ao OpenRouter
+ok   li freio: 503 adiado, tentativa intacta, sem registro novo
+ok   li freio: 16 min depois a chamada passa e o passo volta sozinho (copy_ready)
+ok   li freio com erro no banco: falha ABERTA (chama) e loga o codigo
+ok   li freio: um 429 (transitorio) nao freia
+ok   li freio (MI1): sem credito e da conta - outro modelo da edge tambem espera
+ok   li freio (MI1): modelo indisponivel e por modelo - outro modelo chama
+ok   li freio (M1): 403 de uma pessoa nao freia o modelo para os outros
+ok   li freio (MI1): a prova de 16 min depois falha de novo -> rearma, a seguinte espera
+ok   li registro com erro: copy gravada assim mesmo, log so com o codigo
+ok   li sem OPENROUTER_API_KEY: registra secret_ausente, nao soma, 503
+ok   li modo template: nenhuma chamada nem registro
+ok   v47 (antes): o mesmo 402 vira "LLM sem campo util" e soma tentativa - o bug que a v30 corrige
+ok   email sucesso: queued, assunto do modelo, tentativa intacta
+ok   email sucesso: pedido com max_tokens 1500
+ok   email sucesso: registro ok
+ok   email 200 com error 402 no corpo (o caso de 21/10 e 23/11): nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 com error 402 no corpo (o caso de 21/10 e 23/11): registro sem_credito
+ok   email 200 com error 402 no corpo (o caso de 21/10 e 23/11): error_message "gen_copy: openrouter sem_credito (402)"
+ok   email 200 com error 402 no corpo (o caso de 21/10 e 23/11): tentativa do tick DESCONTADA (1 -> 0)
+ok   email 200 com error 402 no corpo (o caso de 21/10 e 23/11): 503, sem "sample"
+ok   email 200 com error 402 no corpo (o caso de 21/10 e 23/11): logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 402 sem credito: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 402 sem credito: registro sem_credito
+ok   email 402 sem credito: error_message "gen_copy: openrouter sem_credito (402)"
+ok   email 402 sem credito: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 402 sem credito: 503, sem "sample"
+ok   email 402 sem credito: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 402 em voo COM Retry-After: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 402 em voo COM Retry-After: registro orcamento_em_voo
+ok   email 402 em voo COM Retry-After: error_message "gen_copy: openrouter orcamento_em_voo (402)"
+ok   email 402 em voo COM Retry-After: tentativa do tick mantida (1)
+ok   email 402 em voo COM Retry-After: 422, sem "sample"
+ok   email 402 em voo COM Retry-After: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 402 em voo SEM Retry-After: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 402 em voo SEM Retry-After: registro sem_credito
+ok   email 402 em voo SEM Retry-After: error_message "gen_copy: openrouter sem_credito (402)"
+ok   email 402 em voo SEM Retry-After: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 402 em voo SEM Retry-After: 503, sem "sample"
+ok   email 402 em voo SEM Retry-After: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 402 limite da chave: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 402 limite da chave: registro limite_da_chave
+ok   email 402 limite da chave: error_message "gen_copy: openrouter limite_da_chave (402)"
+ok   email 402 limite da chave: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 402 limite da chave: 503, sem "sample"
+ok   email 402 limite da chave: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 limite da chave: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 limite da chave: registro limite_da_chave
+ok   email 403 limite da chave: error_message "gen_copy: openrouter limite_da_chave (403)"
+ok   email 403 limite da chave: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 403 limite da chave: 503, sem "sample"
+ok   email 403 limite da chave: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 orcamento de guardrail: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 orcamento de guardrail: registro orcamento
+ok   email 403 orcamento de guardrail: error_message "gen_copy: openrouter orcamento (403)"
+ok   email 403 orcamento de guardrail: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 403 orcamento de guardrail: 503, sem "sample"
+ok   email 403 orcamento de guardrail: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 moderacao: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 moderacao: registro pedido_recusado
+ok   email 403 moderacao: error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 moderacao: tentativa do tick mantida (1)
+ok   email 403 moderacao: 422, sem "sample"
+ok   email 403 moderacao: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 401 chave recusada: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 401 chave recusada: registro chave_recusada
+ok   email 401 chave recusada: error_message "gen_copy: openrouter chave_recusada (401)"
+ok   email 401 chave recusada: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 401 chave recusada: 503, sem "sample"
+ok   email 401 chave recusada: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 404 modelo indisponivel: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 404 modelo indisponivel: registro modelo_indisponivel
+ok   email 404 modelo indisponivel: error_message "gen_copy: openrouter modelo_indisponivel (404)"
+ok   email 404 modelo indisponivel: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 404 modelo indisponivel: 503, sem "sample"
+ok   email 404 modelo indisponivel: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 404 sem endpoints para o modelo: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 404 sem endpoints para o modelo: registro modelo_indisponivel
+ok   email 404 sem endpoints para o modelo: error_message "gen_copy: openrouter modelo_indisponivel (404)"
+ok   email 404 sem endpoints para o modelo: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 404 sem endpoints para o modelo: 503, sem "sample"
+ok   email 404 sem endpoints para o modelo: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 400 pedido recusado: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 400 pedido recusado: registro pedido_recusado
+ok   email 400 pedido recusado: error_message "gen_copy: openrouter pedido_recusado (400)"
+ok   email 400 pedido recusado: tentativa do tick mantida (1)
+ok   email 400 pedido recusado: 422, sem "sample"
+ok   email 400 pedido recusado: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 429 limite de requisicoes: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 429 limite de requisicoes: registro limite_de_requisicoes
+ok   email 429 limite de requisicoes: error_message "gen_copy: openrouter limite_de_requisicoes (429)"
+ok   email 429 limite de requisicoes: tentativa do tick mantida (1)
+ok   email 429 limite de requisicoes: 422, sem "sample"
+ok   email 429 limite de requisicoes: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 502 com corpo HTML: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 502 com corpo HTML: registro provedor_fora
+ok   email 502 com corpo HTML: error_message "gen_copy: openrouter provedor_fora (502)"
+ok   email 502 com corpo HTML: tentativa do tick mantida (1)
+ok   email 502 com corpo HTML: 422, sem "sample"
+ok   email 502 com corpo HTML: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 503 com error: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 503 com error: registro provedor_fora
+ok   email 503 com error: error_message "gen_copy: openrouter provedor_fora (503)"
+ok   email 503 com error: tentativa do tick mantida (1)
+ok   email 503 com error: 422, sem "sample"
+ok   email 503 com error: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 200 com error sem codigo numerico: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 com error sem codigo numerico: registro provedor_fora
+ok   email 200 com error sem codigo numerico: error_message "gen_copy: openrouter provedor_fora (200)"
+ok   email 200 com error sem codigo numerico: tentativa do tick mantida (1)
+ok   email 200 com error sem codigo numerico: 422, sem "sample"
+ok   email 200 com error sem codigo numerico: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 200 corpo ilegivel: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 corpo ilegivel: registro resposta_sem_campo
+ok   email 200 corpo ilegivel: error_message "gen_copy: openrouter resposta_sem_campo (200)"
+ok   email 200 corpo ilegivel: tentativa do tick mantida (1)
+ok   email 200 corpo ilegivel: 422, sem "sample"
+ok   email 200 corpo ilegivel: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 200 sem choices: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 sem choices: registro resposta_sem_campo
+ok   email 200 sem choices: error_message "gen_copy: openrouter resposta_sem_campo (200)"
+ok   email 200 sem choices: tentativa do tick mantida (1)
+ok   email 200 sem choices: 422, sem "sample"
+ok   email 200 sem choices: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email timeout: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email timeout: registro tempo_esgotado
+ok   email timeout: error_message "gen_copy: openrouter tempo_esgotado (sem_http)"
+ok   email timeout: tentativa do tick mantida (1)
+ok   email timeout: 422, sem "sample"
+ok   email timeout: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email falha de rede: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email falha de rede: registro falha_de_rede
+ok   email falha de rede: error_message "gen_copy: openrouter falha_de_rede (sem_http)"
+ok   email falha de rede: tentativa do tick mantida (1)
+ok   email falha de rede: 422, sem "sample"
+ok   email falha de rede: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 content_policy_violation: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 content_policy_violation: registro pedido_recusado
+ok   email 403 content_policy_violation: error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 content_policy_violation: tentativa do tick mantida (1)
+ok   email 403 content_policy_violation: 422, sem "sample"
+ok   email 403 content_policy_violation: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 refusal: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 refusal: registro pedido_recusado
+ok   email 403 refusal: error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 refusal: tentativa do tick mantida (1)
+ok   email 403 refusal: 422, sem "sample"
+ok   email 403 refusal: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 guardrail prompt injection (patterns): nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 guardrail prompt injection (patterns): registro pedido_recusado
+ok   email 403 guardrail prompt injection (patterns): error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 guardrail prompt injection (patterns): tentativa do tick mantida (1)
+ok   email 403 guardrail prompt injection (patterns): 422, sem "sample"
+ok   email 403 guardrail prompt injection (patterns): logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 com reasons e mensagem 'Forbidden': nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 com reasons e mensagem 'Forbidden': registro pedido_recusado
+ok   email 403 com reasons e mensagem 'Forbidden': error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 com reasons e mensagem 'Forbidden': tentativa do tick mantida (1)
+ok   email 403 com reasons e mensagem 'Forbidden': 422, sem "sample"
+ok   email 403 com reasons e mensagem 'Forbidden': logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 sem sinal nenhum: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 sem sinal nenhum: registro pedido_recusado
+ok   email 403 sem sinal nenhum: error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 sem sinal nenhum: tentativa do tick mantida (1)
+ok   email 403 sem sinal nenhum: 422, sem "sample"
+ok   email 403 sem sinal nenhum: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 guardrail com 'Forbidden' na mensagem: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 guardrail com 'Forbidden' na mensagem: registro pedido_recusado
+ok   email 403 guardrail com 'Forbidden' na mensagem: error_message "gen_copy: openrouter pedido_recusado (403)"
+ok   email 403 guardrail com 'Forbidden' na mensagem: tentativa do tick mantida (1)
+ok   email 403 guardrail com 'Forbidden' na mensagem: 422, sem "sample"
+ok   email 403 guardrail com 'Forbidden' na mensagem: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 403 chave desativada: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 403 chave desativada: registro chave_recusada
+ok   email 403 chave desativada: error_message "gen_copy: openrouter chave_recusada (403)"
+ok   email 403 chave desativada: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 403 chave desativada: 503, sem "sample"
+ok   email 403 chave desativada: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 400 parametro nao suportado: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 400 parametro nao suportado: registro modelo_indisponivel
+ok   email 400 parametro nao suportado: error_message "gen_copy: openrouter modelo_indisponivel (400)"
+ok   email 400 parametro nao suportado: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 400 parametro nao suportado: 503, sem "sample"
+ok   email 400 parametro nao suportado: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 400 politica de dados: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 400 politica de dados: registro modelo_indisponivel
+ok   email 400 politica de dados: error_message "gen_copy: openrouter modelo_indisponivel (400)"
+ok   email 400 politica de dados: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 400 politica de dados: 503, sem "sample"
+ok   email 400 politica de dados: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 503 roteamento: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 503 roteamento: registro modelo_indisponivel
+ok   email 503 roteamento: error_message "gen_copy: openrouter modelo_indisponivel (503)"
+ok   email 503 roteamento: tentativa do tick DESCONTADA (1 -> 0)
+ok   email 503 roteamento: 503, sem "sample"
+ok   email 503 roteamento: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 200 com choices[0].error e conteudo parcial: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 com choices[0].error e conteudo parcial: registro provedor_fora
+ok   email 200 com choices[0].error e conteudo parcial: error_message "gen_copy: openrouter provedor_fora (502, erro no meio da geracao)"
+ok   email 200 com choices[0].error e conteudo parcial: tentativa do tick mantida (1)
+ok   email 200 com choices[0].error e conteudo parcial: 422, sem "sample"
+ok   email 200 com choices[0].error e conteudo parcial: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 200 com finish_reason error: nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 com finish_reason error: registro provedor_fora
+ok   email 200 com finish_reason error: error_message "gen_copy: openrouter provedor_fora (200, erro no meio da geracao)"
+ok   email 200 com finish_reason error: tentativa do tick mantida (1)
+ok   email 200 com finish_reason error: 422, sem "sample"
+ok   email 200 com finish_reason error: logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 200 cortada no max_tokens (finish_reason length): nada vira e-mail (sem assunto nem corpo gravados)
+ok   email 200 cortada no max_tokens (finish_reason length): registro resposta_sem_campo
+ok   email 200 cortada no max_tokens (finish_reason length): error_message "gen_copy: openrouter resposta_sem_campo (200, cortada no max_tokens)"
+ok   email 200 cortada no max_tokens (finish_reason length): tentativa do tick mantida (1)
+ok   email 200 cortada no max_tokens (finish_reason length): 422, sem "sample"
+ok   email 200 cortada no max_tokens (finish_reason length): logs, resposta e o que foi gravado: sem dado de pessoa/segredo (achou: nada)
+ok   email 1o disparo (attempts 0) com sem_credito: continua 0, nunca negativo
+ok   email guarda: se o tick somou de novo durante a chamada, a edge nao desconta (attempts lido != atual)
+ok   email freio: nao chama, desconta a tentativa do tick, 503 adiado
+ok   email guarda de status (MI3): linha ja queued nao recebe error_message nem desconto
+ok   email guarda de status (MI3): linha ja em error nao recebe error_message
+ok   email: a chamada ao OpenRouter usa o timeout de 60 s
+ok   email M2: corpo cortado no max_tokens nao vira e-mail (o looseExtract nem e chamado)
+ok   email M2: choices[0].error com corpo parcial -> provedor_fora 502, nada enviado
+ok   email conteudo vazio: resposta_sem_campo, tentativa mantida
+ok   email JSON quebrado sem corpo: motivo antigo preservado, registro resposta_sem_campo
+ok   email JSON quebrado: logs e resposta: sem dado de pessoa/segredo (achou: nada)
+ok   email sem OPENROUTER_API_KEY: secret_ausente, desconta, 503
+ok   email registro com erro: e-mail gerado assim mesmo, log so com o codigo
+ok   v24 (antes): o mesmo 402 vira "LLM sem corpo util" e a tentativa do tick fica
+ok   o bloco IA e identico nas duas edges
+ok   naturezaIA e CODIGOS_CONTA da edge = ob_ia_natureza/ob_ia_codigo_conta do banco (14 codigos, 6 da conta)
+ok   saldo: /credits 200 -> linha credits com os numeros, saldo 42,5
+ok   saldo: /key 200 -> linha key (organizacao, sem limite proprio)
+ok   saldo: nem o label da chave nem o id da organizacao vao para a tabela ou a resposta
+ok   saldo: sem OPENROUTER_MANAGEMENT_KEY, as duas com a chave de inferencia
+ok   saldo: /credits 403 -> sem_permissao; /key segue
+ok   saldo: com chave de gestao, /credits usa ela e /key a de inferencia
+ok   saldo: timeout e falha de rede distintos
+ok   saldo: 200 sem data -> resposta_inesperada; 401 -> chave_recusada
+ok   saldo: dry_run consulta e nao grava
+ok   saldo: header errado -> 401, sem consulta
+ok   saldo: sem LI_PUSH_SECRET -> 500 secret_ausente (falha fechada)
+ok   saldo: sem OPENROUTER_API_KEY -> linha edge/secret_ausente
+ok   saldo: erro ao gravar -> 500 e log so com codigos
+PLACAR openrouter-falhas.harness: 482/482 ok
+
+## DEPOIS da v21 (MI1 da review B2): ob-eng-scan-posts.unit.test.mjs contra o espelho 2a342f42
+67 passaram, 0 falharam
